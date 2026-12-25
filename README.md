@@ -15,7 +15,7 @@
 
 1. On a configured Mac, double-click [启动 DocuMind.command](启动%20DocuMind.command). Keep Terminal open. For a fresh checkout, [install the prerequisites](docs/installation.md) first.
 2. Open the [workspace](http://127.0.0.1:8765/), drop in a file and select **Convert files**. Leave Apple Vision selected to process it locally.
-3. Compare **Preview** with your source. Check **Quality report** for warnings and formulas that need review.
+3. Open **Compare original** to view the source and Markdown side by side. Check **Quality report** for warnings and formulas that need review.
 4. Select **Download ZIP** to keep images and reports. A standalone MD download contains only the text and relative links.
 
 The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. Generated headings follow the selected language. Your source text is not translated.

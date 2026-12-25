@@ -35,7 +35,7 @@ npm run build
 ./run.sh
 ```
 
-After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Expect `{"online":true}`. Stop the server with Control+C when finished. The [macOS icon](../assets/DocuMind.icns) is a design asset. This release runs from source.
+After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Expect `{"online":true}`. Stop the server with Control+C when finished. For the bundled app, see [Apple Silicon desktop beta](#apple-silicon-desktop-beta). The repository contains the build scripts and [app icon](../assets/DocuMind.icns). The compiled app is excluded from Git.
 
 ## 中文快速指南
 
