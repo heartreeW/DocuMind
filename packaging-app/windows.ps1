@@ -1,5 +1,5 @@
 $ErrorActionPreference="Stop"
-python -m PyInstaller -y -X utf8 --name DocuMind --icon assets/DocuMind.ico --distpath build/runtime --collect-all magika --collect-all markitdown --collect-all onnxruntime --collect-all rapidocr_onnxruntime --collect-all pymupdf --collect-data certifi --hidden-import mammoth --hidden-import pptx --add-data "languages.json:." --add-data "dist:dist" desktop.py
+python -m PyInstaller -y --python-option "X utf8" --name DocuMind --icon assets/DocuMind.ico --distpath build/runtime --collect-all magika --collect-all markitdown --collect-all onnxruntime --collect-all rapidocr_onnxruntime --collect-all pymupdf --collect-data certifi --hidden-import mammoth --hidden-import pptx --add-data "languages.json:." --add-data "dist:dist" desktop.py
 if ($LASTEXITCODE) {exit $LASTEXITCODE}
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging-app/windows.iss
 if ($LASTEXITCODE) {exit $LASTEXITCODE}
