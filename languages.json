@@ -925,5 +925,194 @@
     "Nessuna chiave. Stesso nome per sostituire.",
     "Ohne Schlüssel. Gleicher Name überschreibt.",
     "不儲存金鑰，同名會覆寫"
+  ],
+  "key_missing": [
+    "请重新输入 API Key，配置不保存密钥",
+    "Re-enter the API key. Profiles exclude keys.",
+    "API キーを再入力してください",
+    "Ressaisissez la clé API",
+    "Reinserisci la chiave API",
+    "API-Schlüssel erneut eingeben",
+    "請重新輸入 API 金鑰，設定不儲存金鑰"
+  ],
+  "model_missing": [
+    "请输入模型名称",
+    "Enter the model ID",
+    "モデル ID を入力",
+    "Indiquez le modèle",
+    "Inserisci il modello",
+    "Modell-ID eingeben",
+    "請輸入模型名稱"
+  ],
+  "account_invalid": [
+    "Cloudflare Account ID 应为 32 位十六进制字符",
+    "Use a 32-digit hexadecimal Cloudflare account ID",
+    "Cloudflare ID は16進数32桁です",
+    "ID Cloudflare de 32 caractères hexadécimaux requis",
+    "ID Cloudflare di 32 cifre esadecimali richiesto",
+    "32-stellige hexadezimale Cloudflare-ID eingeben",
+    "Cloudflare 帳號 ID 須為 32 位十六進位字元"
+  ],
+  "digits_wrong": [
+    "模型已响应，但测试数字识别错误，可重试或更换模型",
+    "Model returned incorrect digits. Retry or switch models.",
+    "数字が不一致です。再試行してください",
+    "Chiffres incorrects. Réessayez.",
+    "Cifre errate. Riprova.",
+    "Falsche Ziffern. Erneut versuchen.",
+    "模型已回應，但測試數字辨識錯誤，請重試"
+  ],
+  "auth_failed": [
+    "401 鉴权失败，请核对密钥",
+    "401 Check API key",
+    "401 キーを確認",
+    "401 Vérifiez la clé",
+    "401 Verifica la chiave",
+    "401 Schlüssel prüfen",
+    "401 請核對金鑰"
+  ],
+  "access_denied": [
+    "403 拒绝访问，请检查令牌权限",
+    "403 Check token permissions",
+    "403 権限を確認",
+    "403 Vérifiez les droits",
+    "403 Verifica i permessi",
+    "403 Berechtigungen prüfen",
+    "403 請檢查權限"
+  ],
+  "not_found": [
+    "404 请检查接口地址和模型 ID",
+    "404 Check endpoint and model",
+    "404 URL とモデルを確認",
+    "404 Vérifiez URL et modèle",
+    "404 Controlla URL e modello",
+    "404 URL und Modell prüfen",
+    "404 請確認網址與模型"
+  ],
+  "rate_limit": [
+    "429 请求受限，请检查额度或稍后重试",
+    "429 Check quota or retry later",
+    "429 後で再試行",
+    "429 Vérifiez le quota",
+    "429 Controlla la quota",
+    "429 Kontingent prüfen",
+    "429 請檢查額度或稍後重試"
+  ],
+  "bad_input": [
+    "服务拒绝请求，请检查模型是否支持图片",
+    "Request rejected. Check image support.",
+    "画像対応を確認",
+    "Vérifiez le support des images",
+    "Verifica supporto immagini",
+    "Bildunterstützung prüfen",
+    "請確認模型支援圖片"
+  ],
+  "timeout": [
+    "连接超时，请稍后重试",
+    "Request timed out",
+    "タイムアウト",
+    "Délai dépassé",
+    "Tempo scaduto",
+    "Zeitüberschreitung",
+    "連線逾時"
+  ],
+  "network_error": [
+    "无法连接识别服务，请检查网络或服务地址",
+    "Cannot connect. Check network and endpoint.",
+    "接続できません",
+    "Connexion impossible",
+    "Connessione non riuscita",
+    "Verbindung fehlgeschlagen",
+    "無法連線，請檢查網路或網址"
+  ],
+  "format_error": [
+    "接口地址或响应格式不兼容",
+    "Incompatible endpoint or response",
+    "URL または応答形式が不正",
+    "URL ou réponse incompatible",
+    "URL o risposta incompatibile",
+    "URL oder Antwort inkompatibel",
+    "網址或回應格式不相容"
+  ],
+  "原生提取": [
+    "原生文字与表格提取",
+    "Native text and tables",
+    "テキストと表の抽出",
+    "Texte et tableaux",
+    "Testo e tabelle",
+    "Text und Tabellen",
+    "原生擷取"
+  ],
+  "原生说明": [
+    "直接读取文档正文和表格，无需 OCR",
+    "Read document content without OCR",
+    "OCR を使わずに抽出",
+    "Extraire sans OCR",
+    "Estrai senza OCR",
+    "Ohne OCR auslesen",
+    "直接讀取文件文字與表格"
+  ],
+  "视觉理解": [
+    "AI 视觉理解",
+    "AI visual analysis",
+    "AI 画像分析",
+    "Analyse visuelle IA",
+    "Analisi visiva IA",
+    "KI-Bildanalyse",
+    "AI 視覺理解"
+  ],
+  "视觉说明": [
+    "解读图表、流程图和示意图",
+    "Interpret charts, diagrams and flows",
+    "グラフやフロー図を解説",
+    "Interpréter graphiques et schémas",
+    "Interpreta grafici e diagrammi",
+    "Diagramme und Abläufe erklären",
+    "解讀圖表、流程圖與示意圖"
+  ],
+  "选择视觉模型": [
+    "请在上方选择视觉模型，本机 OCR 无法解读图表。",
+    "Choose a vision model above. Local OCR cannot interpret diagrams.",
+    "上で画像対応モデルを選択してください。",
+    "Sélectionnez un modèle de vision ci-dessus.",
+    "Scegli un modello visivo sopra.",
+    "Oben ein Bildmodell wählen.",
+    "請在上方選擇視覺模型，本機 OCR 無法解讀圖表。"
+  ],
+  "整页提示": [
+    "将向 {host} 发送含图 PDF 的整页内容（包括正文）和提取的图片，可能产生费用。",
+    "Full PDF pages with graphics, including all text, and extracted images go to {host}. Charges may apply.",
+    "図のある PDF ページ全体と抽出画像を {host} に送信します。料金が発生する場合があります。",
+    "Pages PDF illustrées entières et images extraites envoyées à {host}. Frais possibles.",
+    "Pagine PDF illustrate complete e immagini estratte inviate a {host}. Possibili costi.",
+    "Ganze PDF-Seiten mit Grafiken und extrahierte Bilder gehen an {host}. Kosten möglich.",
+    "含圖 PDF 的整頁（含文字）與擷取的圖片將傳送至 {host}，可能產生費用。"
+  ],
+  "待核对": [
+    "待核对",
+    "Review required",
+    "要確認",
+    "À vérifier",
+    "Da verificare",
+    "Bitte prüfen",
+    "待核對"
+  ],
+  "解读失败": [
+    "解读失败，请查看质量报告。",
+    "Analysis unavailable. See quality report.",
+    "分析できません。レポートを確認してください。",
+    "Analyse indisponible. Consultez le rapport.",
+    "Analisi non disponibile. Controlla il rapporto.",
+    "Analyse fehlt. Bericht prüfen.",
+    "解讀失敗，請查看品質報告。"
+  ],
+  "无图表": [
+    "未检测到相关图表",
+    "No relevant diagram detected",
+    "図表なし",
+    "Aucun schéma détecté",
+    "Nessun grafico rilevato",
+    "Kein Diagramm erkannt",
+    "未偵測到相關圖表"
   ]
 }

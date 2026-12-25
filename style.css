@@ -716,3 +716,14 @@ main:has(.compare) {
     max-height: 42vh;
   }
 }
+.visionNote {
+  margin-top: 10px;
+  padding: 12px 14px;
+  color: #864813;
+  background: #fff5e5;
+  border: 1px solid #ffdfac;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

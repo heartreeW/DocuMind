@@ -148,6 +148,38 @@ def probe(cfg, path):
         fill="black",
     )
     im.save(path)
-    return code == recognize(
-        cfg, path, "Read the digits in this image. Return only digits."
-    ).replace(" ", "")
+    reply = recognize(cfg, path, "Read the digits in this image. Return only digits.")
+    return re.sub(r"[^0-9]", "", reply) == code
+
+
+def diagnose(cfg, path):
+    provider = cfg.get("provider")
+    if provider != "local":
+        if provider != "loopback" and not cfg.get("key", "").strip():
+            return "key_missing"
+        if not cfg.get("model", "").strip():
+            return "model_missing"
+        if provider == "cloudflare" and not re.fullmatch(
+            "[a-fA-F0-9]{32}", cfg.get("account", "")
+        ):
+            return "account_invalid"
+    try:
+        return "" if probe(cfg, path) else "digits_wrong"
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        return {
+            401: "auth_failed",
+            403: "access_denied",
+            404: "not_found",
+            429: "rate_limit",
+            400: "bad_input",
+            422: "bad_input",
+        }.get(code, "HTTP " + str(code))
+    except httpx.TimeoutException:
+        return "timeout"
+    except (httpx.TransportError, socket.gaierror):
+        return "network_error"
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return "format_error"
+    except Exception:
+        return "测试失败"

@@ -1,25 +1,41 @@
 #!/bin/zsh
-set -e
+set -eu
 cd "$(dirname "$0")"
-url=http://127.0.0.1:8765
-ready() { curl -fsS --max-time 2 "$url/api/health" 2>/dev/null | grep -q '"online":true'; }
+# Keep the source workspace separate from the packaged app on 8765.
+export DOCUMIND_PORT=8766
+url="http://127.0.0.1:$DOCUMIND_PORT"
+export DOCUMIND_BUILD=$(shasum -a 256 server.py convert.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
+health() { curl --noproxy '*' -fsS --max-time 2 "$url/api/health" 2>/dev/null; }
+ready() { health | grep -Fq "$DOCUMIND_BUILD"; }
 if ready; then
   open "$url/"
-  exit
+  exit 0
+fi
+if health >/dev/null; then
+  echo "8766 上的源码服务版本不同。请先下载需要的结果，在原终端按 Control+C 退出，再双击此脚本。"
+  exit 1
 fi
 if [[ ! -x .venv/bin/python ]]; then
   python3.12 -m venv .venv
 fi
-if ! .venv/bin/python -c 'import fastapi,uvicorn,python_multipart,pymupdf,markitdown,openpyxl,httpx,PIL' 2>/dev/null; then
+if [[ -f .venv/.documind-ready && requirements.txt -nt .venv/.documind-ready ]] || ! .venv/bin/python -c 'import fastapi,uvicorn,python_multipart,pymupdf,markitdown,openpyxl,httpx,PIL,defusedxml' 2>/dev/null; then
   .venv/bin/python -m pip install -r requirements.txt
+  touch .venv/.documind-ready
+
 fi
+[[ -f .venv/.documind-ready ]] || touch .venv/.documind-ready
 if [[ ! -x vision || vision.m -nt vision ]]; then
   clang -fobjc-arc vision.m -framework Foundation -framework Vision -o vision
 fi
-if [[ ! -f dist/index.html ]]; then
+if [[ ! -x node_modules/.bin/vite ]]; then
   npm ci
-  npm run build
 fi
-echo "DocuMind 已启动后请保留此窗口。按 Control+C 退出并清除本次任务。"
+for input in main.tsx style.css languages.json index.html package*.json vite.config.ts public/*; do
+  if [[ ! -f dist/index.html || "$input" -nt dist/index.html ]]; then
+    npm run build
+    break
+  fi
+done
+echo "DocuMind 源码版 $url 启动后请保留此窗口。按 Control+C 退出并清除本次任务。"
 ( for i in {1..60}; do if ready; then open "$url/"; break; fi; sleep .5; done ) &
 exec ./run.sh

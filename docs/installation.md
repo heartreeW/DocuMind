@@ -19,7 +19,7 @@ If developer tools are missing, run `xcode-select --install`. Install missing ru
 ./启动\ DocuMind.command
 ```
 
-The launcher creates a missing virtual environment, installs Python dependencies when imports fail, compiles the Vision helper and builds a missing web bundle. It opens [DocuMind](http://127.0.0.1:8765/) and reuses the running service if available. Keep the original Terminal window open.
+The launcher creates a missing virtual environment, installs Python dependencies when imports fail, compiles the Vision helper and builds a missing web bundle. It opens [DocuMind](http://127.0.0.1:8766/) and reuses a matching source build. The desktop app remains on port 8765. Keep the original Terminal window open.
 
 ## Manual build or refresh
 
@@ -35,7 +35,7 @@ npm run build
 ./run.sh
 ```
 
-After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Expect `{"online":true}`. Stop the server with Control+C when finished. For the bundled app, see [Apple Silicon desktop beta](#apple-silicon-desktop-beta). The repository contains the build scripts and [app icon](../assets/DocuMind.icns). The compiled app is excluded from Git.
+After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Check for `"online":true`. Stop the server with Control+C when finished. For the bundled app, see [Apple Silicon desktop beta](#apple-silicon-desktop-beta). The repository contains the build scripts and [app icon](../assets/DocuMind.icns). The compiled app is excluded from Git.
 
 ## 中文快速指南
 

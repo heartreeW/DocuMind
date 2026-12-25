@@ -15,8 +15,9 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
-from provider import probe
+from provider import diagnose
 
+PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 work = tempfile.TemporaryDirectory(prefix="documind-")
 root = Path(work.name)
@@ -29,7 +30,7 @@ MB = 1024**2
 async def guard(req: Request, next_call):
     h = req.headers
     if (
-        h.get("host") not in ("127.0.0.1:8765", "localhost:8765")
+        h.get("host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
         or h.get("origin", "http://" + h["host"]) != "http://" + h["host"]
     ):
         return Response(status_code=403)
@@ -53,6 +54,7 @@ async def guard(req: Request, next_call):
 def health():
     return {
         "online": True,
+        "build": os.environ.get("DOCUMIND_BUILD", ""),
         "engine": "RapidOCR" if sys.platform == "win32" else "Apple Vision",
     }
 
@@ -70,9 +72,8 @@ async def test(req: Request):
         cfg = await req.json()
         async with slots:
             with tempfile.TemporaryDirectory() as d:
-                return dict(
-                    ok=await asyncio.to_thread(probe, cfg, Path(d) / "test.png")
-                )
+                error = await asyncio.to_thread(diagnose, cfg, Path(d) / "test.png")
+                return dict(ok=not error, error=error)
     except Exception:
         return dict(ok=False)
 
@@ -188,19 +189,6 @@ async def create(req: Request):
     try:
         async with req.form(max_files=20, max_fields=2) as form:
             cfg = json.loads(form["config"])
-            if cfg["ocr"] and cfg["provider"] != "local":
-                async with slots:
-                    with tempfile.TemporaryDirectory() as d:
-                        try:
-                            ok = await asyncio.to_thread(
-                                probe, cfg, Path(d) / "test.png"
-                            )
-                        except Exception:
-                            ok = False
-                        if not ok:
-                            raise HTTPException(
-                                400, "视觉测试失败，请检查密钥、模型和网络"
-                            )
             for i, f in enumerate(form.getlist("files")):
                 name = Path(f.filename).name
                 ext = Path(name).suffix.lower()
@@ -274,7 +262,7 @@ def result(j: str, file: str):
     if file == "DocuMind.zip":
         return FileResponse(root / j / file, filename=file)
     if not re.fullmatch(
-        r"\d+/(document\.md|report\.json|assets/\d+\.(png|jpeg|webp|gif|bmp|tiff))",
+        r"\d+/(document\.md|report\.json|assets/(?:page-)?\d+\.(png|jpeg|webp|gif|bmp|tiff))",
         file,
     ):
         raise HTTPException(404)

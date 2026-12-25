@@ -13,6 +13,7 @@ import {
   Trash2,
   Image,
   ScanText,
+  ChartColumn,
   ArrowRight,
   FileText,
   Download,
@@ -117,6 +118,7 @@ function Results({
           t("图片") + " " + (report?.images.length ?? ""),
           t("质量报告"),
           t("对照原文"),
+          ...(report?.analysis?.length ? [t("视觉理解")] : []),
         ].map((t, i) => (
           <button
             key={i}
@@ -164,7 +166,7 @@ function Results({
                   a: ({ children }) => <span>{children}</span>,
                   img: ({ src }) =>
                     typeof src === "string" &&
-                    /^assets\/\d+\.\w+$/.test(src) ? (
+                    /^assets\/(?:page-)?\d+\.\w+$/.test(src) ? (
                       <img src={url + src} />
                     ) : null,
                 }}
@@ -187,6 +189,30 @@ function Results({
               </button>
               <pre>{md}</pre>
             </>
+          ) : tab === 5 ? (
+            report.analysis.map((a: any) => (
+              <section key={a.path}>
+                <h3>
+                  {a.source} · {t("待核对")}
+                </h3>
+                <img src={url + a.path} />
+                {a.text ? (
+                  <article>
+                    <Markdown
+                      remarkPlugins={[gfm]}
+                      components={{
+                        img: () => null,
+                        a: ({ children }) => <span>{children}</span>,
+                      }}
+                    >
+                      {a.text}
+                    </Markdown>
+                  </article>
+                ) : (
+                  t(a.status === "no_visual" ? "无图表" : "解读失败")
+                )}
+              </section>
+            ))
           ) : tab === 2 ? (
             <>
               {report?.images.length
@@ -272,6 +298,8 @@ function App() {
     [model, M] = state(models.local),
     [key, K] = state(""),
     [account, A] = state(""),
+    [native, setNative] = state(true),
+    [vision, setVision] = state(false),
     [ocr, B] = state(true),
     [extract, E] = state(true),
     [test, V] = state("");
@@ -291,6 +319,8 @@ function App() {
       key,
       account,
       ocr,
+      native,
+      vision,
       extract,
     };
   useEffect(() => {
@@ -357,10 +387,15 @@ function App() {
       S(false);
     }
   }
+  async function testEngine() {
+    const result = await request("/api/test", "POST", JSON.stringify(cfg));
+    V(result.ok ? "图片测试通过" : result.error || "测试失败");
+  }
   async function start() {
     if (!files.length) return input.current?.click();
+    if (vision && local) return U("选择视觉模型");
     if (
-      ocr &&
+      (vision || (ocr && !files.every((f) => /\.pdf$/i.test(f.name)))) &&
       !local &&
       (!model.trim() ||
         (!loop && !key.trim()) ||
@@ -373,13 +408,13 @@ function App() {
     body.append(
       "config",
       JSON.stringify(
-        ocr
+        ocr || vision
           ? cfg
           : { ...cfg, key: "", account: "", provider: "local", model: "" },
       ),
     );
-    K("");
     const { id } = await request("/api/jobs", "POST", body);
+    K("");
     J({
       id,
       done: false,
@@ -700,7 +735,6 @@ function App() {
                           setName(p.name);
                           K("");
                           V("");
-                          B(true);
                         }}
                       >
                         {p.name} · {p.provider}
@@ -729,6 +763,7 @@ function App() {
                   onChange={(e) => {
                     let p = e.target.value as typeof provider;
                     setName("");
+                    if (p === "local") setVision(false);
                     P(p);
                     M(models[p]);
                     setBase(
@@ -736,7 +771,6 @@ function App() {
                     );
                     K("");
                     A("");
-                    B(true);
                   }}
                 >
                   <option value="local">{t("本地识别 (Apple Vision)")}</option>
@@ -799,21 +833,7 @@ function App() {
                   <button
                     className="small mt-2"
                     disabled={busy}
-                    onClick={() =>
-                      act(async () =>
-                        V(
-                          (
-                            await request(
-                              "/api/test",
-                              "POST",
-                              JSON.stringify(cfg),
-                            )
-                          ).ok
-                            ? "图片测试通过"
-                            : "测试失败，请检查配置",
-                        ),
-                      )
-                    }
+                    onClick={() => act(testEngine)}
                   >
                     {t("测试图片识别")}
                   </button>
@@ -857,6 +877,7 @@ function App() {
               )}
               <label>{t("处理选项")}</label>
               {[
+                [FileText, t("原生提取"), t("原生说明"), native, setNative],
                 [
                   ScanText,
                   t("文字识别 (OCR)"),
@@ -864,6 +885,7 @@ function App() {
                   ocr,
                   B,
                 ],
+                [ChartColumn, t("视觉理解"), t("视觉说明"), vision, setVision],
                 [
                   Image,
                   t("提取内嵌图片"),
@@ -879,7 +901,12 @@ function App() {
                   aria-checked={value}
                   onClick={() => {
                     toggle(!value);
-                    if (title.includes("OCR") && value) K("");
+                    if (
+                      value &&
+                      ((toggle === B && !vision) ||
+                        (toggle === setVision && !ocr))
+                    )
+                      K("");
                   }}
                 >
                   <Icon />
@@ -890,6 +917,16 @@ function App() {
                   <b />
                 </button>
               ))}
+              {vision && (
+                <div className="visionNote">
+                  {local
+                    ? t("选择视觉模型")
+                    : t("整页提示").replace(
+                        "{host}",
+                        custom || loop ? base || "API" : provider,
+                      )}
+                </div>
+              )}
               <details>
                 <summary>{t("引擎检测与导出说明")}</summary>
                 <p>{t("导出说明")}</p>
@@ -897,21 +934,7 @@ function App() {
                   <button
                     className="small"
                     disabled={busy}
-                    onClick={() =>
-                      act(async () =>
-                        V(
-                          (
-                            await request(
-                              "/api/test",
-                              "POST",
-                              JSON.stringify(cfg),
-                            )
-                          ).ok
-                            ? "图片测试通过"
-                            : "测试失败",
-                        ),
-                      )
-                    }
+                    onClick={() => act(testEngine)}
                   >
                     {t("检测引擎")}
                   </button>
@@ -919,17 +942,19 @@ function App() {
                 {local && t(test)}
               </details>
               <div
-                className={"notice " + (!local && !loop && ocr ? "warn" : "")}
+                className={
+                  "notice " + (!local && !loop && (ocr || vision) ? "warn" : "")
+                }
               >
                 <ShieldCheck />
                 <div>
-                  {local || !ocr
+                  {local || !(ocr || vision)
                     ? t("本地处理，保护隐私")
                     : loop
                       ? t("本地模型")
                       : t("将使用云端识别")}
                   <small>
-                    {local || !ocr
+                    {local || !(ocr || vision)
                       ? t("文件仅在本机处理，不会上传至云端。")
                       : t(loop ? "本机服务提示" : "云端提示").replace(
                           "{host}",
@@ -940,7 +965,7 @@ function App() {
               </div>
               <button
                 className="primary w-full start"
-                disabled={busy || !online}
+                disabled={busy || !online || (vision && local)}
                 onClick={() => act(start)}
               >
                 {busy ? t("正在处理…") : t("开始转换")} <ArrowRight />
