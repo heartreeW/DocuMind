@@ -1,0 +1,14 @@
+# Changelog
+
+## v0.1.0-alpha
+
+First local macOS preview. The version is displayed as **v0.1.0 Alpha** in project documentation.
+
+- Convert PDF, DOCX, PPTX, XLSX and supported raster images to Markdown.
+- Review a batch, follow progress, cancel a job and download individual documents or a ZIP with images and reports.
+- Inspect Excel formula caches and direct division recovery records.
+- Run Apple Vision locally or configure a vision endpoint. Live cloud credentials have not been tested.
+- Switch between seven interface languages. English is the initial language.
+- Add the DocuMind mark, favicon, macOS icon asset, screenshots, three README editions and developer guides.
+
+Known limits include appended Office images, partial formula coverage and manual review of OCR. The alpha runs from source on macOS.

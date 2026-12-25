@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+python-multipart
+pymupdf==1.26.7
+openpyxl
+markitdown[docx,pptx]==0.1.10
+httpx
+Pillow

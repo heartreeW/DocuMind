@@ -1,0 +1,875 @@
+{
+  "转换工作台": [
+    "转换工作台",
+    "Workspace",
+    "変換画面",
+    "Espace de travail",
+    "Area di lavoro",
+    "Arbeitsbereich",
+    "轉換工作台"
+  ],
+  "任务记录": [
+    "任务记录",
+    "History",
+    "履歴",
+    "Historique",
+    "Cronologia",
+    "Verlauf",
+    "任務紀錄"
+  ],
+  "本地服务在线": [
+    "本地服务在线",
+    "Local service online",
+    "ローカル接続中",
+    "Service local connecté",
+    "Servizio locale attivo",
+    "Lokaler Dienst aktiv",
+    "本機服務已連線"
+  ],
+  "服务未连接": [
+    "服务未连接",
+    "Offline",
+    "未接続",
+    "Hors ligne",
+    "Non connesso",
+    "Offline",
+    "服務未連線"
+  ],
+  "使用帮助": [
+    "使用帮助",
+    "Help",
+    "ヘルプ",
+    "Aide",
+    "Guida",
+    "Hilfe",
+    "使用說明"
+  ],
+  "文档转 Markdown": [
+    "文档转 Markdown",
+    "Convert to Markdown",
+    "Markdown に変換",
+    "Convertir en Markdown",
+    "Converti in Markdown",
+    "In Markdown umwandeln",
+    "文件轉 Markdown"
+  ],
+  "将办公文档和图片转换为结构化 Markdown，保留文字、表格和图片。": [
+    "将办公文档和图片转换为结构化 Markdown，保留文字、表格和图片。",
+    "Turn documents and images into structured Markdown with text, tables and images.",
+    "文書や画像からテキスト、表、画像を抽出し、Markdown に変換します。",
+    "Convertissez vos documents et images en Markdown avec texte, tableaux et illustrations.",
+    "Converti documenti e immagini in Markdown con testo, tabelle e immagini.",
+    "Dokumente und Bilder in strukturiertes Markdown mit Text, Tabellen und Bildern umwandeln.",
+    "將辦公文件與圖片轉換為結構化 Markdown，保留文字、表格與圖片。"
+  ],
+  "上传文件": [
+    "上传文件",
+    "Upload files",
+    "ファイルを追加",
+    "Ajouter des fichiers",
+    "Carica file",
+    "Dateien hinzufügen",
+    "上傳檔案"
+  ],
+  "拖拽文件到此处": [
+    "拖拽文件到此处",
+    "Drop files here",
+    "ここにファイルをドロップ",
+    "Déposez vos fichiers ici",
+    "Trascina i file qui",
+    "Dateien hier ablegen",
+    "將檔案拖曳至此"
+  ],
+  "支持批量上传，单个文件最大 30 MB": [
+    "支持批量上传，单个文件最大 30 MB",
+    "Multiple files supported · 30 MB per file",
+    "複数選択可 · 1 ファイル最大 30 MB",
+    "Plusieurs fichiers · 30 Mo par fichier",
+    "Più file · 30 MB per file",
+    "Mehrere Dateien · bis zu 30 MB pro Datei",
+    "支援批次上傳，單一檔案上限為 30 MB"
+  ],
+  "选择文件": [
+    "选择文件",
+    "Choose files",
+    "ファイルを選択",
+    "Choisir des fichiers",
+    "Scegli file",
+    "Dateien auswählen",
+    "選擇檔案"
+  ],
+  "图片": [
+    "图片",
+    "Images",
+    "画像",
+    "Images",
+    "Immagini",
+    "Bilder",
+    "圖片"
+  ],
+  "文件队列": [
+    "文件队列",
+    "File queue",
+    "変換待ち",
+    "File d’attente",
+    "Coda dei file",
+    "Warteschlange",
+    "檔案佇列"
+  ],
+  "清空": [
+    "清空",
+    "Clear",
+    "クリア",
+    "Vider",
+    "Svuota",
+    "Leeren",
+    "清空"
+  ],
+  "暂无文件，添加后将在这里显示": [
+    "暂无文件，添加后将在这里显示",
+    "Files you add will appear here",
+    "追加したファイルがここに表示されます",
+    "Les fichiers ajoutés apparaîtront ici",
+    "Qui vedrai i file aggiunti",
+    "Hinzugefügte Dateien erscheinen hier",
+    "尚無檔案，新增後會顯示在這裡"
+  ],
+  "待转换": [
+    "待转换",
+    "Pending",
+    "待機中",
+    "En attente",
+    "In attesa",
+    "Ausstehend",
+    "待轉換"
+  ],
+  "移除": [
+    "移除",
+    "Remove",
+    "削除",
+    "Retirer",
+    "Rimuovi",
+    "Entfernen",
+    "移除"
+  ],
+  "转换设置": [
+    "转换设置",
+    "Conversion settings",
+    "変換設定",
+    "Réglages de conversion",
+    "Impostazioni di conversione",
+    "Konvertierung",
+    "轉換設定"
+  ],
+  "识别引擎": [
+    "识别引擎",
+    "Recognition engine",
+    "認識エンジン",
+    "Moteur de reconnaissance",
+    "Motore di riconoscimento",
+    "Erkennungsdienst",
+    "辨識引擎"
+  ],
+  "本地识别 (Apple Vision)": [
+    "本地识别 (Apple Vision)",
+    "On-device (Apple Vision)",
+    "端末上 (Apple Vision)",
+    "Sur ce Mac (Apple Vision)",
+    "Su questo Mac (Apple Vision)",
+    "Auf diesem Mac (Apple Vision)",
+    "本機辨識 (Apple Vision)"
+  ],
+  "本地模型": [
+    "本地模型",
+    "Local model",
+    "ローカルモデル",
+    "Modèle local",
+    "Modello locale",
+    "Lokales Modell",
+    "本機模型"
+  ],
+  "自定义接口": [
+    "自定义接口",
+    "Custom API",
+    "カスタム API",
+    "API personnalisée",
+    "API personalizzata",
+    "Eigene API",
+    "自訂 API"
+  ],
+  "模型名称": [
+    "模型名称",
+    "Model ID",
+    "モデル ID",
+    "ID du modèle",
+    "ID modello",
+    "Modell-ID",
+    "模型名稱"
+  ],
+  "API Key · 仅本次使用": [
+    "API Key · 仅本次使用",
+    "API key · this job only",
+    "API キー · 今回のみ",
+    "Clé API · cette tâche uniquement",
+    "Chiave API · solo per questa attività",
+    "API-Schlüssel · nur für diesen Auftrag",
+    "API Key · 僅限本次使用"
+  ],
+  "密钥可选": [
+    "API Key（可选）",
+    "API key (optional)",
+    "API キー（任意）",
+    "Clé API (facultative)",
+    "Chiave API (facoltativa)",
+    "API-Schlüssel (optional)",
+    "API Key（選填）"
+  ],
+  "图片测试通过": [
+    "图片测试通过",
+    "Image test passed",
+    "画像テスト成功",
+    "Test d’image réussi",
+    "Test immagine superato",
+    "Bildtest bestanden",
+    "圖片測試通過"
+  ],
+  "测试失败，请检查配置": [
+    "测试失败，请检查配置",
+    "Check the endpoint, key and model’s image support.",
+    "接続先、キー、モデルの画像対応を確認してください。",
+    "Vérifiez l’URL, la clé et la prise en charge des images.",
+    "Verifica URL, chiave e supporto immagini.",
+    "Adresse, Schlüssel und Bildunterstützung prüfen.",
+    "測試失敗，請檢查設定"
+  ],
+  "测试图片识别": [
+    "测试图片识别",
+    "Test image recognition",
+    "画像認識をテスト",
+    "Tester la reconnaissance",
+    "Prova riconoscimento",
+    "Bilderkennung testen",
+    "測試圖片辨識"
+  ],
+  "处理选项": [
+    "处理选项",
+    "Processing options",
+    "処理オプション",
+    "Options de traitement",
+    "Opzioni di elaborazione",
+    "Verarbeitung",
+    "處理選項"
+  ],
+  "文字识别 (OCR)": [
+    "文字识别 (OCR)",
+    "Text recognition (OCR)",
+    "文字認識 (OCR)",
+    "Reconnaissance de texte (OCR)",
+    "Riconoscimento testo (OCR)",
+    "Texterkennung (OCR)",
+    "文字辨識 (OCR)"
+  ],
+  "识别图片和扫描件中的文字": [
+    "识别图片和扫描件中的文字",
+    "Read text in images and scans",
+    "画像やスキャンから文字を読み取る",
+    "Lire les images et les scans",
+    "Leggi immagini e scansioni",
+    "Text aus Bildern und Scans lesen",
+    "辨識圖片與掃描檔中的文字"
+  ],
+  "提取内嵌图片": [
+    "提取内嵌图片",
+    "Extract embedded images",
+    "埋め込み画像を抽出",
+    "Extraire les images intégrées",
+    "Estrai immagini incorporate",
+    "Eingebettete Bilder extrahieren",
+    "擷取內嵌圖片"
+  ],
+  "保存文档中的图片到资源目录": [
+    "保存文档中的图片到资源目录",
+    "Save images in the assets folder",
+    "画像を assets フォルダに保存",
+    "Enregistrer dans le dossier assets",
+    "Salva nella cartella assets",
+    "Im Ordner assets speichern",
+    "將文件中的圖片儲存至資源資料夾"
+  ],
+  "引擎检测与导出说明": [
+    "引擎检测与导出说明",
+    "Engine test and export details",
+    "エンジンテストと出力内容",
+    "Test et détails de l’export",
+    "Test e dettagli di esportazione",
+    "Test und Exportdetails",
+    "引擎測試與匯出說明"
+  ],
+  "导出说明": [
+    "ZIP 包含 Markdown、图片、报告与任务清单。自动校验 Excel 简单除法。",
+    "ZIP includes Markdown, images, reports and a manifest. Simple Excel divisions are checked automatically.",
+    "ZIP に Markdown、画像、レポート、一覧を保存します。Excel の単純な割り算を検証します。",
+    "Le ZIP contient Markdown, images, rapports et manifeste. Les divisions simples Excel sont vérifiées.",
+    "Lo ZIP include Markdown, immagini, rapporti e indice. Le divisioni semplici Excel vengono verificate.",
+    "ZIP mit Markdown, Bildern, Berichten und Verzeichnis. Einfache Excel-Divisionen werden geprüft.",
+    "ZIP 包含 Markdown、圖片、報告與任務清單。系統會自動驗算 Excel 的簡單除法公式。"
+  ],
+  "检测引擎": [
+    "检测引擎",
+    "Test engine",
+    "動作を確認",
+    "Tester le moteur",
+    "Prova motore",
+    "Dienst testen",
+    "測試引擎"
+  ],
+  "测试失败": [
+    "测试失败",
+    "Test failed",
+    "テスト失敗",
+    "Échec du test",
+    "Test fallito",
+    "Test fehlgeschlagen",
+    "測試失敗"
+  ],
+  "本地处理，保护隐私": [
+    "本地处理，保护隐私",
+    "Private by default",
+    "端末内で処理",
+    "Traitement local",
+    "Elaborazione locale",
+    "Lokale Verarbeitung",
+    "本機處理，保護隱私"
+  ],
+  "文件仅在本机处理，不会上传至云端。": [
+    "文件仅在本机处理，不会上传至云端。",
+    "Files stay on this Mac. Nothing is uploaded to the cloud.",
+    "ファイルはこの Mac 内で処理されます。",
+    "Vos fichiers restent sur ce Mac.",
+    "I file rimangono su questo Mac.",
+    "Dateien bleiben auf diesem Mac.",
+    "檔案僅在本機處理，不會上傳至雲端。"
+  ],
+  "将使用云端识别": [
+    "将使用云端识别",
+    "External processing",
+    "外部サービスで処理",
+    "Traitement externe",
+    "Elaborazione esterna",
+    "Externe Verarbeitung",
+    "將使用雲端辨識"
+  ],
+  "云端提示": [
+    "图片和扫描页会发送至 {host}，可能产生费用。请勿处理敏感文件。",
+    "Images and scanned pages go to {host}. Fees may apply. Avoid sensitive files.",
+    "画像とスキャンを {host} に送信します。料金が発生する場合があります。機密資料は避けてください。",
+    "Images et scans envoyés à {host}. Frais possibles. Évitez les données sensibles.",
+    "Immagini e scansioni inviate a {host}. Possibili costi. Evita dati sensibili.",
+    "Bilder und Scans gehen an {host}. Kosten möglich. Keine sensiblen Daten senden.",
+    "圖片與掃描頁面會傳送至 {host}，可能產生費用。請勿處理敏感檔案。"
+  ],
+  "本机服务提示": [
+    "图片将发往 {host}，请核实本地模型服务的隐私设置。",
+    "Images go to {host}. Check your model server’s privacy settings.",
+    "画像を {host} に送信します。サーバーの設定を確認してください。",
+    "Images envoyées à {host}. Vérifiez les réglages de confidentialité.",
+    "Immagini inviate a {host}. Verifica le impostazioni di privacy.",
+    "Bilder gehen an {host}. Datenschutzeinstellungen prüfen.",
+    "圖片將傳送至 {host}，請確認本機模型服務的隱私設定。"
+  ],
+  "兼容提示": [
+    "填写兼容 OpenAI 的基础地址，不含 /chat/completions，需使用视觉模型。",
+    "OpenAI-compatible base URL, without /chat/completions. Use a vision model.",
+    "OpenAI 互換のベース URL（/chat/completions を除く）と画像対応モデルを指定してください。",
+    "URL de base compatible OpenAI sans /chat/completions. Modèle vision requis.",
+    "URL di base compatibile OpenAI senza /chat/completions. Serve un modello visivo.",
+    "OpenAI-kompatible Basis-URL ohne /chat/completions. Bildfähiges Modell erforderlich.",
+    "請填入相容於 OpenAI 的基礎網址，不含 /chat/completions，並使用視覺模型。"
+  ],
+  "视觉要求": [
+    "需要支持图片输入，纯文本模型无法识别图片。",
+    "Requires image input. Text-only models cannot perform OCR.",
+    "画像入力に対応したモデルが必要です。",
+    "Un modèle acceptant les images est requis.",
+    "Serve un modello che accetti immagini.",
+    "Das Modell muss Bilder verarbeiten können.",
+    "模型須支援圖片輸入，純文字模型無法辨識圖片。"
+  ],
+  "开始转换": [
+    "开始转换",
+    "Convert files",
+    "変換を開始",
+    "Convertir",
+    "Converti",
+    "Konvertieren",
+    "開始轉換"
+  ],
+  "正在处理…": [
+    "正在处理…",
+    "Working…",
+    "処理中…",
+    "Traitement…",
+    "Elaborazione…",
+    "Verarbeitung…",
+    "處理中…"
+  ],
+  "转换结果": [
+    "转换结果",
+    "Results",
+    "変換結果",
+    "Résultats",
+    "Risultati",
+    "Ergebnisse",
+    "轉換結果"
+  ],
+  "正在转换": [
+    "正在转换",
+    "Converting",
+    "変換中",
+    "Conversion en cours",
+    "Conversione in corso",
+    "Konvertierung läuft",
+    "轉換中"
+  ],
+  "仅保留本次服务运行期间的任务，退出服务后自动清理。": [
+    "仅保留本次服务运行期间的任务，退出服务后自动清理。",
+    "Jobs are cleared when the local service stops.",
+    "サービス終了時に履歴は削除されます。",
+    "Les tâches sont effacées à l’arrêt du service.",
+    "Le attività vengono eliminate alla chiusura del servizio.",
+    "Beim Beenden des Dienstes werden alle Aufträge gelöscht.",
+    "僅保留本次服務執行期間的任務，關閉服務後會自動清除。"
+  ],
+  "个文件已处理": [
+    "个文件已处理",
+    "files processed",
+    "件処理済み",
+    "fichiers traités",
+    "file elaborati",
+    "Dateien verarbeitet",
+    "個檔案已處理"
+  ],
+  "删除任务": [
+    "删除任务",
+    "Delete job",
+    "タスクを削除",
+    "Supprimer",
+    "Elimina",
+    "Auftrag löschen",
+    "刪除任務"
+  ],
+  "取消任务": [
+    "取消任务",
+    "Cancel job",
+    "キャンセル",
+    "Annuler",
+    "Annulla",
+    "Abbrechen",
+    "取消任務"
+  ],
+  "下载完整 ZIP": [
+    "下载完整 ZIP",
+    "Download ZIP",
+    "ZIP をダウンロード",
+    "Télécharger le ZIP",
+    "Scarica ZIP",
+    "ZIP herunterladen",
+    "下載完整 ZIP"
+  ],
+  "新建转换": [
+    "新建转换",
+    "New conversion",
+    "新規変換",
+    "Nouvelle conversion",
+    "Nuova conversione",
+    "Neue Konvertierung",
+    "新增轉換"
+  ],
+  "暂无任务": [
+    "暂无任务",
+    "No jobs yet",
+    "履歴はありません",
+    "Aucune tâche",
+    "Nessuna attività",
+    "Keine Aufträge",
+    "尚無任務"
+  ],
+  "个文件": [
+    "个文件",
+    "files",
+    "ファイル",
+    "fichiers",
+    "file",
+    "Dateien",
+    "個檔案"
+  ],
+  "已结束": [
+    "已结束",
+    "Finished",
+    "終了",
+    "Terminé",
+    "Terminato",
+    "Beendet",
+    "已結束"
+  ],
+  "处理中": [
+    "处理中",
+    "Processing",
+    "処理中",
+    "En cours",
+    "In corso",
+    "In Bearbeitung",
+    "處理中"
+  ],
+  "文件列表": [
+    "文件列表",
+    "Files",
+    "ファイル",
+    "Fichiers",
+    "File",
+    "Dateien",
+    "檔案清單"
+  ],
+  "条提醒": [
+    "条提醒",
+    "warnings",
+    "件の注意",
+    "alertes",
+    "avvisi",
+    "Hinweise",
+    "則提醒"
+  ],
+  "下载 MD": [
+    "下载 MD",
+    "Download MD",
+    "MD を保存",
+    "Télécharger MD",
+    "Scarica MD",
+    "MD speichern",
+    "下載 MD"
+  ],
+  "预览": [
+    "预览",
+    "Preview",
+    "プレビュー",
+    "Aperçu",
+    "Anteprima",
+    "Vorschau",
+    "預覽"
+  ],
+  "源码": [
+    "源码",
+    "Source",
+    "ソース",
+    "Source",
+    "Sorgente",
+    "Quelltext",
+    "原始碼"
+  ],
+  "质量报告": [
+    "质量报告",
+    "Quality report",
+    "品質レポート",
+    "Rapport qualité",
+    "Rapporto qualità",
+    "Qualitätsbericht",
+    "品質報告"
+  ],
+  "复制": [
+    "复制",
+    "Copy",
+    "コピー",
+    "Copier",
+    "Copia",
+    "Kopieren",
+    "複製"
+  ],
+  "下载原图": [
+    "下载原图",
+    "Download original",
+    "元画像を保存",
+    "Télécharger l’original",
+    "Scarica originale",
+    "Original speichern",
+    "下載原圖"
+  ],
+  "暂无图片": [
+    "暂无图片",
+    "No images",
+    "画像なし",
+    "Aucune image",
+    "Nessuna immagine",
+    "Keine Bilder",
+    "尚無圖片"
+  ],
+  "下载 JSON": [
+    "下载 JSON",
+    "Download JSON",
+    "JSON を保存",
+    "Télécharger JSON",
+    "Scarica JSON",
+    "JSON speichern",
+    "下載 JSON"
+  ],
+  "公式": [
+    "公式",
+    "Formulas",
+    "数式",
+    "Formules",
+    "Formule",
+    "Formeln",
+    "公式"
+  ],
+  "已恢复": [
+    "已恢复",
+    "Recovered",
+    "復元済み",
+    "Valeurs restaurées",
+    "Valori recuperati",
+    "Wiederhergestellt",
+    "已還原"
+  ],
+  "图片识别内容需对照原图复核。": [
+    "图片识别内容需对照原图复核。",
+    "Check OCR text against the original images.",
+    "認識結果を元画像と照合してください。",
+    "Comparez le texte aux images originales.",
+    "Confronta il testo con le immagini originali.",
+    "OCR-Text mit Originalbildern abgleichen.",
+    "請對照原圖核對辨識結果。"
+  ],
+  "操作失败，请检查本地服务": [
+    "操作失败，请检查本地服务",
+    "Check the local service and try again.",
+    "ローカルサービスを確認してください。",
+    "Vérifiez le service local.",
+    "Controlla il servizio locale.",
+    "Lokalen Dienst prüfen.",
+    "操作失敗，請檢查本機服務"
+  ],
+  "进度连接中断，请从任务记录重新打开": [
+    "进度连接中断，请从任务记录重新打开",
+    "Connection lost. Reopen from History.",
+    "切断されました。履歴から開き直してください。",
+    "Connexion perdue. Rouvrez depuis l’historique.",
+    "Connessione persa. Riapri dalla cronologia.",
+    "Verbindung unterbrochen. Im Verlauf erneut öffnen.",
+    "進度連線中斷，請從任務紀錄重新開啟"
+  ],
+  "每次最多 20 个文件，总计 100 MB": [
+    "每次最多 20 个文件，总计 100 MB",
+    "Up to 20 files and 100 MB per batch.",
+    "最大 20 ファイル、合計 100 MB",
+    "20 fichiers et 100 Mo maximum",
+    "Massimo 20 file e 100 MB",
+    "Maximal 20 Dateien und 100 MB",
+    "每批最多 20 個檔案，總計 100 MB"
+  ],
+  "格式或大小不符合要求": [
+    "格式或大小不符合要求",
+    "Invalid format or size",
+    "形式またはサイズが無効です",
+    "Format ou taille non valide",
+    "Formato o dimensione non validi",
+    "Ungültiges Format oder Größe",
+    "格式或大小不符合要求"
+  ],
+  "请填写云端识别配置，或选择本地识别": [
+    "请填写云端识别配置，或选择本地识别",
+    "Complete the engine settings or select Apple Vision.",
+    "設定を入力するか Apple Vision を選択してください。",
+    "Complétez les réglages ou choisissez Apple Vision.",
+    "Completa i campi o scegli Apple Vision.",
+    "Einstellungen ausfüllen oder Apple Vision wählen.",
+    "請填妥辨識引擎設定，或選擇本機辨識"
+  ],
+  "删除任务及其所有本地文件？进行中的转换也会停止。": [
+    "删除任务及其所有本地文件？进行中的转换也会停止。",
+    "Delete this job and all its files? This also stops the conversion.",
+    "処理を停止し、タスクとファイルを削除しますか？",
+    "Arrêter la conversion et supprimer cette tâche et ses fichiers ?",
+    "Interrompere ed eliminare questa attività e i suoi file?",
+    "Auftrag stoppen und alle zugehörigen Dateien löschen?",
+    "確定要刪除任務及其所有本機檔案嗎？進行中的轉換也會停止。"
+  ],
+  "正在解析": [
+    "正在解析",
+    "Parsing",
+    "解析中",
+    "Analyse",
+    "Analisi",
+    "Analyse",
+    "解析中"
+  ],
+  "等待中": [
+    "等待中",
+    "Queued",
+    "待機中",
+    "En attente",
+    "In coda",
+    "In Warteschlange",
+    "等待中"
+  ],
+  "已完成": [
+    "已完成",
+    "Done",
+    "完了",
+    "Terminé",
+    "Completato",
+    "Fertig",
+    "已完成"
+  ],
+  "转换失败，请检查加密、页数或文件内容": [
+    "转换失败，请检查加密、页数或文件内容",
+    "Failed. Check encryption, page count or file contents.",
+    "失敗。暗号化、ページ数、内容を確認してください。",
+    "Échec. Vérifiez le chiffrement, les pages et le contenu.",
+    "Errore. Verifica cifratura, pagine e contenuto.",
+    "Fehler. Verschlüsselung, Seitenzahl und Inhalt prüfen.",
+    "轉換失敗，請檢查檔案是否加密、頁數或內容是否符合要求"
+  ],
+  "打包失败，请检查磁盘空间": [
+    "打包失败，请检查磁盘空间",
+    "ZIP failed. Check free space.",
+    "空き容量を確認してください。",
+    "Vérifiez l’espace disque.",
+    "Controlla lo spazio su disco.",
+    "Speicherplatz prüfen.",
+    "封裝失敗，請檢查磁碟空間"
+  ],
+  "任务过多，请先清理或重启服务": [
+    "任务过多，请先清理或重启服务",
+    "Delete old jobs before continuing.",
+    "古いタスクを削除してください。",
+    "Supprimez les anciennes tâches.",
+    "Elimina le vecchie attività.",
+    "Alte Aufträge löschen.",
+    "任務過多，請先清除舊任務或重新啟動服務"
+  ],
+  "视觉测试失败，请检查密钥、模型和网络": [
+    "视觉测试失败，请检查密钥、模型和网络",
+    "Image test failed. Check URL, key, network and vision support.",
+    "画像テスト失敗。URL、キー、接続、画像対応を確認してください。",
+    "Test échoué. Vérifiez URL, clé, réseau et modèle visuel.",
+    "Test fallito. Verifica URL, chiave, rete e modello visivo.",
+    "Bildtest fehlgeschlagen. URL, Schlüssel, Netzwerk und Modell prüfen.",
+    "視覺測試失敗，請檢查金鑰、模型與網路連線"
+  ],
+  "文件格式、大小或内容不符合要求，请检查后重试": [
+    "文件格式、大小或内容不符合要求，请检查后重试",
+    "Check file type, size and contents.",
+    "形式、サイズ、内容を確認してください。",
+    "Vérifiez format, taille et contenu.",
+    "Verifica formato, dimensione e contenuto.",
+    "Format, Größe und Inhalt prüfen.",
+    "檔案格式、大小或內容不符合要求，請檢查後再試"
+  ],
+  "识别图片": [
+    "识别图片",
+    "Reading image",
+    "画像認識中",
+    "Lecture de l’image",
+    "Lettura immagine",
+    "Bilderkennung",
+    "辨識圖片"
+  ],
+  "页码": [
+    "页",
+    "Page",
+    "ページ",
+    "Page",
+    "Pagina",
+    "Seite",
+    "頁"
+  ],
+  "幻灯片": [
+    "幻灯片",
+    "Slide",
+    "スライド",
+    "Diapositive",
+    "Diapositiva",
+    "Folie",
+    "投影片"
+  ],
+  "原图": [
+    "原图",
+    "Original",
+    "元画像",
+    "Original",
+    "Originale",
+    "Original",
+    "原圖"
+  ],
+  "公式待复核": [
+    "公式待复核",
+    "Verify formula",
+    "数式を要確認",
+    "Formule à vérifier",
+    "Verifica formula",
+    "Formel prüfen",
+    "公式待核對"
+  ],
+  "图片格式无法读取": [
+    "图片格式无法读取",
+    "Unsupported image",
+    "画像を読み取れません",
+    "Image illisible",
+    "Immagine illeggibile",
+    "Bild nicht lesbar",
+    "無法讀取圖片格式"
+  ],
+  "图片识别 · 待复核": [
+    "图片识别 · 待复核",
+    "OCR · Review required",
+    "文字認識 · 要確認",
+    "OCR · À vérifier",
+    "OCR · Da verificare",
+    "OCR · Bitte prüfen",
+    "圖片辨識 · 待核對"
+  ],
+  "未识别出文字，请查看原图": [
+    "未识别出文字，请查看原图",
+    "No text detected. Check the image.",
+    "原画像を確認してください。",
+    "Aucun texte. Vérifiez l’image.",
+    "Nessun testo. Verifica l’immagine.",
+    "Kein Text erkannt. Bild prüfen.",
+    "未辨識出文字，請查看原圖"
+  ],
+  "未提取到内容，请检查文件或开启图片提取": [
+    "未提取到内容，请检查文件或开启图片提取",
+    "No content. Check file or enable image extraction.",
+    "内容がありません。画像抽出を有効にしてください。",
+    "Aucun contenu. Activez l’extraction des images.",
+    "Nessun contenuto. Attiva l’estrazione immagini.",
+    "Kein Inhalt. Bildextraktion aktivieren.",
+    "未擷取到內容，請檢查檔案或啟用圖片擷取"
+  ],
+  "帮助一": [
+    "支持 PDF、DOCX、PPTX、XLSX、PNG、JPG、JPEG、WEBP。每批最多 20 个，共 100 MB，每份 PDF 最多 300 页。请先解除加密。",
+    "PDF, DOCX, PPTX, XLSX, PNG, JPG, JPEG and WEBP. Up to 20 files, 100 MB total and 300 pages per PDF. Remove encryption first.",
+    "PDF、DOCX、PPTX、XLSX、PNG、JPG、JPEG、WEBP。最大20件、合計100 MB、PDFは300ページまで。暗号化を解除してください。",
+    "PDF, DOCX, PPTX, XLSX, PNG, JPG, JPEG et WEBP. 20 fichiers, 100 Mo et 300 pages par PDF. Retirez le chiffrement.",
+    "PDF, DOCX, PPTX, XLSX, PNG, JPG, JPEG e WEBP. Massimo 20 file, 100 MB e 300 pagine per PDF. Rimuovi la cifratura.",
+    "PDF, DOCX, PPTX, XLSX, PNG, JPG, JPEG und WEBP. Maximal 20 Dateien, 100 MB und 300 Seiten pro PDF. Verschlüsselung entfernen.",
+    "支援 PDF、DOCX、PPTX、XLSX、PNG、JPG、JPEG、WEBP。每批最多 20 個檔案，合計上限 100 MB，每份 PDF 最多 300 頁。請先解除加密。"
+  ],
+  "帮助二": [
+    "Apple Vision 在本机运行。其他引擎会先收到测试图。请核对文字和数字。",
+    "Apple Vision runs on your Mac. Other engines receive a test image before OCR. Verify text and numbers against the original.",
+    "Apple Vision は Mac 上で動作します。他のサービスにはテスト画像を送ります。文字と数字を原文と照合してください。",
+    "Apple Vision fonctionne sur Mac. Les autres moteurs reçoivent une image test. Vérifiez le texte et les chiffres.",
+    "Apple Vision funziona sul Mac. Gli altri motori ricevono un’immagine di prova. Verifica testo e numeri.",
+    "Apple Vision läuft auf dem Mac. Andere Dienste erhalten ein Testbild. Text und Zahlen am Original prüfen.",
+    "Apple Vision 在本機執行。其他引擎會先收到測試圖片。請核對文字與數字。"
+  ],
+  "帮助三": [
+    "下载 ZIP 保留图片。可在任务记录删除任务，或停止服务清理全部任务。",
+    "Download the ZIP to keep images. Delete jobs in History or stop the service to clear all jobs.",
+    "画像も保存するには ZIP を選択します。履歴から削除するか、サービスを終了してください。",
+    "Le ZIP inclut les images. Supprimez les tâches dans l’historique ou arrêtez le service.",
+    "Scarica lo ZIP per le immagini. Elimina le attività dalla cronologia o arresta il servizio.",
+    "ZIP enthält Bilder. Aufträge im Verlauf löschen oder Dienst beenden.",
+    "下載 ZIP 即可保留圖片。可在任務紀錄中刪除任務，或停止服務以清除所有任務。"
+  ]
+}

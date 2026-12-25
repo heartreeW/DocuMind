@@ -1,0 +1,42 @@
+# Install on macOS
+
+[English](../README.md) · [简体中文](../README.zh-CN.md) · [繁體中文](../README.zh-TW.md)
+
+## From a source checkout
+
+Use macOS with Apple Vision, Apple Command Line Tools, Python 3.12, Node.js 22 and npm. Check that these commands work in Terminal. The first build needs network access to package registries.
+
+```sh
+xcode-select -p
+python3.12 --version
+node --version
+npm --version
+```
+
+If developer tools are missing, run `xcode-select --install`. Install missing runtimes from [Python](https://www.python.org/downloads/macos/) and [Node.js](https://nodejs.org/). Open Terminal in the project folder and run the launcher, or double-click it in Finder.
+
+```sh
+./启动\ DocuMind.command
+```
+
+The launcher creates a missing virtual environment, installs Python dependencies when imports fail, compiles the Vision helper and builds a missing web bundle. It opens [DocuMind](http://127.0.0.1:8765/) and reuses the running service if available. Keep the original Terminal window open.
+
+## Manual build or refresh
+
+Run these commands from the project directory. Skip the first command if the environment already exists. Before restarting an existing server, download everything you want to keep.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+clang -fobjc-arc vision.m -framework Foundation -framework Vision -o vision
+npm ci
+npm run check
+npm run build
+./run.sh
+```
+
+After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Expect `{"online":true}`. Stop the server with Control+C when finished. The [macOS icon](../assets/DocuMind.icns) is a design asset. This release runs from source.
+
+## 中文快速指南
+
+请在项目目录运行上面的环境检查命令。首次安装需要联网下载依赖。双击启动脚本后保留终端窗口。更新源码后若仍显示旧版，请执行手动构建步骤。重启前先下载结果，正常退出会清理本次任务。

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>DocuMind</title>
+  <defs>
+    <linearGradient id="bg" x1=".12" y1="0" x2=".88" y2="1">
+      <stop stop-color="#748bff"/><stop offset=".55" stop-color="#515eed"/><stop offset="1" stop-color="#3636c8"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#e5ebff"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#bg)"/>
+  <path d="M20 38Q20 32 26 32H33V93H77V100H26Q20 100 20 94Z" fill="#a5f5e6"/>
+  <path fill="url(#paper)" fill-rule="evenodd" d="M39 23H66L104 61Q104 87 76 87H35V27Q35 23 39 23ZM51 41V71H72Q85 71 86 59L68 41Z"/>
+  <path d="M66 23Q96 23 104 61L72 55Q66 54 66 48Z" fill="#b4caff"/>
+  <path d="M66 23L104 61L72 55Q66 54 66 48Z" fill="#92adff"/>
+</svg>

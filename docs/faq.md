@@ -1,0 +1,25 @@
+# Frequently asked questions
+
+### Can I work offline?
+
+After installation, keep Apple Vision selected. Cloud engines require connectivity. A local model needs a running server with a model already available.
+
+### Why does the page show an older interface?
+
+The launcher reuses the existing build. Run `npm run build` and reload the browser. Backend changes may require a restart. Download your results first.
+
+### Why is the spreadsheet value different?
+
+Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text.
+
+### Why are the images missing from my Markdown viewer?
+
+Download the ZIP and extract it. Keep each document next to its assets folder. Check that image extraction was enabled. Office images are collected at the end of a document.
+
+### How do I free a slot?
+
+Open History and delete an unneeded job after downloading it. Closing the browser tab alone does not stop the service. A normal server shutdown clears the entire session.
+
+### Can I use another provider?
+
+See [engine setup](providers.md). Test the exact model and endpoint. A text-only model cannot read the image challenge.

@@ -1,0 +1,26 @@
+# Development guide
+
+Start with the [installation guide](docs/installation.md) and [architecture](docs/architecture.md). Keep test documents synthetic. Avoid checking in uploaded files, model credentials, local environments or build output.
+
+## Verify a change
+
+```sh
+npm run check
+npm run build
+.venv/bin/python -m unittest test_provider
+```
+
+With the local service running, point the smoke test at a dedicated directory containing exactly five sample files named `test.docx`, `test.pptx`, `test.xlsx`, `test.pdf` and `test.jpg`.
+
+```sh
+.venv/bin/python smoke.py /path/to/samples
+```
+
+The smoke test uses Apple Vision and removes the jobs it creates. Check the image probe output, exported Markdown, asset paths and report warnings. Test the browser workflow on a narrow and wide screen. For provider changes, verify address rejection and mock formats before any live testing.
+
+## Release checklist
+
+1. Update the prerelease version in package.json and package-lock.json together. The Help panel reads the package version.
+2. Update [the changelog](CHANGELOG.md), all three README editions and relevant guides. Refresh screenshots with fictional content. Use [the SVG mark](public/logo.svg) for the web and [the icon](assets/DocuMind.icns) for macOS packaging.
+3. Run the checks above and inspect the staged diff for secrets and personal files.
+4. Create a local annotated tag matching the package version with a leading v. Publishing and licensing are separate decisions.
