@@ -1,11 +1,11 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.2.0 Beta 1 · macOS · 7 种界面语言</p>
+<p align="center">v0.2.0 Beta 2 · Windows x64 / macOS arm64 · 7 种界面语言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-**在 Mac 上将文档和图片转换为 Markdown。** 默认使用 Apple Vision，无需 API Key。导出前可对照原图检查文字，并核对表格计算结果。
+**在本机将文档和图片转为 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，均无需密钥。
 
 ![转换工作台](assets/screenshots/workspace-zh-CN.png)
 
@@ -13,8 +13,8 @@
 
 ## 第一次转换
 
-1. 已配置好环境的 Mac 可双击 [启动 DocuMind.command](启动%20DocuMind.command)，保持终端窗口开启。首次从源码安装请先看[安装指南](docs/installation.md)，需要 Python 3.12、Node.js 22 和 macOS 命令行工具。
-2. 打开[工作台](http://127.0.0.1:8765/)，从右上角选择「简体中文」。拖入文件，保留默认的 Apple Vision，点击**开始转换**。
+1. [下载安装包](https://github.com/heartreeW/DocuMind/releases)。Windows 运行 Setup，Mac 打开 DMG 后将应用拖入 Applications。
+2. 打开[工作台](http://127.0.0.1:8765/)，从右上角选择「简体中文」。拖入文件，保留默认的 Apple Vision / RapidOCR，点击**开始转换**。
 3. 点击**对照原文**，并排查看原始内容和 Markdown，在**质量报告**中检查提醒和待复核公式。
 4. 选择**下载完整 ZIP**，保留图片和报告。单独下载 MD 只包含正文和图片相对链接。
 
@@ -35,7 +35,7 @@
 
 ## 选择识别引擎
 
-- **Apple Vision** 在本机运行，已通过样本测试。
+- **Windows x64** · RapidOCR   /   **macOS arm64** · Apple Vision
 - **本地模型** 可连接已启动的 Ollama 或 LM Studio 等兼容服务，已用模拟服务验证调用流程。
 - **云端与自定义接口** 包括 OpenAI、Cloudflare、Claude、Gemini、DeepSeek、Grok 和兼容接口。请求格式经过模拟测试，尚未使用真实云端密钥验证。请用视觉模型执行**测试图片识别**，纯文本模型无法识别图片。
 
@@ -47,6 +47,6 @@ ZIP 中的 `manifest.json` 对应各编号目录。成功转换的目录包含 `
 
 ## 桌面测试版
 
-Apple Silicon 用户可双击 DocuMind.app，通过菜单栏打开或退出。模型配置保存在浏览器中，不含密钥。对照原文展示 PDF 页面、图片或 Office 文字与单元格。应用仅本地签名，尚未公证。分发许可证待定。
+Windows 请保留控制台，按 Ctrl+C 退出。Mac 使用菜单栏退出。Windows 安装包未签名，Mac 应用仅本地签名、未公证。
 
 [安装](docs/installation.md) · [模型](docs/providers.md) · [常见问题](docs/faq.md) · [架构](docs/architecture.md) · [安全](SECURITY.md) · [开发](CONTRIBUTING.md) · [版本记录](CHANGELOG.md)

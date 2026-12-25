@@ -1,11 +1,11 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.2.0 Beta 1 · macOS · 7 interface languages</p>
+<p align="center">v0.2.0 Beta 2 · Windows x64 / macOS arm64 · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-**Convert documents and images to Markdown on your Mac.** Start with Apple Vision without an API key. Review the text, images and spreadsheet calculations before you export.
+**Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
 ![DocuMind workspace](assets/screenshots/workspace-en.png)
 
@@ -13,8 +13,8 @@
 
 ## Your first conversion
 
-1. On a configured Mac, double-click [启动 DocuMind.command](启动%20DocuMind.command). Keep Terminal open. For a fresh checkout, [install the prerequisites](docs/installation.md) first.
-2. Open the [workspace](http://127.0.0.1:8765/), drop in a file and select **Convert files**. Leave Apple Vision selected to process it locally.
+1. [Download an installer](https://github.com/heartreeW/DocuMind/releases). Run Setup on Windows or drag DocuMind to Applications from the Mac disk image.
+2. Open the [workspace](http://127.0.0.1:8765/), drop in a file and select **Convert files**. Leave Apple Vision / RapidOCR selected to process it locally.
 3. Open **Compare original** to view the source and Markdown side by side. Check **Quality report** for warnings and formulas that need review.
 4. Select **Download ZIP** to keep images and reports. A standalone MD download contains only the text and relative links.
 
@@ -35,7 +35,7 @@ In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 see
 
 ## Choose an engine
 
-- **Apple Vision** runs locally and has been tested with sample files.
+- **Windows x64** · RapidOCR   /   **macOS arm64** · Apple Vision
 - **Local model** connects to a running compatible service such as Ollama or LM Studio. The interface was tested with a mock server.
 - **Cloud and custom** options include OpenAI, Cloudflare, Claude, Gemini, DeepSeek, Grok and compatible APIs. Request formats were tested with mocks. Live credentials have not been verified. Use **Test image recognition** with a vision model. Text-only models cannot perform OCR.
 
@@ -47,6 +47,6 @@ The ZIP maps files through `manifest.json`. Each successful numbered folder cont
 
 ## Desktop beta
 
-Launch DocuMind.app on Apple Silicon and use the menu bar to open or quit. Model profiles persist in the browser without keys. Compare original shows PDF pages, images or Office text and cells. The app is locally signed and has not been notarized. Distribution license pending.
+Windows users should keep the console open and quit with Ctrl+C. On Mac use the menu bar. The Windows installer is unsigned and the Mac app is ad hoc signed without notarization.
 
 [Installation](docs/installation.md) · [Providers](docs/providers.md) · [FAQ](docs/faq.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Development](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

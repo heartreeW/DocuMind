@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-beta.2
+
+- Install on Windows x64 with a per-user Setup executable and offline RapidOCR.
+- Install on Apple Silicon from a DMG. Apple Vision remains the local engine.
+- Test packaged OCR and ZIP output in GitHub Actions. Version tags trigger installer builds and a release with SHA-256 checksums.
+
 ## v0.2.0-beta.1
 
 - Save named model profiles without API keys. Saving under an existing name updates it.

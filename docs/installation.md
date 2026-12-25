@@ -53,3 +53,11 @@ zsh freeze.sh
 zsh bundle.sh
 open release/DocuMind.app
 ```
+
+## Windows x64
+
+Download DocuMind-Windows-x64-Setup.exe from the private release. Compare its SHA-256 hash with SHA256SUMS.txt using PowerShell `Get-FileHash .\DocuMind-Windows-x64-Setup.exe`. The installer is unsigned. It installs for your user and adds a Start menu shortcut. Keep the console open during use and press Ctrl+C to stop after downloading results. The local engine is RapidOCR. No separate Python or OCR installation is needed for the packaged build.
+
+## Release automation
+
+Run Desktop installers manually for test artifacts. A pushed version tag matching v* runs both builds and publishes after both tests pass. Tags with a hyphen produce prereleases. Check the package and installer versions before tagging.
