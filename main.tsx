@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {
-
   LayoutGrid,
   History,
   CircleHelp,
@@ -31,7 +30,7 @@ import {
 import "./style.css";
 const api = "/api/jobs/",
   headers = { "X-DocuMind": "1" };
-import {version} from "./package.json";
+import { version } from "./package.json";
 import words from "./languages.json";
 const locales = ["zh-CN", "en", "ja", "fr", "it", "de", "zh-TW"];
 const names = [
@@ -84,11 +83,15 @@ function Results({
   item: Item;
 }) {
   const t = translate(lang);
+  const [original, setOriginal] = state("");
   const [tab, T] = state(0),
     [md, M] = state(""),
     [report, R] = state<any>(),
     [copied, C] = state(false);
   useEffect(() => {
+    fetch(url + "preview/text.txt")
+      .then((r) => (r.ok ? r.text() : ""))
+      .then(setOriginal);
     fetch(url + "document.md")
       .then((r) => r.text())
       .then(M);
@@ -113,6 +116,7 @@ function Results({
           t("源码"),
           t("图片") + " " + (report?.images.length ?? ""),
           t("质量报告"),
+          t("对照原文"),
         ].map((t, i) => (
           <button
             key={i}
@@ -123,77 +127,107 @@ function Results({
           </button>
         ))}
       </div>
-      <div className="read">
-        {tab === 0 ? (
-          <article>
-            <Markdown
-              remarkPlugins={[gfm]}
-              components={{
-                a: ({ children }) => <span>{children}</span>,
-                img: ({ src }) =>
-                  typeof src === "string" && /^assets\/\d+\.\w+$/.test(src) ? (
-                    <img src={url + src} />
-                  ) : null,
-              }}
-            >
-              {md}
-            </Markdown>
-          </article>
-        ) : tab === 1 ? (
-          <>
-            <button
-              className="small"
-              onClick={async () => {
-                await navigator.clipboard.writeText(md);
-                C(true);
-                setTimeout(() => C(false), 1600);
-              }}
-            >
-              {copied ? <Check /> : <Copy />}
-              {t("复制")}
-            </button>
-            <pre>{md}</pre>
-          </>
-        ) : tab === 2 ? (
-          <>
-            {report?.images.length
-              ? report.images.map((im: any) => (
-                  <a key={im.path} href={url + im.path} download>
-                    <img src={url + im.path} />
-                    {im.source} · {t("下载原图")}
-                  </a>
-                ))
-              : t("暂无图片")}
-          </>
-        ) : (
-          report && (
-            <>
-              <a
-                className="small"
-                href={url + "report.json"}
-                download={item.name + ".json"}
-              >
-                <Download />
-                {t("下载 JSON")}
-              </a>
-              <p>
-                {t("图片")} {report.images.length} · {t("公式")}{" "}
-                {report.formulas.length} · {t("已恢复")}{" "}
-                {
-                  report.formulas.filter((f: any) => f.status === "recovered")
-                    .length
-                }
-              </p>
-              {report.images.some(
-                (im: any) => im.status === "needs_review",
-              ) && <p>{t("图片识别内容需对照原图复核。")}</p>}
-              {report.warnings.map((w: string, i: number) => (
-                <p key={i}>{w}</p>
-              ))}
-              <pre>{JSON.stringify(report, null, 2)}</pre>
-            </>
-          )
+      <div className={tab === 4 ? "compare" : ""}>
+        {tab === 4 && report && (
+          <aside className="read">
+            <h3>{t("原始内容")}</h3>
+            {report.pages ? (
+              Array.from({ length: report.pages }, (_, i) => (
+                <a
+                  key={i}
+                  href={url + "preview/" + (i + 1) + ".jpg"}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <img
+                    loading="lazy"
+                    src={url + "preview/" + (i + 1) + ".jpg"}
+                  />
+                </a>
+              ))
+            ) : original ? (
+              <pre>{original}</pre>
+            ) : (
+              report.images.map((im: any) => (
+                <img key={im.path} src={url + im.path} />
+              ))
+            )}
+          </aside>
         )}
+        <div className="read">
+          {tab === 4 && <h3>Markdown</h3>}
+          {tab === 0 || tab === 4 ? (
+            <article>
+              <Markdown
+                remarkPlugins={[gfm]}
+                components={{
+                  a: ({ children }) => <span>{children}</span>,
+                  img: ({ src }) =>
+                    typeof src === "string" &&
+                    /^assets\/\d+\.\w+$/.test(src) ? (
+                      <img src={url + src} />
+                    ) : null,
+                }}
+              >
+                {md}
+              </Markdown>
+            </article>
+          ) : tab === 1 ? (
+            <>
+              <button
+                className="small"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(md);
+                  C(true);
+                  setTimeout(() => C(false), 1600);
+                }}
+              >
+                {copied ? <Check /> : <Copy />}
+                {t("复制")}
+              </button>
+              <pre>{md}</pre>
+            </>
+          ) : tab === 2 ? (
+            <>
+              {report?.images.length
+                ? report.images.map((im: any) => (
+                    <a key={im.path} href={url + im.path} download>
+                      <img src={url + im.path} />
+                      {im.source} · {t("下载原图")}
+                    </a>
+                  ))
+                : t("暂无图片")}
+            </>
+          ) : (
+            report && (
+              <>
+                <a
+                  className="small"
+                  href={url + "report.json"}
+                  download={item.name + ".json"}
+                >
+                  <Download />
+                  {t("下载 JSON")}
+                </a>
+                <p>
+                  {t("图片")} {report.images.length} · {t("公式")}{" "}
+                  {report.formulas.length} · {t("已恢复")}{" "}
+                  {
+                    report.formulas.filter((f: any) => f.status === "recovered")
+                      .length
+                  }
+                </p>
+                {report.images.some(
+                  (im: any) => im.status === "needs_review",
+                ) && <p>{t("图片识别内容需对照原图复核。")}</p>}
+                {report.warnings.map((w: string, i: number) => (
+                  <p key={i}>{w}</p>
+                ))}
+                <pre>{JSON.stringify(report, null, 2)}</pre>
+              </>
+            )
+          )}
+        </div>
       </div>
     </section>
   );
@@ -209,6 +243,21 @@ function App() {
     document.title = "DocuMind · " + translate(lang)("文档转 Markdown");
     localStorage.setItem("documind.lang", locales[lang]);
   }, [lang]);
+  type Profile = {
+    name: string;
+    provider: keyof typeof models;
+    model: string;
+    base: string;
+    account: string;
+  };
+  const [profiles, setProfiles] = state<Profile[]>(() =>
+    JSON.parse(localStorage.getItem("documind.profiles") || "[]"),
+  );
+  const [name, setName] = state("");
+  function persist(list: Profile[]) {
+    localStorage.setItem("documind.profiles", JSON.stringify(list));
+    setProfiles(list);
+  }
   const [base, setBase] = state("");
   const [files, F] = state<File[]>([]),
     [drag, D] = state(false),
@@ -620,6 +669,42 @@ function App() {
                 <SlidersHorizontal />
                 {t("转换设置")}
               </h2>
+              {profiles.length > 0 && (
+                <div className="profiles">
+                  <strong>{t("模型配置")}</strong>
+                  {profiles.map((p) => (
+                    <div className="row" key={p.name}>
+                      <button
+                        className="truncate"
+                        onClick={() => {
+                          P(p.provider);
+                          M(p.model);
+                          A(p.account);
+                          setBase(p.base);
+                          setName(p.name);
+                          K("");
+                          V("");
+                          B(true);
+                        }}
+                      >
+                        {p.name} · {p.provider}
+                      </button>
+                      <button
+                        aria-label={t("移除")}
+                        onClick={() => {
+                          persist(profiles.filter((x) => x.name !== p.name));
+                          if (name === p.name) {
+                            setName("");
+                            K("");
+                          }
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               <label>{t("识别引擎")}</label>
               <div className="select">
                 {local ? <Monitor /> : <Cloud />}
@@ -627,6 +712,7 @@ function App() {
                   value={provider}
                   onChange={(e) => {
                     let p = e.target.value as typeof provider;
+                    setName("");
                     P(p);
                     M(models[p]);
                     setBase(
@@ -719,6 +805,40 @@ function App() {
                 </>
               )}
               <hr />
+              {!local && (
+                <details className="saveProfile">
+                  <summary>{t("保存配置")}</summary>
+                  <input
+                    value={name}
+                    maxLength={48}
+                    placeholder={t("配置名称")}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <small>{t("不保存密钥，同名覆盖")}</small>
+                  <button
+                    className="small mt-2"
+                    disabled={
+                      !name.trim() ||
+                      !model.trim() ||
+                      ((loop || custom) && (!base || /[?#@]/.test(base)))
+                    }
+                    onClick={() => {
+                      persist([
+                        {
+                          name: name.trim(),
+                          provider,
+                          model: model.trim(),
+                          base,
+                          account,
+                        },
+                        ...profiles.filter((x) => x.name !== name.trim()),
+                      ]);
+                    }}
+                  >
+                    {t("保存配置")}
+                  </button>
+                </details>
+              )}
               <label>{t("处理选项")}</label>
               {[
                 [

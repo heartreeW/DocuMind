@@ -40,3 +40,16 @@ After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. E
 ## 中文快速指南
 
 请在项目目录运行上面的环境检查命令。首次安装需要联网下载依赖。双击启动脚本后保留终端窗口。更新源码后若仍显示旧版，请执行手动构建步骤。重启前先下载结果，正常退出会清理本次任务。
+
+## Apple Silicon desktop beta
+
+For a prepared build, open DocuMind.app. Use the DocuMind menu bar item to reopen the browser or quit. Save results before quitting. This local build uses an ad hoc signature and has no Apple notarization. Only one server should use port 8765 at a time.
+
+To build on the development Mac, complete the manual build above without starting the server. Use a clean output directory for each build.
+
+```sh
+.venv/bin/python -m pip install pyinstaller==6.22.3
+zsh freeze.sh
+zsh bundle.sh
+open release/DocuMind.app
+```

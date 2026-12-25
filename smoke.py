@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -26,7 +27,21 @@ url = "jobs/" + r.json()["id"]
 try:
     print(c.get(url).text.splitlines()[-2])
     z = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
+    assert not any("preview/" in name for name in z.namelist())
     for m in z.namelist():
+        if m.endswith(".md"):
+            body = z.read(m).decode()
+            folder = m.split("/")[0]
+            report = json.loads(z.read(folder + "/report.json"))
+            refs = re.findall(r"!\[.*?\]\((assets/[^)]+)\)", body)
+            assert all(folder + "/" + ref in z.namelist() for ref in refs)
+            assert all(im["path"] in refs for im in report["images"])
+            if report["pages"]:
+                assert c.get(url + "/" + folder + "/preview/1.jpg").content.startswith(
+                    b"\xff\xd8"
+                )
+            if report["file"].endswith(("xlsx", "docx", "pptx")):
+                assert c.get(url + "/" + folder + "/preview/text.txt").text.strip()
         if m.endswith(".md"):
             print(m, z.read(m).decode()[:160])
         if m.endswith(".json") and "report" in m:

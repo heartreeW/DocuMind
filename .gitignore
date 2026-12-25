@@ -5,3 +5,7 @@ __pycache__/
 .ruff_cache/
 vision
 dist/
+build/
+*.spec
+release/
+.env*

@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.1.0 Alpha · macOS · 7 interface languages</p>
+<p align="center">v0.2.0 Beta 1 · macOS · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -25,7 +25,7 @@ The interface starts in English. The top-right menu also offers Simplified Chine
 | Input | Output and limits |
 | --- | --- |
 | PDF | Text by page. Pages without a text layer are rendered for OCR. Check reading order and complex tables. |
-| DOCX, PPTX | Text and tables, with embedded images appended. Original image positions may change. |
+| DOCX, PPTX | Inline images follow parser order. Floating objects may move. |
 | XLSX | Worksheet tables with formula and cache records. Only direct division between two numeric cells in the same sheet is independently checked. |
 | PNG, JPG, JPEG, WEBP | Original image and optional OCR. Check names, digits and handwriting against the image. |
 
@@ -45,8 +45,8 @@ See [provider setup](docs/providers.md) before sending images to another service
 
 The ZIP maps files through `manifest.json`. Each successful numbered folder contains `document.md`, `report.json` and any images in `assets/`. Keep these paths together. Download before stopping the service. Delete individual jobs in **History**. A normal shutdown with Control+C clears the session. A crash may leave temporary files.
 
-## Next steps
+## Desktop beta
 
-Planned work includes better image placement, a side-by-side source view and easier macOS installation. No release dates are set. No distribution license has been selected.
+Launch DocuMind.app on Apple Silicon and use the menu bar to open or quit. Model profiles persist in the browser without keys. Compare original shows PDF pages, images or Office text and cells. The app is locally signed and has not been notarized. Distribution license pending.
 
 [Installation](docs/installation.md) · [Providers](docs/providers.md) · [FAQ](docs/faq.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Development](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

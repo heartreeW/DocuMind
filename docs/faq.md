@@ -14,7 +14,7 @@ Review the cell reference, formula, cache, inputs and calculated value in the re
 
 ### Why are the images missing from my Markdown viewer?
 
-Download the ZIP and extract it. Keep each document next to its assets folder. Check that image extraction was enabled. Office images are collected at the end of a document.
+Download the ZIP and extract it. Keep each document next to its assets folder. Check that image extraction was enabled. Image placement follows parser order. Floating objects and complex layouts can differ.
 
 ### How do I free a slot?
 

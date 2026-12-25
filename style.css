@@ -47,7 +47,10 @@ h2,
   letter-spacing: -0.9px;
   gap: 10px;
 }
-.brand img {border-radius: 10px;box-shadow: 0 3px 6px #4f5de526;}
+.brand img {
+  border-radius: 10px;
+  box-shadow: 0 3px 6px #4f5de526;
+}
 
 svg {
   width: 18px;
@@ -665,5 +668,51 @@ select,
   .settings .small {
     white-space: normal;
     max-width: 100%;
+  }
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.compare .read {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.compare img {
+  max-height: none;
+}
+.compare h3 {
+  font-weight: 600;
+  color: var(--blue);
+  margin-bottom: 12px;
+}
+.profiles {
+  padding: 12px;
+  background: #f5f6ff;
+  border-radius: 10px;
+  margin-top: 15px;
+}
+.profiles .row {
+  margin-top: 8px;
+}
+.profiles button {
+  display: block;
+  text-align: left;
+}
+.saveProfile input {
+  width: 100%;
+}
+main:has(.compare) {
+  width: min(96%, 1600px);
+}
+@media (max-width: 900px) {
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  .compare .read {
+    max-height: 42vh;
   }
 }

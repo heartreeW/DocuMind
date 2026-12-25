@@ -6,3 +6,4 @@ openpyxl
 markitdown[docx,pptx]==0.1.10
 httpx
 Pillow
+defusedxml

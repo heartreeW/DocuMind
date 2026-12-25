@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import math
@@ -23,7 +24,7 @@ def number(v):
     return x
 
 
-def excel(path, report, t):
+def excel(path, report, t, source, embed):
     import openpyxl
 
     raw, cached = [
@@ -35,7 +36,22 @@ def excel(path, report, t):
         if s.max_column * s.max_row > 300000:
             raise ValueError()
         lines.append("## " + s.title + "\n")
-        for i, row in enumerate(s.rows, 1):
+        source.append("## " + s.title)
+        pictures = {}
+        if embed:
+            for pic in s._images:
+                pos = getattr(pic.anchor, "_from", None)
+                r, c = (pos.row + 1, pos.col + 1) if pos else (1, 1)
+                pictures.setdefault((r, c), []).append(pic)
+        width = max([s.max_column] + [c for r, c in pictures])
+        height = max([s.max_row] + [r for r, c in pictures])
+        if width * height > 300000:
+            raise ValueError()
+        notes = []
+        for i, row in enumerate(s.iter_rows(max_row=height, max_col=width), 1):
+            source.append(
+                " | ".join("" if x.value is None else str(x.value) for x in row)
+            )
             cells = []
             for c in row:
                 v = c.value
@@ -82,10 +98,15 @@ def excel(path, report, t):
                 cells.append(
                     "" if v is None else str(v).replace("|", r"\|").replace("\n", " ")
                 )
+                for pic in pictures.get((i, c.column), []):
+                    blocks = embed(pic._data(), s.title + "!" + c.coordinate)
+                    if blocks:
+                        cells[-1] += " " + blocks[0]
+                        notes.extend(blocks[1:])
             lines.append("| " + " | ".join(cells) + " |")
             if i == 1:
                 lines.append("|" + "---|" * len(row))
-        lines.append("")
+        lines.extend(["", *notes])
     return "\n".join(lines)
 
 
@@ -117,6 +138,15 @@ def convert(path, out, cfg):
     )
     warnings = report["warnings"]
     lines = []
+
+    source = []
+
+    def embedded(data, src):
+        start = len(lines)
+        image(data, src)
+        result = lines[start:]
+        del lines[start:]
+        return result
 
     def image(data, src):
         n = len(report["images"]) + 1
@@ -162,38 +192,93 @@ def convert(path, out, cfg):
             for i, page in enumerate(doc, 1):
                 print(f"{page_label(i)} / {len(doc)}", flush=True)
                 lines.append("## " + page_label(i))
-                page_text = page.get_text(sort=True).strip()
-                if page_text:
-                    lines.append(page_text)
-                    if cfg["extract"]:
-                        for obj in page.get_images():
-                            image(doc.extract_image(obj[0])["image"], page_label(i))
+                scale = min(1.6, 1400 / max(page.rect.width, page.rect.height))
+                page.get_pixmap(matrix=pdf.Matrix(scale, scale)).save(
+                    path.parent / f"{i}.jpg"
+                )
+                if page.get_text().strip():
+                    flags = pdf.TEXTFLAGS_DICT
+                    if not cfg["extract"]:
+                        flags &= ~pdf.TEXT_PRESERVE_IMAGES
+                    for block in page.get_text("dict", sort=True, flags=flags)[
+                        "blocks"
+                    ]:
+                        if block["type"] == 0:
+                            lines.append(
+                                "\n".join(
+                                    "".join(span["text"] for span in line["spans"])
+                                    for line in block["lines"]
+                                )
+                            )
+                        elif block["type"] == 1 and cfg["extract"]:
+                            image(block["image"], page_label(i))
                 else:
                     z = min(2, 2500 / max(page.rect.width, page.rect.height))
                     image(
                         page.get_pixmap(matrix=pdf.Matrix(z, z)).tobytes(),
                         page_label(i),
                     )
-    elif ext in [".xlsx", ".docx", ".pptx"]:
-        if ext == ".xlsx":
-            lines.append(excel(path, report, t))
-        else:
-            from markitdown import MarkItDown
+    elif ext == ".xlsx":
+        lines.append(
+            excel(path, report, t, source, embedded if cfg["extract"] else None)
+        )
+    elif ext in [".docx", ".pptx"]:
+        from markitdown import MarkItDown
+        from defusedxml.ElementTree import fromstring
 
-            md = MarkItDown(enable_plugins=False).convert(str(path)).text_content
-            md = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", md)
-            lines.append(
-                re.sub(
-                    r"<!-- Slide number: (\d+) -->", "## " + t("幻灯片") + r" \1", md
+        with zipfile.ZipFile(path) as z:
+            parts = (
+                ["word/document.xml"]
+                if ext == ".docx"
+                else sorted(
+                    [
+                        n
+                        for n in z.namelist()
+                        if re.fullmatch(r"ppt/slides/slide\d+.xml", n)
+                    ],
+                    key=lambda n: int(re.search(r"(\d+)\.xml", n)[1]),
                 )
             )
-        if cfg["extract"]:
-            with zipfile.ZipFile(path) as z:
-                for name in z.namelist():
-                    if "/media/" in name and not name.endswith("/"):
-                        image(z.read(name), name)
+            for n, part in enumerate(parts, 1):
+                if ext == ".pptx":
+                    source.append(t("幻灯片") + " " + str(n))
+                for para in fromstring(z.read(part)).iter():
+                    if para.tag.endswith("}p"):
+                        source.append(
+                            "".join(
+                                node.text or ""
+                                for node in para.iter()
+                                if node.tag.endswith("}t")
+                            )
+                        )
+        md = (
+            MarkItDown(enable_plugins=False)
+            .convert(str(path), keep_data_uris=True)
+            .text_content
+        )
+
+        def replace(match):
+            if not cfg["extract"]:
+                return ""
+            result = embedded(
+                base64.b64decode(match[1]), str(len(report["images"]) + 1)
+            )
+            return "\n\n".join(result)
+
+        md = re.sub(
+            r"!\[[^\n]*?\]\(data:image/[^;]+;base64,([A-Za-z0-9+/=]+)\)", replace, md
+        )
+        lines.append(
+            re.sub(r"<!-- Slide number: (\d+) -->", "## " + t("幻灯片") + r" \1", md)
+        )
     else:
         image(path.read_bytes(), t("原图"))
+    preview = out.parent.parent / "preview" / out.name
+    preview.mkdir(parents=True)
+    for p in path.parent.glob("[0-9]*.jpg"):
+        p.rename(preview / p.name)
+    report["pages"] = len(list(preview.glob("*.jpg")))
+    (preview / "text.txt").write_text("\n".join(source))
     body = "\n\n".join(lines).strip()
     if not body:
         warnings.append(t("未提取到内容，请检查文件或开启图片提取"))

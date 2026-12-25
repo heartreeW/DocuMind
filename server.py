@@ -258,6 +258,12 @@ async def delete(j: str):
 def result(j: str, file: str):
     if not get(j)["done"]:
         raise HTTPException(409)
+    if re.fullmatch(r"\d+/preview/(text\.txt|\d+\.jpg)", file):
+        folder, _, name = file.split("/")
+        preview = root / j / "preview" / folder / name
+        if not preview.is_file():
+            raise HTTPException(404)
+        return FileResponse(preview)
     if file == "DocuMind.zip":
         return FileResponse(root / j / file, filename=file)
     if not re.fullmatch(
@@ -271,4 +277,4 @@ def result(j: str, file: str):
     return FileResponse(p)
 
 
-app.mount("/", StaticFiles(directory="dist", html=True))
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))

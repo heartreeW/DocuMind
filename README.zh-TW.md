@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.1.0 Alpha · macOS · 7 種介面語言</p>
+<p align="center">v0.2.0 Beta 1 · macOS · 7 種介面語言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -25,7 +25,7 @@
 | 輸入 | 輸出與限制 |
 | --- | --- |
 | PDF | 逐頁擷取文字，沒有文字層的頁面會轉為圖片進行辨識。請核對閱讀順序與複雜表格。 |
-| DOCX、PPTX | 擷取正文與表格，內嵌圖片集中附在文末，位置可能改變。 |
+| DOCX、PPTX | 依解析順序插入圖片，浮動物件位置可能改變。 |
 | XLSX | 依工作表產生表格，記錄公式與快取。僅獨立驗算同一工作表中兩個數值儲存格直接相除的公式。 |
 | PNG、JPG、JPEG、WEBP | 保留原圖，可選擇文字辨識。請對照原圖核實人名、數字與手寫內容。 |
 
@@ -45,8 +45,8 @@
 
 ZIP 中的 `manifest.json` 對應各編號資料夾。成功轉換的資料夾包含 `document.md`、`report.json` 與圖片資源（如有）。請保留 `assets/` 的相對位置。在**任務紀錄**可刪除單一任務。按 Control+C 正常關閉服務會清除本次任務，請先下載。異常結束可能留下暫存檔案。
 
-## 後續計畫
+## 桌面測試版
 
-計畫改善圖片定位、增加原文對照預覽並簡化 macOS 安裝。暫無發行日期，專案授權條款待定。
+Apple Silicon 使用者可按兩下 DocuMind.app，透過選單列開啟或結束。模型設定儲存於瀏覽器，不含金鑰。對照原文可查看 PDF 頁面、圖片或 Office 文字與儲存格。應用程式僅在本機簽署，尚未公證。授權條款待定。
 
 [安裝](docs/installation.md) · [模型](docs/providers.md) · [常見問題](docs/faq.md) · [架構](docs/architecture.md) · [安全](SECURITY.md) · [開發](CONTRIBUTING.md) · [版本紀錄](CHANGELOG.md)

@@ -871,5 +871,59 @@
     "Scarica lo ZIP per le immagini. Elimina le attività dalla cronologia o arresta il servizio.",
     "ZIP enthält Bilder. Aufträge im Verlauf löschen oder Dienst beenden.",
     "下載 ZIP 即可保留圖片。可在任務紀錄中刪除任務，或停止服務以清除所有任務。"
+  ],
+  "对照原文": [
+    "对照原文",
+    "Compare original",
+    "原文と比較",
+    "Comparer",
+    "Confronta",
+    "Vergleichen",
+    "對照原文"
+  ],
+  "原始内容": [
+    "原始内容",
+    "Original content",
+    "元の内容",
+    "Contenu original",
+    "Contenuto originale",
+    "Originalinhalt",
+    "原始內容"
+  ],
+  "模型配置": [
+    "模型配置",
+    "Model profiles",
+    "モデル設定",
+    "Profils de modèle",
+    "Profili modello",
+    "Modellprofile",
+    "模型設定"
+  ],
+  "保存配置": [
+    "保存配置",
+    "Save profile",
+    "設定を保存",
+    "Enregistrer",
+    "Salva profilo",
+    "Profil speichern",
+    "儲存設定"
+  ],
+  "配置名称": [
+    "配置名称",
+    "Profile name",
+    "設定名",
+    "Nom du profil",
+    "Nome profilo",
+    "Profilname",
+    "設定名稱"
+  ],
+  "不保存密钥，同名覆盖": [
+    "不保存密钥，同名覆盖",
+    "Keys are excluded. Same name replaces a profile.",
+    "キーは保存せず、同名は上書きします。",
+    "Sans clé. Même nom pour remplacer.",
+    "Nessuna chiave. Stesso nome per sostituire.",
+    "Ohne Schlüssel. Gleicher Name überschreibt.",
+    "不儲存金鑰，同名會覆寫"
   ]
 }

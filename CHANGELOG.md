@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0-beta.1
+
+- Save named model profiles without API keys. Saving under an existing name updates it.
+- Compare generated Markdown with PDF page renders, original images, Office paragraphs and worksheet values.
+- Place images in document reading order or at worksheet anchors where supported.
+- Bundle the Python runtime, Vision helper and browser UI in a local Apple Silicon menu bar app.
+
 ## v0.1.0-alpha
 
 First local macOS preview. The version is displayed as **v0.1.0 Alpha** in project documentation.
