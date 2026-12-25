@@ -237,7 +237,11 @@ function App() {
     const n = locales.indexOf(localStorage.getItem("documind.lang") || "en");
     return n < 0 ? 1 : n;
   });
-  const t = translate(lang);
+  const [engine, setEngine] = state("Apple Vision");
+  const t = (k: string) =>
+    translate(lang)(k)
+      .replaceAll("Apple Vision", engine)
+      .replaceAll("Mac", engine === "RapidOCR" ? "PC" : "Mac");
   useEffect(() => {
     document.documentElement.lang = locales[lang];
     document.title = "DocuMind · " + translate(lang)("文档转 Markdown");
@@ -279,11 +283,23 @@ function App() {
   const local = provider === "local",
     loop = provider === "loopback",
     custom = provider === "custom",
-    cfg = { lang, base, provider, model, key, account, ocr, extract };
+    cfg = {
+      lang,
+      base,
+      provider,
+      model: local ? engine : model,
+      key,
+      account,
+      ocr,
+      extract,
+    };
   useEffect(() => {
     function ping() {
       request("/api/health")
-        .then(() => O(true))
+        .then((data) => {
+          O(true);
+          setEngine(data.engine || "Apple Vision");
+        })
         .catch(() => O(false));
     }
     ping();

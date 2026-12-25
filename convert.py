@@ -3,7 +3,6 @@ import io
 import json
 import math
 import re
-import resource
 import sys
 import zipfile
 from pathlib import Path
@@ -111,8 +110,11 @@ def excel(path, report, t, source, embed):
 
 
 def convert(path, out, cfg):
-    resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (150000000, 150000000))
+    if sys.platform != "win32":
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (150000000, 150000000))
     words = json.loads(Path(__file__).with_name("languages.json").read_text())
     lang = cfg.get("lang", 1)
 

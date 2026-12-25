@@ -51,7 +51,10 @@ async def guard(req: Request, next_call):
 
 @app.get("/api/health")
 def health():
-    return {"online": True}
+    return {
+        "online": True,
+        "engine": "RapidOCR" if sys.platform == "win32" else "Apple Vision",
+    }
 
 
 @app.get("/api/history")
@@ -129,7 +132,8 @@ async def run(j, cfg):
                             stdin=-1,
                             stdout=-1,
                             stderr=-3,
-                            start_new_session=True,
+                            start_new_session=sys.platform != "win32",
+                            creationflags=0x08000000 if sys.platform == "win32" else 0,
                         )
                         proc.stdin.write(
                             json.dumps(dict(cfg, name=item["name"])).encode()
@@ -150,7 +154,10 @@ async def run(j, cfg):
                     dump(out / "report.json", dict(item, status="failed"))
                 finally:
                     if proc and proc.returncode is None:
-                        os.killpg(proc.pid, signal.SIGKILL)
+                        if sys.platform == "win32":
+                            proc.kill()
+                        else:
+                            os.killpg(proc.pid, signal.SIGKILL)
                         await proc.wait()
                     shutil.rmtree(src, ignore_errors=True)
             dump(

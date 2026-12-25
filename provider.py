@@ -1,3 +1,5 @@
+import sys
+from functools import lru_cache
 import base64
 import ipaddress
 import re
@@ -69,8 +71,18 @@ def endpoint(cfg):
     return "https://" + address + u.path, {"Host": host}, {"sni_hostname": host}
 
 
+@lru_cache(maxsize=1)
+def windows_ocr():
+    from rapidocr_onnxruntime import RapidOCR
+
+    return RapidOCR()
+
+
 def recognize(cfg, path, prompt=None):
     if cfg["provider"] == "local":
+        if sys.platform == "win32":
+            rows, _ = windows_ocr()(path.read_bytes())
+            return "\n".join(row[1] for row in rows or [])
         return subprocess.check_output(
             [Path(__file__).with_name("vision").absolute(), path], timeout=45, text=True
         ).strip()
@@ -127,7 +139,12 @@ def probe(cfg, path):
     ImageDraw.Draw(im).text(
         (50, 25),
         code,
-        font=ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 96),
+        font=ImageFont.truetype(
+            "arial.ttf"
+            if sys.platform == "win32"
+            else "/System/Library/Fonts/Helvetica.ttc",
+            96,
+        ),
         fill="black",
     )
     im.save(path)
