@@ -209,7 +209,13 @@ function Results({
                     </Markdown>
                   </article>
                 ) : (
-                  t(a.status === "no_visual" ? "无图表" : "解读失败")
+                  t(
+                    a.status === "no_visual"
+                      ? "无图表"
+                      : a.status === "language_mismatch"
+                        ? "语言不符"
+                        : "解读失败",
+                  )
                 )}
               </section>
             ))

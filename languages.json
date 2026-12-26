@@ -270,13 +270,13 @@
     "文字辨識 (OCR)"
   ],
   "识别图片和扫描件中的文字": [
-    "识别图片和扫描件中的文字",
-    "Read text in images and scans",
-    "画像やスキャンから文字を読み取る",
-    "Lire les images et les scans",
-    "Leggi immagini e scansioni",
-    "Text aus Bildern und Scans lesen",
-    "辨識圖片與掃描檔中的文字"
+    "保留原文语言、编号与数字，不翻译",
+    "Keep original wording, language and numbers",
+    "原文の言語と数字を保持",
+    "Conserver la langue et les chiffres",
+    "Mantieni lingua e numeri originali",
+    "Originalsprache und Zahlen erhalten",
+    "保留原文語言、編號與數字，不翻譯"
   ],
   "提取内嵌图片": [
     "提取内嵌图片",
@@ -1062,13 +1062,13 @@
     "AI 視覺理解"
   ],
   "视觉说明": [
-    "解读图表、流程图和示意图",
-    "Interpret charts, diagrams and flows",
-    "グラフやフロー図を解説",
-    "Interpréter graphiques et schémas",
-    "Interpreta grafici e diagrammi",
-    "Diagramme und Abläufe erklären",
-    "解讀圖表、流程圖與示意圖"
+    "沿用原图语言，单独整理图表关系",
+    "Explain relationships in the source language",
+    "原文の言語で関係を整理",
+    "Décrire les relations dans la langue source",
+    "Relazioni nella lingua originale",
+    "Zusammenhänge in der Originalsprache",
+    "沿用原圖語言，另列圖表關係"
   ],
   "选择视觉模型": [
     "请在上方选择视觉模型，本机 OCR 无法解读图表。",
@@ -1114,5 +1114,23 @@
     "Nessun grafico rilevato",
     "Kein Diagramm erkannt",
     "未偵測到相關圖表"
+  ],
+  "语言不符": [
+    "模型解读与原文语言不符，已排除。",
+    "Analysis omitted due to a language mismatch.",
+    "言語が異なるため分析結果を除外しました。",
+    "Analyse écartée car la langue diffère.",
+    "Analisi esclusa per lingua diversa.",
+    "Analyse wegen abweichender Sprache verworfen.",
+    "模型解讀與原文語言不符，已排除。"
+  ],
+  "转写不符": [
+    "模型未能忠实转写，请核对本机识别结果。",
+    "Model transcription unavailable or inconsistent. Check local OCR.",
+    "端末の認識結果を確認してください。",
+    "Vérifiez la transcription locale.",
+    "Verifica il testo OCR locale.",
+    "Lokalen OCR-Text prüfen.",
+    "模型未能忠實轉寫，請核對本機辨識結果。"
   ]
 }

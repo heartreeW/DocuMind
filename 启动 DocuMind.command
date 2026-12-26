@@ -4,15 +4,20 @@ cd "$(dirname "$0")"
 # Keep the source workspace separate from the packaged app on 8765.
 export DOCUMIND_PORT=8766
 url="http://127.0.0.1:$DOCUMIND_PORT"
-export DOCUMIND_BUILD=$(shasum -a 256 server.py convert.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
+export DOCUMIND_BUILD=$(shasum -a 256 server.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
 health() { curl --noproxy '*' -fsS --max-time 2 "$url/api/health" 2>/dev/null; }
 ready() { health | grep -Fq "$DOCUMIND_BUILD"; }
-if ready; then
-  open "$url/"
-  exit 0
-fi
+for candidate in 8766 8767 8768; do
+  export DOCUMIND_PORT=$candidate
+  url="http://127.0.0.1:$candidate"
+  if ready; then
+    open "$url/"
+    exit 0
+  fi
+  if ! health >/dev/null; then break; fi
+done
 if health >/dev/null; then
-  echo "8766 上的源码服务版本不同。请先下载需要的结果，在原终端按 Control+C 退出，再双击此脚本。"
+  echo "请先下载旧版本的任务结果，再退出旧服务。"
   exit 1
 fi
 if [[ ! -x .venv/bin/python ]]; then
