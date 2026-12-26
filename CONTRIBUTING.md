@@ -7,7 +7,7 @@ Start with the [installation guide](docs/installation.md) and [architecture](doc
 ```sh
 npm run check
 npm run build
-.venv/bin/python -m unittest test_provider
+.venv/bin/python -m unittest discover
 ```
 
 With the local service running, point the smoke test at a dedicated directory containing exactly five sample files named `test.docx`, `test.pptx`, `test.xlsx`, `test.pdf` and `test.jpg`.

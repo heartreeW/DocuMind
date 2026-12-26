@@ -36,9 +36,8 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
-          python -m venv --system-site-packages .venv
           clang -fobjc-arc vision.m -framework Foundation -framework Vision -o vision
-          zsh freeze.sh
+          DOCUMIND_PYTHON=python zsh freeze.sh
           zsh bundle.sh
           python packaging-app/check.py release/DocuMind.app/Contents/Resources/DocuMindServer/DocuMindServer
           zsh packaging-app/dmg.sh
