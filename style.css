@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source './main.tsx';
+@source "./review.tsx";
 :root {
   font:
     14px/1.55 -apple-system,
@@ -726,4 +727,324 @@ main:has(.compare) {
   font-size: 13px;
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+.presetGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.presetGrid button {
+  white-space: normal;
+  font-size: 13px;
+  padding: 12px 4px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fcfdff;
+}
+.presetGrid button[aria-pressed="true"] {
+  color: #434bce;
+  border-color: #9399ff;
+  background: #f1f2ff;
+  font-weight: 650;
+}
+.presetGrid button[aria-pressed="true"]:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.modeHint {
+  margin: 12px 0 18px;
+  font-size: 13px;
+  min-height: 40px;
+}
+.engineLine {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.engineLine span {
+  flex: 1;
+  min-width: 0;
+}
+.engineLine strong {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #283555;
+  font-size: 14px;
+}
+.advanced {
+  margin: 20px 0;
+}
+.advanced label {
+  display: none;
+}
+.advanced .option {
+  width: 100%;
+  font-size: 13px;
+}
+.modelDialog {
+  border: 0;
+  border-radius: 18px;
+  margin: auto;
+  width: min(94%, 495px);
+  padding: 26px;
+  max-height: 90vh;
+  overflow: auto;
+  color: inherit;
+  box-shadow: 0 12px 60px #2835652b;
+}
+.modelDialog::backdrop {
+  background: #10173166;
+  backdrop-filter: blur(3px);
+}
+.modelDialog .settings {
+  position: static;
+  min-height: 0;
+}
+.modelDialog .profiles .row button:first-child {
+  flex: 1;
+}
+.modelDialog .profiles .row button:nth-child(2) {
+  font-size: 21px;
+}
+.modelDialog .profiles {
+  max-height: 180px;
+  overflow: auto;
+}
+.inventory {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #67728b;
+  padding: 0 0 14px 33px;
+  border-bottom: 1px solid var(--line);
+}
+.inventory strong {
+  color: #16765c;
+  background: #edf9f5;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.queueFile .file {
+  border: none;
+  padding-bottom: 7px;
+}
+.review .tabs {
+  gap: 14px;
+}
+.review .tabs button {
+  padding: 6px 0 10px;
+}
+.tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  align-items: center;
+}
+.tools input:not([type="file"]) {
+  width: 120px;
+  max-width: 100%;
+  height: 35px;
+  font-size: 13px;
+  margin: 0;
+}
+.tools .active {
+  border: none;
+}
+.tools button:disabled {
+  cursor: default;
+}
+.review textarea,
+.review .compare .read {
+  height: 59vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 16px;
+  max-height: none;
+  resize: vertical;
+  overflow: auto;
+}
+.review textarea {
+  background: #fafbff;
+  color: #202a42;
+  outline-color: var(--blue);
+  font:
+    14px/1.75 ui-monospace,
+    monospace;
+}
+.review .read img {
+  cursor: zoom-in;
+  max-height: none;
+  max-width: 100%;
+}
+.review .read h3 {
+  font-weight: 650;
+}
+.editState {
+  color: #5361ad;
+  margin-top: 10px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.metrics > div {
+  padding: 15px;
+  border-radius: 12px;
+  background: #f5f7fc;
+  color: #596580;
+  font-size: 13px;
+}
+.metrics svg {
+  float: right;
+  color: #7884e1;
+}
+.metrics strong {
+  display: block;
+  font-size: 23px;
+  font-weight: 600;
+  color: #212c49;
+}
+.metrics .warn,
+.conflict {
+  background: #fff6ec;
+}
+.conflict {
+  padding: 15px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.conflict button {
+  color: #99511a;
+  white-space: normal;
+  text-align: left;
+}
+.conflict > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font-size: 13px;
+  margin-top: 12px;
+}
+.conflict pre {
+  background: white;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 13px;
+}
+.review table {
+  margin-top: 14px;
+  font-size: 13px;
+  width: 100%;
+}
+.review table button {
+  color: var(--blue);
+}
+nav {
+  margin-left: 30px;
+  gap: 20px;
+}
+@media (max-width: 1200px) {
+  .online {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  header .wrap {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 12px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    margin: 5px 0 0;
+    overflow-x: auto;
+  }
+  nav,
+  nav button {
+    height: 44px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  .review textarea,
+  .review .compare .read {
+    height: 40vh;
+  }
+}
+@media (max-width: 680px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .conflict > div {
+    grid-template-columns: 1fr;
+  }
+  .inventory {
+    padding-left: 0;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav svg {
+    display: none;
+  }
+  .review .tabs {
+    gap: 10px;
+  }
+  .review .primary {
+    padding: 9px;
+    font-size: 12px;
+  }
+}
+.review article table {
+  min-width: max-content;
+  width: auto;
+  overflow-wrap: normal;
+}
+.review article td,
+.review article th {
+  max-width: 360px;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.review article td img {
+  max-width: 180px;
+}
+.review .read .small {
+  flex-direction: row;
+}
+.review .read > table {
+  overflow-wrap: normal;
+}
+.review .read > table td {
+  min-width: 68px;
+}
+.review .read > table td:nth-child(2) {
+  font-family: ui-monospace, monospace;
+}
+.modelDialog button[aria-label] {
+  padding: 3px;
+}
+.modelDialog input {
+  flex-shrink: 0;
+}
+@media (min-width: 1090px) {
+  .review .tabs {
+    gap: 18px;
+  }
 }

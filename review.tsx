@@ -1,0 +1,592 @@
+import { useState, useEffect, useRef } from "react";
+import Markdown from "react-markdown";
+import gfm from "remark-gfm";
+import {
+  Download,
+  Copy,
+  Check,
+  Save,
+  ArrowUpRight,
+  FileText,
+  Image as Pic,
+  AlertTriangle,
+  Calculator,
+  Search,
+  Link2,
+  Undo2,
+} from "lucide-react";
+
+type ReaderProps = {
+  url: string;
+  name: string;
+  t: (s: string) => string;
+  request: (a: string, b?: string, c?: BodyInit) => Promise<any>;
+  setDirty: (v: boolean) => void;
+};
+type ImageRecord = {
+  path: string;
+  source: string;
+  page?: number;
+  status: string;
+  text?: string;
+  checks?: { text: string; reason: string }[];
+};
+type Conflict = {
+  path: string;
+  source: string;
+  local: string;
+  candidate: string;
+  reasons: string[];
+  values?: string[];
+};
+type Formula = {
+  cell: string;
+  status: string;
+  formula: string;
+  calculated?: number;
+  cache?: number;
+};
+type Report = {
+  revision: number;
+  images: ImageRecord[];
+  analysis: ImageRecord[];
+  formulas: Formula[];
+  pages: number;
+  conflicts: Conflict[];
+  warnings: string[];
+  mode: string;
+};
+
+export default function Review({
+  url,
+  name,
+  t,
+  request,
+  setDirty,
+}: ReaderProps) {
+  const [report, R] = useState<Report>(),
+    [original, O] = useState(""),
+    [md, M] = useState(""),
+    [saved, S] = useState("");
+  const [tab, T] = useState("预览"),
+    [saving, busy] = useState(false),
+    [problem, P] = useState(""),
+    [copied, C] = useState(false);
+  const [find, Q] = useState(""),
+    [replace, W] = useState(""),
+    [sync, Y] = useState(true),
+    [pin, pinImage] = useState("");
+  const source = useRef<HTMLElement>(null),
+    edit = useRef<HTMLTextAreaElement>(null);
+  const locked = useRef(false);
+  const dirty = md !== saved;
+  useEffect(() => {
+    const read = async (path: string) => {
+      const res = await fetch(url + path);
+      if (!res.ok) throw Error();
+      return res.text();
+    };
+    let live = true;
+    Promise.all([
+      read("document.md"),
+      request(url + "report.json"),
+      read("preview/text.txt"),
+    ])
+      .then(([body, r, src]) => {
+        if (live) {
+          M(body);
+          S(body);
+          R(r);
+          O(src);
+        }
+      })
+      .catch(() => P("saveError"));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  function change(v: string) {
+    M(v);
+    setDirty(v !== saved);
+    P("");
+  }
+  async function save() {
+    if (!dirty || saving || !report) return;
+    busy(true);
+    try {
+      const { revision } = await request(
+        url + "document.md",
+        "PUT",
+        JSON.stringify({ text: md, revision: report.revision || 0 }),
+      );
+      R({ ...report, revision });
+      S(md);
+      setDirty(false);
+      P("");
+    } catch (e: any) {
+      P(e.message || "saveError");
+    } finally {
+      busy(false);
+    }
+  }
+  function linkScroll(a: HTMLElement, b: HTMLElement | null) {
+    if (!sync || !b || locked.current || a.scrollHeight <= a.clientHeight)
+      return;
+    locked.current = true;
+    b.scrollTop =
+      (a.scrollTop / (a.scrollHeight - a.clientHeight)) *
+      (b.scrollHeight - b.clientHeight);
+    requestAnimationFrame(() => {
+      locked.current = false;
+    });
+  }
+  function selectAt(pos: number, length: number) {
+    if (pos < 0 || !edit.current) return;
+    const el = edit.current;
+    el.focus();
+    el.setSelectionRange(pos, pos + length);
+    el.scrollTop =
+      (pos / Math.max(1, md.length)) * (el.scrollHeight - el.clientHeight);
+  }
+  function locate(path: string, needle = "", offset = -1, length = 0) {
+    pinImage(path);
+    T("对照原文");
+    Q(needle);
+    requestAnimationFrame(() => {
+      const pos = offset >= 0 ? offset : md.indexOf(needle || path);
+      selectAt(pos, length || (needle || path).length);
+      if (source.current)
+        source.current.scrollTop =
+          offset > 0 ? (offset / md.length) * source.current.scrollHeight : 0;
+    });
+  }
+  const preview = (text: string) => (
+    <article>
+      <Markdown
+        remarkPlugins={[gfm]}
+        components={{
+          a: ({ children }) => <span>{children}</span>,
+          img: ({ src }) =>
+            typeof src === "string" &&
+            /^assets\/(?:page-)?\d+\.\w+$/.test(src) ? (
+              <a href={url + src} target="_blank" rel="noreferrer">
+                <img loading="lazy" src={url + src} />
+              </a>
+            ) : null,
+        }}
+      >
+        {text}
+      </Markdown>
+    </article>
+  );
+  if (!report)
+    return (
+      <section className="card">
+        {problem ? t(problem) : t("正在处理…")}
+      </section>
+    );
+  const { images, formulas, analysis, conflicts = [], warnings } = report;
+  const selected = images.find((im) => im.path === pin);
+  const editor = tab === "源码" || tab === "对照原文";
+  const checkCount = images.reduce(
+    (sum, im) => sum + (im.checks?.length ?? 0),
+    conflicts.length,
+  );
+  const items = [
+    ["pages", report.pages, FileText],
+    ["图片", images.length, Pic],
+    ["公式", formulas.length, Calculator],
+    ["conflicts", checkCount, AlertTriangle],
+  ] as const;
+  const refs = images.filter(
+    (im) =>
+      im.status === "needs_review" ||
+      im.status === "unreadable" ||
+      im.status === "probe_failed",
+  );
+  function formulaPos(cell: string) {
+    const parts = cell.split("!"),
+      coord = parts.pop() || "",
+      sheet = parts.join("!");
+    const start = md.indexOf("## " + sheet + "\n");
+    const num = Number(coord.match(/\d+$/)?.[0]);
+    if (start < 0 || !num) return -1;
+    let p = start;
+    for (let row = 0; row < num + (num > 1 ? 1 : 0);) {
+      p = md.indexOf("\n", p) + 1;
+      if (!p || md.startsWith("## ", p)) return -1;
+      if (md[p] === "|") row++;
+    }
+    const col = coord
+      .replace(/\d/g, "")
+      .split("")
+      .reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0);
+    const row = md.slice(p).split("\n")[0];
+    const cells = [...row.matchAll(/(?<!\\)\|/g)];
+    const startCol = cells[col - 1]?.index;
+    const endCol = cells[col]?.index;
+    if (startCol === undefined || endCol === undefined) return -1;
+    const content = row.slice(startCol + 1, endCol);
+    return {
+      offset: p + startCol + 1 + content.length - content.trimStart().length,
+      length: content.trim().length,
+    };
+  }
+  function goCell(cell: string) {
+    const match = formulaPos(cell);
+    if (typeof match === "number") {
+      locate("");
+      return;
+    }
+    locate("", "", match.offset, match.length);
+  }
+  return (
+    <section className="card min-w-0 review">
+      <div className="row">
+        <h2 className="truncate">{name}</h2>
+        {dirty ? (
+          <button className="primary" disabled={saving} onClick={save}>
+            <Save />
+            {t(saving ? "正在处理…" : "save")}
+          </button>
+        ) : (
+          <a
+            className="small"
+            href={url + "document.md"}
+            download={name + ".md"}
+          >
+            <Download />
+            {t("下载 MD")}
+          </a>
+        )}
+      </div>
+      {problem && <div role="alert">{t(problem)}</div>}
+      <div className="tabs">
+        {[
+          "预览",
+          "源码",
+          "图片",
+          "质量报告",
+          "对照原文",
+          ...(analysis.length ? ["视觉理解"] : []),
+        ].map((key) => (
+          <button
+            key={key}
+            className={tab === key ? "active" : ""}
+            onClick={() => {
+              T(key);
+              pinImage("");
+            }}
+          >
+            {t(key === "源码" ? "edit" : key)}
+            {key === "图片"
+              ? " " + images.length
+              : key === "质量报告" && warnings.length
+                ? " · " + warnings.length
+                : ""}
+          </button>
+        ))}
+      </div>
+      {editor && (
+        <div className="tools">
+          <input
+            placeholder={t("find")}
+            value={find}
+            onChange={(e) => Q(e.target.value)}
+          />
+          <button
+            className="small"
+            disabled={!find}
+            onClick={() => {
+              let i = md.indexOf(find, edit.current?.selectionEnd || 0);
+              selectAt(i < 0 ? md.indexOf(find) : i, find.length);
+            }}
+          >
+            <Search />
+            {find ? md.split(find).length - 1 : ""}
+          </button>
+          <input
+            placeholder={t("replace")}
+            value={replace}
+            onChange={(e) => W(e.target.value)}
+          />
+          <button
+            className="small"
+            disabled={!find || !md.includes(find) || saving}
+            onClick={() => change(md.split(find).join(replace))}
+          >
+            {t("replaceAll")}
+          </button>
+          <button
+            title={t("resetEdits")}
+            disabled={!dirty || saving}
+            onClick={() => {
+              if (confirm(t("discard"))) change(saved);
+            }}
+          >
+            <Undo2 />
+          </button>
+          <button
+            title={t("复制")}
+            onClick={async () => {
+              await navigator.clipboard.writeText(md);
+              C(true);
+              setTimeout(() => C(false), 1000);
+            }}
+          >
+            {copied ? <Check /> : <Copy />}
+          </button>
+          {tab === "对照原文" && (
+            <button
+              aria-pressed={sync}
+              className={sync ? "active" : ""}
+              onClick={() => Y(!sync)}
+            >
+              <Link2 />
+              {t("sync")}
+            </button>
+          )}
+        </div>
+      )}
+      {editor ? (
+        <div className="compare">
+          <aside
+            className="read"
+            ref={source}
+            onScroll={(e) => linkScroll(e.currentTarget, edit.current)}
+          >
+            <h3>{tab === "源码" ? t("预览") : t("原始内容")}</h3>
+            {tab === "源码" ? (
+              preview(md)
+            ) : selected ? (
+              <>
+                <button className="small" onClick={() => pinImage("")}>
+                  {t("all")}
+                </button>
+                <a target="_blank" rel="noreferrer" href={url + selected.path}>
+                  <img src={url + selected.path} />
+                  {selected.source}
+                </a>
+              </>
+            ) : report.pages ? (
+              Array.from({ length: report.pages }, (_, i) => (
+                <a
+                  key={i}
+                  href={url + "preview/" + (i + 1) + ".jpg"}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <img
+                    loading="lazy"
+                    src={url + "preview/" + (i + 1) + ".jpg"}
+                  />
+                </a>
+              ))
+            ) : original ? (
+              <pre>{original}</pre>
+            ) : (
+              images.map((im) => <img key={im.path} src={url + im.path} />)
+            )}
+          </aside>
+          <textarea
+            ref={edit}
+            aria-label="Markdown"
+            readOnly={saving}
+            spellCheck={false}
+            value={md}
+            onScroll={(e) => {
+              if (tab === "对照原文")
+                linkScroll(e.currentTarget, source.current);
+            }}
+            onChange={(e) => change(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+                e.preventDefault();
+                save();
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <div className="read">
+          {tab === "预览" ? (
+            preview(md)
+          ) : tab === "图片" ? (
+            images.length ? (
+              images.map((im) => (
+                <a key={im.path} href={url + im.path} download>
+                  <img loading="lazy" src={url + im.path} />
+                  {im.source} · {t("下载原图")}
+                </a>
+              ))
+            ) : (
+              t("暂无图片")
+            )
+          ) : tab === "视觉理解" ? (
+            analysis.map((a) => (
+              <section key={a.path}>
+                <h3>
+                  {a.source} · {t("待核对")}
+                </h3>
+                <img src={url + a.path} />
+                {a.text
+                  ? preview(a.text)
+                  : t(
+                      a.status === "no_visual"
+                        ? "无图表"
+                        : a.status === "language_mismatch"
+                          ? "语言不符"
+                          : a.status === "unverified"
+                            ? "unmatched"
+                            : "解读失败",
+                    )}
+              </section>
+            ))
+          ) : (
+            <>
+              <div className="metrics">
+                {items.map(([label, n, Icon]) => (
+                  <div
+                    key={label}
+                    className={label === "conflicts" && n ? "warn" : ""}
+                  >
+                    <Icon />
+                    <strong>{label === "pages" && !n ? "—" : n}</strong>
+                    {t(label)}
+                  </div>
+                ))}
+              </div>
+              <div className="row">
+                <small>
+                  {t("baseline")} · {t("已恢复")}{" "}
+                  {formulas.filter((f) => f.status === "recovered").length}
+                </small>
+                <a
+                  className="small"
+                  href={url + "report.json"}
+                  download={name + ".json"}
+                >
+                  <Download />
+                  JSON
+                </a>
+              </div>
+              {conflicts.map((c, i) => (
+                <div key={i} className="conflict">
+                  <button onClick={() => locate(c.path)}>
+                    {c.source} · {c.reasons.map(t).join(" / ")} <ArrowUpRight />
+                  </button>
+                  <div>
+                    <section>
+                      {t("localReading")}
+                      <pre>{c.local}</pre>
+                    </section>
+                    <section>
+                      {t("modelReading")}
+                      <pre>{c.candidate}</pre>
+                    </section>
+                  </div>
+                  {c.values?.join(" · ")}
+                </div>
+              ))}
+              {warnings.map((w, i) => (
+                <p className="warn" key={i}>
+                  {w}
+                </p>
+              ))}
+              {refs.length > 0 && (
+                <>
+                  <p>{t("图片识别内容需对照原图复核。")}</p>
+                  {refs.map((im) => (
+                    <div key={im.path}>
+                      <button className="file" onClick={() => locate(im.path)}>
+                        <Pic />
+                        {im.source} · {im.path}
+                        <ArrowUpRight />
+                      </button>
+                      {im.checks?.map(({ text, reason }) => (
+                        <button
+                          key={text}
+                          className="file warn"
+                          onClick={() => {
+                            const start = md.indexOf(im.path);
+                            const next = md.indexOf(
+                              "![",
+                              start + im.path.length,
+                            );
+                            const part = md.slice(
+                              start,
+                              next < 0 ? undefined : next,
+                            );
+                            const pos =
+                              reason === "isolatedLetter"
+                                ? (Array.from(
+                                    part.matchAll(
+                                      /^[^\S\r\n]*([A-Za-zΑ-ωА-я])[^\S\r\n]*$/gm,
+                                    ),
+                                  ).find((m) => m[1] === text)?.index ?? -1)
+                                : part.indexOf(text);
+                            if (start < 0 || pos < 0) locate(im.path);
+                            else
+                              locate(
+                                im.path,
+                                text,
+                                start + part.indexOf(text, pos),
+                              );
+                          }}
+                        >
+                          <AlertTriangle />
+                          {t(reason)} · {text}
+                          <ArrowUpRight />
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </>
+              )}
+              {!!formulas.length && (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("cell")}</th>
+                      <th>{t("公式")}</th>
+                      <th>{t("cache")}</th>
+                      <th>{t("calculated")}</th>
+                      <th>{t("status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {formulas.map((f) => (
+                      <tr key={f.cell}>
+                        <td>
+                          <button onClick={() => goCell(f.cell)}>
+                            {f.cell}
+                            <ArrowUpRight />
+                          </button>
+                        </td>
+                        <td>{String(f.formula)}</td>
+                        <td>{f.cache ?? "—"}</td>
+                        <td>{f.calculated ?? "—"}</td>
+                        <td>{t(f.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <details>
+                <summary>JSON</summary>
+                <pre>{JSON.stringify(report, null, 2)}</pre>
+              </details>
+            </>
+          )}
+        </div>
+      )}
+      <small className="editState">
+        {dirty
+          ? t("unsaved")
+          : report.revision
+            ? t("saved") + " · " + report.revision
+            : ""}
+      </small>
+    </section>
+  );
+}

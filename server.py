@@ -62,7 +62,8 @@ def health():
 @app.get("/api/history")
 async def history():
     return [
-        dict(id=j, items=v["items"], done=v["done"]) for j, v in reversed(jobs.items())
+        {"id": j, "items": v["items"], "done": v["done"]}
+        for j, v in reversed(jobs.items())
     ]
 
 
@@ -73,9 +74,9 @@ async def test(req: Request):
         async with slots:
             with tempfile.TemporaryDirectory() as d:
                 error = await asyncio.to_thread(diagnose, cfg, Path(d) / "test.png")
-                return dict(ok=not error, error=error)
-    except Exception:
-        return dict(ok=False)
+                return {"ok": not error, "error": error}
+    except (ValueError, AttributeError, TypeError, OSError):
+        return {"ok": False}
 
 
 def check(p):
@@ -110,6 +111,124 @@ def check(p):
 
 def dump(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+async def stage(f, folder):
+    name = Path(f.filename).name
+    ext = Path(name).suffix.lower()
+    if (
+        not re.fullmatch(r"\.(pdf|pptx|docx|xlsx|jpe?g|png|webp)", ext)
+        or not 0 < f.size <= 30 * MB
+    ):
+        raise ValueError()
+    p = folder / ("source" + ext)
+    folder.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(await f.read())
+    check(p)
+    return name, p
+
+
+@app.post("/api/inspect")
+async def inspect_upload(req: Request):
+    try:
+        async with req.form(max_files=1, max_fields=0) as form, slots:
+            with tempfile.TemporaryDirectory(dir=root) as d:
+                folder = Path(d)
+                _, src = await stage(form["file"], folder)
+                out = folder / "inventory.json"
+                proc = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    "inspection.py",
+                    str(src),
+                    str(out),
+                    stdout=-3,
+                    stderr=-3,
+                    creationflags=0x08000000 if sys.platform == "win32" else 0,
+                )
+                try:
+                    if await asyncio.wait_for(proc.wait(), 30):
+                        raise ValueError()
+                    return json.loads(out.read_text())
+                finally:
+                    if proc.returncode is None:
+                        proc.kill()
+                        await proc.wait()
+    except Exception:  # noqa: BLE001 - hide parser details from responses
+        raise HTTPException(400, "文件格式、大小或内容不符合要求，请检查后重试")
+
+
+def pack(folder, items, overrides=None):
+    export = folder / "export"
+    manifest = [dict(i, status="completed" if i["ok"] else "failed") for i in items]
+    updates = dict(overrides or {})
+    updates[export / "manifest.json"] = json.dumps(
+        manifest, ensure_ascii=False, indent=2
+    ).encode()
+    # Build the download before changing the visible document. Roll back if
+    # another process (e.g. a Windows download) holds a file open.
+    with tempfile.TemporaryDirectory(dir=folder) as d:
+        tmp = Path(d)
+        bundle = tmp / "bundle.zip"
+        with zipfile.ZipFile(bundle, "w") as z:
+            for path in export.rglob("*"):
+                if path.is_file() and path not in updates:
+                    z.write(path, path.relative_to(export))
+            for path, body in updates.items():
+                z.writestr(str(path.relative_to(export).as_posix()), body)
+        previous = {}
+        try:
+            for n, (path, body) in enumerate(updates.items()):
+                staged = tmp / str(n)
+                staged.write_bytes(body)
+                prev = path.read_bytes() if path.exists() else None
+                staged.replace(path)
+                previous[path] = prev
+            bundle.replace(folder / "DocuMind.zip")
+        except OSError:
+            for path, prev in previous.items():
+                if prev is not None:
+                    path.write_bytes(prev)
+                else:
+                    path.unlink(missing_ok=True)
+            raise
+
+
+@app.put("/api/jobs/{j}/{number}/document.md")
+async def edit_document(j: str, number: int, req: Request):
+    data = await req.json()
+    text = data.get("text")
+    if not isinstance(text, str) or len(text.encode()) > 10 * MB:
+        raise HTTPException(400, "saveError")
+    job = get(j)
+    if (
+        not job["done"]
+        or not 1 <= number <= len(job["items"])
+        or not job["items"][number - 1].get("ok")
+    ):
+        raise HTTPException(409, "saveError")
+    folder = root / j
+    out = folder / "export" / str(number)
+    report = json.loads((out / "report.json").read_text(encoding="utf8"))
+    if data.get("revision") != report.get("revision", 0):
+        raise HTTPException(409, "editConflict")
+    report["revision"] += 1
+    items = [i.copy() for i in job["items"]]
+    items[number - 1]["revision"] = report["revision"]
+    try:
+        pack(
+            folder,
+            items,
+            {
+                out / "document.md": text.encode(),
+                out / "report.json": json.dumps(
+                    report, ensure_ascii=False, indent=2
+                ).encode(),
+            },
+        )
+    except OSError:
+        raise HTTPException(500, "saveError")
+    job["items"] = items
+    return {"revision": report["revision"]}
 
 
 async def run(j, cfg):
@@ -148,7 +267,7 @@ async def run(j, cfg):
                         item.update(
                             status="已完成", warnings=len(r["warnings"]), ok=True
                         )
-                except Exception:
+                except Exception:  # noqa: BLE001 - isolate file failures within a batch
                     item.update(status="转换失败，请检查加密、页数或文件内容", ok=False)
                     shutil.rmtree(out)
                     out.mkdir()
@@ -161,18 +280,8 @@ async def run(j, cfg):
                             os.killpg(proc.pid, signal.SIGKILL)
                         await proc.wait()
                     shutil.rmtree(src, ignore_errors=True)
-            dump(
-                folder / "export/manifest.json",
-                [
-                    dict(i, status="completed" if i["ok"] else "failed")
-                    for i in job["items"]
-                ],
-            )
-            with zipfile.ZipFile(folder / "DocuMind.zip", "w") as z:
-                for p in (folder / "export").rglob("*"):
-                    if p.is_file():
-                        z.write(p, p.relative_to(folder / "export"))
-    except Exception:
+            pack(folder, job["items"])
+    except (OSError, ValueError, RuntimeError, zipfile.LargeZipFile):
         job["error"] = "打包失败，请检查磁盘空间"
     finally:
         cfg.clear()
@@ -190,18 +299,8 @@ async def create(req: Request):
         async with req.form(max_files=20, max_fields=2) as form:
             cfg = json.loads(form["config"])
             for i, f in enumerate(form.getlist("files")):
-                name = Path(f.filename).name
-                ext = Path(name).suffix.lower()
-                if (
-                    not re.fullmatch(r"\.(pdf|pptx|docx|xlsx|jpe?g|png|webp)", ext)
-                    or not 0 < f.size <= 30 * MB
-                ):
-                    raise ValueError()
-                p = folder / str(i) / ("source" + ext)
-                p.parent.mkdir(parents=True)
-                p.write_bytes(await f.read())
-                check(p)
-                items.append(dict(name=name, status="等待中", folder=str(i + 1)))
+                name, _ = await stage(f, folder / str(i))
+                items.append({"name": name, "status": "等待中", "folder": str(i + 1)})
             if not items:
                 raise ValueError()
     except Exception as e:
@@ -209,9 +308,9 @@ async def create(req: Request):
         if isinstance(e, HTTPException):
             raise
         raise HTTPException(400, "文件格式、大小或内容不符合要求，请检查后重试")
-    jobs[j] = dict(items=items, done=False)
+    jobs[j] = {"items": items, "done": False}
     jobs[j]["task"] = asyncio.create_task(run(j, cfg))
-    return dict(id=j)
+    return {"id": j}
 
 
 def get(j):

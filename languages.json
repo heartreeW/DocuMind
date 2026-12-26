@@ -1132,5 +1132,590 @@
     "Verifica il testo OCR locale.",
     "Lokalen OCR-Text prüfen.",
     "模型未能忠實轉寫，請核對本機辨識結果。"
+  ],
+  "center": [
+    "模型中心",
+    "Models",
+    "モデル管理",
+    "Modèles",
+    "Modelli",
+    "Modelle",
+    "模型中心"
+  ],
+  "defaultAI": [
+    "星标配置用于 AI 增强模式",
+    "Star a profile to use it in AI mode",
+    "★ を AI モードの既定にする",
+    "Favori pour le mode IA",
+    "Preferito per modalità IA",
+    "Favorit für den KI-Modus",
+    "星號設定用於 AI 增強模式"
+  ],
+  "use": [
+    "使用此引擎",
+    "Use this engine",
+    "このエンジンを使用",
+    "Utiliser ce moteur",
+    "Usa questo motore",
+    "Dienst verwenden",
+    "使用此引擎"
+  ],
+  "mode": [
+    "转换模式",
+    "Conversion mode",
+    "変換モード",
+    "Mode de conversion",
+    "Modalità",
+    "Modus",
+    "轉換模式"
+  ],
+  "auto": [
+    "自动模式",
+    "Automatic",
+    "自動",
+    "Auto",
+    "Automatica",
+    "Automatisch",
+    "自動模式"
+  ],
+  "faithful": [
+    "原文保真",
+    "Source fidelity",
+    "原文優先",
+    "Fidélité",
+    "Fedeltà",
+    "Originaltreue",
+    "原文保真"
+  ],
+  "offline": [
+    "纯本地",
+    "Local only",
+    "ローカルのみ",
+    "Local",
+    "Solo locale",
+    "Nur lokal",
+    "純本機"
+  ],
+  "ai": [
+    "AI 增强",
+    "AI enhanced",
+    "AI 強化",
+    "Avec IA",
+    "Con IA",
+    "Mit KI",
+    "AI 增強"
+  ],
+  "autoHint": [
+    "本机分析每份文档，按需识别图片和扫描页。",
+    "Analyze each file locally and use OCR when images or scans are detected.",
+    "端末で解析し必要な画像を文字認識します。",
+    "Analyse locale et OCR si nécessaire.",
+    "Analisi locale e OCR se necessario.",
+    "Lokale Analyse mit OCR bei Bedarf.",
+    "本機分析每份文件，按需辨識圖片與掃描頁。"
+  ],
+  "faithfulHint": [
+    "保留原文和图片，仅识别扫描页及独立图片。",
+    "Keep embedded images intact. OCR scans and standalone images only.",
+    "スキャンと単独画像のみ文字認識。",
+    "OCR des scans et images autonomes uniquement.",
+    "OCR solo per scansioni e immagini singole.",
+    "OCR nur für Scans und Einzelbilder.",
+    "保留原文與圖片，僅辨識掃描頁及獨立圖片。"
+  ],
+  "offlineHint": [
+    "使用本机引擎识别所有提取的图片，不调用外部服务。",
+    "Run local OCR on all extracted images without external requests.",
+    "全画像を端末内で認識。",
+    "OCR local de toutes les images extraites.",
+    "OCR locale su tutte le immagini.",
+    "Lokale OCR für alle extrahierten Bilder.",
+    "所有圖片均以本機辨識，不連線外部服務。"
+  ],
+  "aiHint": [
+    "用所选模型识别图片并解读图表，结果需复核。",
+    "Use your model for OCR and diagram analysis. Review the output.",
+    "選択したモデルで文字と図を解析。",
+    "OCR et analyse visuelle par le modèle choisi.",
+    "OCR e analisi con il modello scelto.",
+    "OCR und Bildanalyse mit gewähltem Modell.",
+    "使用所選模型辨識圖片並解讀圖表，結果需核對。"
+  ],
+  "customHint": [
+    "已自定义设置，请核对引擎和处理选项。",
+    "Custom settings. Check the engine and options.",
+    "カスタム設定を確認。",
+    "Vérifiez les options personnalisées.",
+    "Controlla le opzioni personalizzate.",
+    "Individuelle Einstellungen prüfen.",
+    "已自訂，請確認引擎與處理選項。"
+  ],
+  "emptyMode": [
+    "请至少开启一个处理选项",
+    "Choose a processing option",
+    "処理を選択",
+    "Choisissez une option",
+    "Scegli un’opzione",
+    "Option wählen",
+    "請至少開啟一項"
+  ],
+  "advanced": [
+    "自定义处理选项",
+    "Customize processing",
+    "処理設定",
+    "Personnaliser",
+    "Personalizza",
+    "Optionen anpassen",
+    "自訂處理選項"
+  ],
+  "pages": [
+    "页数",
+    "Pages",
+    "ページ",
+    "Pages",
+    "Pagine",
+    "Seiten",
+    "頁數"
+  ],
+  "slides": [
+    "幻灯片",
+    "Slides",
+    "スライド",
+    "Diapositives",
+    "Diapositive",
+    "Folien",
+    "投影片"
+  ],
+  "sheets": [
+    "工作表",
+    "Sheets",
+    "シート",
+    "Feuilles",
+    "Fogli",
+    "Blätter",
+    "工作表"
+  ],
+  "characters": [
+    "字符",
+    "Characters",
+    "文字",
+    "Caractères",
+    "Caratteri",
+    "Zeichen",
+    "字元"
+  ],
+  "paragraphs": [
+    "段落",
+    "Paragraphs",
+    "段落",
+    "Paragraphes",
+    "Paragrafi",
+    "Absätze",
+    "段落"
+  ],
+  "tables": [
+    "表格",
+    "Tables",
+    "表",
+    "Tableaux",
+    "Tabelle",
+    "Tabellen",
+    "表格"
+  ],
+  "formulas": [
+    "公式",
+    "Formulas",
+    "数式",
+    "Formules",
+    "Formule",
+    "Formeln",
+    "公式"
+  ],
+  "images": [
+    "图片",
+    "Images",
+    "画像",
+    "Images",
+    "Immagini",
+    "Bilder",
+    "圖片"
+  ],
+  "scans": [
+    "无文本页",
+    "Image-only pages",
+    "画像ページ",
+    "Pages sans texte",
+    "Pagine senza testo",
+    "Bildseiten",
+    "無文字頁"
+  ],
+  "vectors": [
+    "矢量对象",
+    "Vector objects",
+    "ベクター",
+    "Objets vectoriels",
+    "Oggetti vettoriali",
+    "Vektorobjekte",
+    "向量物件"
+  ],
+  "pixels": [
+    "尺寸",
+    "Size",
+    "サイズ",
+    "Taille",
+    "Dimensioni",
+    "Größe",
+    "尺寸"
+  ],
+  "potential": [
+    "预计分析页或图片",
+    "Estimated pages or images",
+    "推定ページ・画像数",
+    "Pages ou images estimées",
+    "Pagine o immagini stimate",
+    "Geschätzte Seiten oder Bilder",
+    "預計分析頁或圖片"
+  ],
+  "autoOCR": [
+    "按需 OCR",
+    "OCR needed",
+    "OCR 推奨",
+    "OCR conseillé",
+    "OCR consigliato",
+    "OCR empfohlen",
+    "按需 OCR"
+  ],
+  "autoNative": [
+    "直接提取",
+    "Native text",
+    "直接抽出",
+    "Texte natif",
+    "Testo nativo",
+    "Direkt auslesen",
+    "直接擷取"
+  ],
+  "inspecting": [
+    "正在本机分析…",
+    "Analyzing locally…",
+    "解析中…",
+    "Analyse locale…",
+    "Analisi locale…",
+    "Lokale Analyse…",
+    "本機分析中…"
+  ],
+  "inspectFail": [
+    "无法预分析，请检查文件",
+    "Analysis unavailable. Check the file.",
+    "解析できません",
+    "Analyse impossible",
+    "Analisi non disponibile",
+    "Analyse fehlgeschlagen",
+    "無法預先分析，請檢查檔案"
+  ],
+  "edit": [
+    "编辑",
+    "Edit",
+    "編集",
+    "Modifier",
+    "Modifica",
+    "Bearbeiten",
+    "編輯"
+  ],
+  "save": [
+    "保存并更新 ZIP",
+    "Save & update ZIP",
+    "保存・ZIP 更新",
+    "Enregistrer et actualiser le ZIP",
+    "Salva e aggiorna ZIP",
+    "Speichern + ZIP aktualisieren",
+    "儲存並更新 ZIP"
+  ],
+  "saveError": [
+    "无法读写任务，请检查服务和磁盘空间",
+    "Check service and free disk space",
+    "サービスと空き容量を確認",
+    "Vérifiez service et disque",
+    "Verifica servizio e disco",
+    "Dienst und Speicher prüfen",
+    "請檢查服務與磁碟空間"
+  ],
+  "editConflict": [
+    "其他窗口已保存新版本，请复制修改后刷新",
+    "Newer version saved elsewhere. Copy edits before reloading.",
+    "別の画面で更新。コピーして再読込。",
+    "Version modifiée. Copiez avant de recharger.",
+    "Nuova versione. Copia prima di ricaricare.",
+    "Neue Version. Änderungen vor Neuladen kopieren.",
+    "其他視窗已更新，請複製修改後重新整理"
+  ],
+  "unsaved": [
+    "尚未保存 · 保存后可下载",
+    "Unsaved changes · Save to download",
+    "未保存",
+    "Non enregistré",
+    "Modifiche non salvate",
+    "Nicht gespeichert",
+    "尚未儲存 · 儲存後可下載"
+  ],
+  "saved": [
+    "已保存 · 版本",
+    "Saved · Revision",
+    "保存済み",
+    "Enregistré · Version",
+    "Salvato · Versione",
+    "Gespeichert · Version",
+    "已儲存 · 版本"
+  ],
+  "discard": [
+    "放弃未保存的修改？",
+    "Discard unsaved changes?",
+    "変更を破棄しますか？",
+    "Abandonner les modifications ?",
+    "Scartare le modifiche?",
+    "Änderungen verwerfen?",
+    "放棄未儲存的修改？"
+  ],
+  "find": [
+    "查找",
+    "Find",
+    "検索",
+    "Chercher",
+    "Trova",
+    "Suchen",
+    "尋找"
+  ],
+  "replace": [
+    "替换为",
+    "Replace with",
+    "置換",
+    "Remplacer par",
+    "Sostituisci con",
+    "Ersetzen durch",
+    "取代為"
+  ],
+  "replaceAll": [
+    "全部替换",
+    "Replace all",
+    "すべて置換",
+    "Tout remplacer",
+    "Sostituisci tutto",
+    "Alle ersetzen",
+    "全部取代"
+  ],
+  "resetEdits": [
+    "还原到上次保存",
+    "Revert to last save",
+    "元に戻す",
+    "Rétablir",
+    "Ripristina",
+    "Zurücksetzen",
+    "還原至上次儲存"
+  ],
+  "sync": [
+    "同步滚动",
+    "Sync scroll",
+    "同期",
+    "Synchroniser",
+    "Sincronizza",
+    "Synchron",
+    "同步捲動"
+  ],
+  "all": [
+    "查看全部",
+    "Show all",
+    "すべて",
+    "Tout voir",
+    "Mostra tutto",
+    "Alle anzeigen",
+    "查看全部"
+  ],
+  "conflicts": [
+    "识别疑点",
+    "OCR and model checks",
+    "要確認箇所",
+    "Points à vérifier",
+    "Punti da verificare",
+    "Prüfstellen",
+    "辨識疑點"
+  ],
+  "gridFallback": [
+    "表格解析不完整，请对照原文",
+    "Table extraction incomplete. Check the source.",
+    "表の抽出が不完全です。原文を確認してください。",
+    "Extraction du tableau incomplète. Vérifiez la source.",
+    "Estrazione della tabella incompleta. Verifica la fonte.",
+    "Tabelle unvollständig. Bitte Original prüfen.",
+    "表格解析不完整，請核對原文"
+  ],
+  "isolatedLetter": [
+    "检查孤立字母是否来自图标",
+    "Check if the isolated letter is part of an icon",
+    "単独の文字がアイコンの一部か確認",
+    "Vérifier si la lettre fait partie d’une icône",
+    "Verifica se la lettera fa parte di un’icona",
+    "Einzelbuchstaben mit dem Symbol abgleichen",
+    "檢查單獨字母是否來自圖示"
+  ],
+  "ambiguousLetter": [
+    "核对易混字符 I、l、1",
+    "Check similar characters I, l and 1",
+    "I、l、1 の誤認識を確認",
+    "Vérifier les caractères I, l et 1",
+    "Verifica i caratteri I, l e 1",
+    "Zeichen I, l und 1 prüfen",
+    "核對易混淆字元 I、l、1"
+  ],
+  "baseline": [
+    "原始转换记录，编辑后不重算",
+    "Original checks, not recalculated after edits",
+    "編集前の検証結果",
+    "Contrôles avant modification",
+    "Controlli prima della modifica",
+    "Prüfung vor Bearbeitung",
+    "原始轉換紀錄，編輯後不重算"
+  ],
+  "localReading": [
+    "本机参考",
+    "Local reading",
+    "端末の認識",
+    "Lecture locale",
+    "Lettura locale",
+    "Lokale Erkennung",
+    "本機參考"
+  ],
+  "modelReading": [
+    "模型返回",
+    "Model output",
+    "モデル出力",
+    "Sortie du modèle",
+    "Risposta del modello",
+    "Modellausgabe",
+    "模型回傳"
+  ],
+  "numbers": [
+    "数值、单位或顺序不一致",
+    "Numbers, units or order differ",
+    "数値・単位・順序",
+    "Nombres, unités ou ordre",
+    "Numeri, unità o ordine",
+    "Zahlen, Einheiten oder Reihenfolge",
+    "數值、單位或順序不符"
+  ],
+  "terms": [
+    "专有名词可能不同",
+    "Possible name mismatch",
+    "固有名詞の差異",
+    "Noms différents",
+    "Nomi diversi",
+    "Abweichende Namen",
+    "專有名詞可能不同"
+  ],
+  "order": [
+    "文字顺序不同",
+    "Reading order differs",
+    "順序の差異",
+    "Ordre différent",
+    "Ordine diverso",
+    "Abweichende Reihenfolge",
+    "文字順序不同"
+  ],
+  "language": [
+    "原文语言不符",
+    "Language mismatch",
+    "言語の差異",
+    "Langue différente",
+    "Lingua diversa",
+    "Andere Sprache",
+    "原文語言不符"
+  ],
+  "wording": [
+    "内容差异",
+    "Text mismatch",
+    "内容の差異",
+    "Texte différent",
+    "Testo diverso",
+    "Textabweichung",
+    "內容差異"
+  ],
+  "no_reference": [
+    "无本机参考，请核对模型结果",
+    "No local reference. Check model output.",
+    "参照なし",
+    "Sans référence",
+    "Senza riferimento",
+    "Keine Referenz",
+    "無本機參考"
+  ],
+  "unmatched": [
+    "模型数值未在原文中找到，请核对",
+    "Check model values absent from the source",
+    "数値を確認",
+    "Valeurs à vérifier",
+    "Verifica valori",
+    "Werte überprüfen",
+    "模型數值未在原文中找到，請核對"
+  ],
+  "cell": [
+    "单元格",
+    "Cell",
+    "セル",
+    "Cellule",
+    "Cella",
+    "Zelle",
+    "儲存格"
+  ],
+  "cache": [
+    "缓存值",
+    "Cache",
+    "キャッシュ",
+    "Cache",
+    "Cache",
+    "Cache",
+    "快取值"
+  ],
+  "calculated": [
+    "复算值",
+    "Calculated",
+    "再計算",
+    "Calcul",
+    "Calcolo",
+    "Berechnet",
+    "驗算值"
+  ],
+  "status": [
+    "状态",
+    "Status",
+    "状態",
+    "État",
+    "Stato",
+    "Status",
+    "狀態"
+  ],
+  "verified": [
+    "一致",
+    "Verified",
+    "一致",
+    "Vérifié",
+    "Verificato",
+    "Bestätigt",
+    "一致"
+  ],
+  "recovered": [
+    "已恢复",
+    "Recovered",
+    "復元",
+    "Restauré",
+    "Recuperato",
+    "Wiederhergestellt",
+    "已還原"
+  ],
+  "needs_review": [
+    "待复核",
+    "Review",
+    "要確認",
+    "À vérifier",
+    "Da verificare",
+    "Prüfen",
+    "待核對"
   ]
 }

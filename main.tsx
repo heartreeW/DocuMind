@@ -1,7 +1,6 @@
 import React, { useState as state, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import Markdown from "react-markdown";
-import gfm from "remark-gfm";
+import Review from "./review";
 import {
   LayoutGrid,
   History,
@@ -74,196 +73,77 @@ async function request(url: string, method = "GET", body?: BodyInit) {
     );
   return r.json();
 }
-function Results({
-  url,
-  item,
-  lang,
+type Inventory = Record<string, number | string | boolean>;
+function FileInfo({
+  file,
+  t,
+  mode,
 }: {
-  lang: number;
-  url: string;
-  item: Item;
+  file: File;
+  t: (key: string) => string;
+  mode: string;
 }) {
-  const t = translate(lang);
-  const [original, setOriginal] = state("");
-  const [tab, T] = state(0),
-    [md, M] = state(""),
-    [report, R] = state<any>(),
-    [copied, C] = state(false);
+  const [info, set] = state<Inventory>();
   useEffect(() => {
-    fetch(url + "preview/text.txt")
-      .then((r) => (r.ok ? r.text() : ""))
-      .then(setOriginal);
-    fetch(url + "document.md")
-      .then((r) => r.text())
-      .then(M);
-    request(url + "report.json").then(R);
-  }, [url]);
+    let live = true;
+    set(undefined);
+    const form = new FormData();
+    form.append("file", file);
+    request("/api/inspect", "POST", form)
+      .then((r) => {
+        if (live) set(r);
+      })
+      .catch(() => {
+        if (live) set({ failed: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [file]);
   return (
-    <section className="card min-w-0">
-      <div className="row">
-        <h2 className="truncate">{item.name}</h2>
-        <a
-          className="small"
-          href={url + "document.md"}
-          download={item.name + ".md"}
-        >
-          <Download />
-          {t("下载 MD")}
-        </a>
-      </div>
-      <div className="tabs">
-        {[
-          t("预览"),
-          t("源码"),
-          t("图片") + " " + (report?.images.length ?? ""),
-          t("质量报告"),
-          t("对照原文"),
-          ...(report?.analysis?.length ? [t("视觉理解")] : []),
-        ].map((t, i) => (
-          <button
-            key={i}
-            className={tab === i ? "active" : ""}
-            onClick={() => T(i)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className={tab === 4 ? "compare" : ""}>
-        {tab === 4 && report && (
-          <aside className="read">
-            <h3>{t("原始内容")}</h3>
-            {report.pages ? (
-              Array.from({ length: report.pages }, (_, i) => (
-                <a
-                  key={i}
-                  href={url + "preview/" + (i + 1) + ".jpg"}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <img
-                    loading="lazy"
-                    src={url + "preview/" + (i + 1) + ".jpg"}
-                  />
-                </a>
-              ))
-            ) : original ? (
-              <pre>{original}</pre>
-            ) : (
-              report.images.map((im: any) => (
-                <img key={im.path} src={url + im.path} />
-              ))
-            )}
-          </aside>
-        )}
-        <div className="read">
-          {tab === 4 && <h3>Markdown</h3>}
-          {tab === 0 || tab === 4 ? (
-            <article>
-              <Markdown
-                remarkPlugins={[gfm]}
-                components={{
-                  a: ({ children }) => <span>{children}</span>,
-                  img: ({ src }) =>
-                    typeof src === "string" &&
-                    /^assets\/(?:page-)?\d+\.\w+$/.test(src) ? (
-                      <img src={url + src} />
-                    ) : null,
-                }}
-              >
-                {md}
-              </Markdown>
-            </article>
-          ) : tab === 1 ? (
-            <>
-              <button
-                className="small"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(md);
-                  C(true);
-                  setTimeout(() => C(false), 1600);
-                }}
-              >
-                {copied ? <Check /> : <Copy />}
-                {t("复制")}
-              </button>
-              <pre>{md}</pre>
-            </>
-          ) : tab === 5 ? (
-            report.analysis.map((a: any) => (
-              <section key={a.path}>
-                <h3>
-                  {a.source} · {t("待核对")}
-                </h3>
-                <img src={url + a.path} />
-                {a.text ? (
-                  <article>
-                    <Markdown
-                      remarkPlugins={[gfm]}
-                      components={{
-                        img: () => null,
-                        a: ({ children }) => <span>{children}</span>,
-                      }}
-                    >
-                      {a.text}
-                    </Markdown>
-                  </article>
-                ) : (
-                  t(
-                    a.status === "no_visual"
-                      ? "无图表"
-                      : a.status === "language_mismatch"
-                        ? "语言不符"
-                        : "解读失败",
-                  )
-                )}
-              </section>
-            ))
-          ) : tab === 2 ? (
-            <>
-              {report?.images.length
-                ? report.images.map((im: any) => (
-                    <a key={im.path} href={url + im.path} download>
-                      <img src={url + im.path} />
-                      {im.source} · {t("下载原图")}
-                    </a>
-                  ))
-                : t("暂无图片")}
-            </>
-          ) : (
-            report && (
-              <>
-                <a
-                  className="small"
-                  href={url + "report.json"}
-                  download={item.name + ".json"}
-                >
-                  <Download />
-                  {t("下载 JSON")}
-                </a>
-                <p>
-                  {t("图片")} {report.images.length} · {t("公式")}{" "}
-                  {report.formulas.length} · {t("已恢复")}{" "}
-                  {
-                    report.formulas.filter((f: any) => f.status === "recovered")
-                      .length
-                  }
-                </p>
-                {report.images.some(
-                  (im: any) => im.status === "needs_review",
-                ) && <p>{t("图片识别内容需对照原图复核。")}</p>}
-                {report.warnings.map((w: string, i: number) => (
-                  <p key={i}>{w}</p>
-                ))}
-                <pre>{JSON.stringify(report, null, 2)}</pre>
-              </>
-            )
+    <div className="inventory">
+      {!info ? (
+        t("inspecting")
+      ) : info.failed ? (
+        <span className="warn">{t("inspectFail")}</span>
+      ) : (
+        <>
+          {[
+            "pages",
+            "slides",
+            "sheets",
+            "characters",
+            "paragraphs",
+            "tables",
+            "formulas",
+            "images",
+            "scans",
+            "vectors",
+            "pixels",
+          ]
+            .filter((k) => info[k])
+            .map((k) => (
+              <span key={k}>
+                {t(k)} {info[k]}
+              </span>
+            ))}
+          {info.partialTables && (
+            <span className="warn">{t("gridFallback")}</span>
           )}
-        </div>
-      </div>
-    </section>
+          {mode === "auto" && (
+            <strong>{info.ocr ? t("autoOCR") : t("autoNative")}</strong>
+          )}
+          {mode === "ai" && info.canAnalyze && (
+            <strong>
+              {t("potential")} {info.visualPages || info.images}
+            </strong>
+          )}
+        </>
+      )}
+    </div>
   );
 }
+
 function App() {
   const [lang, setLang] = state(() => {
     const n = locales.indexOf(localStorage.getItem("documind.lang") || "en");
@@ -294,6 +174,77 @@ function App() {
     localStorage.setItem("documind.profiles", JSON.stringify(list));
     setProfiles(list);
   }
+
+  const [mode, setMode] = state("auto"),
+    [dirty, setDirty] = state(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [favorite, star] = state(
+    localStorage.getItem("documind.favorite") || "",
+  );
+  function chooseDefault(n: string) {
+    localStorage.setItem("documind.favorite", n);
+    star(n);
+  }
+  function selectProfile(p: Profile) {
+    P(p.provider);
+    M(p.model);
+    A(p.account);
+    setBase(p.base);
+    setName(p.name);
+    K("");
+    V("");
+  }
+  const previous = useRef<Profile | null>(null);
+  function manage() {
+    previous.current = { name, provider, model, account, base };
+    dialog.current?.showModal();
+  }
+  function closeCenter(apply: boolean) {
+    if (apply) {
+      if (local) {
+        setVision(false);
+        if (mode === "ai") setMode("offline");
+      } else if (mode !== "ai") setMode("custom");
+    } else if (previous.current) selectProfile(previous.current);
+    previous.current = null;
+    dialog.current?.close();
+  }
+  function preset(next: string) {
+    setMode(next);
+    if (next === "custom") return;
+    setNative(true);
+    E(true);
+    B(true);
+    setVision(next === "ai");
+    if (next === "ai") {
+      const pref = profiles.find((p) => p.name === favorite);
+      if (local && pref) selectProfile(pref);
+      else if (local) manage();
+    } else {
+      P("local");
+      K("");
+      A("");
+      setBase("");
+      M(models.local);
+      setName("");
+      V("");
+    }
+  }
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+  function leave() {
+    if (dirty && !confirm(t("discard"))) return false;
+    setDirty(false);
+    return true;
+  }
   const [base, setBase] = state("");
   const [files, F] = state<File[]>([]),
     [drag, D] = state(false),
@@ -318,6 +269,7 @@ function App() {
     loop = provider === "loopback",
     custom = provider === "custom",
     cfg = {
+      mode,
       lang,
       base,
       provider,
@@ -399,7 +351,12 @@ function App() {
   }
   async function start() {
     if (!files.length) return input.current?.click();
-    if (vision && local) return U("选择视觉模型");
+    if (mode === "custom" && !native && !ocr && !vision && !extract)
+      return U("emptyMode");
+    if (vision && local) {
+      manage();
+      return;
+    }
     if (
       (vision || (ocr && !files.every((f) => /\.pdf$/i.test(f.name)))) &&
       !local &&
@@ -434,6 +391,7 @@ function App() {
     F([]);
   }
   function reset() {
+    if (!leave()) return;
     J(null);
     L(null);
     U("");
@@ -442,7 +400,10 @@ function App() {
   async function remove(id: string) {
     if (!confirm(t("删除任务及其所有本地文件？进行中的转换也会停止。"))) return;
     await request(api + id, "DELETE");
-    if (job?.id === id) J(null);
+    if (job?.id === id) {
+      J(null);
+      setDirty(false);
+    }
     if (history) L(await request("/api/history"));
   }
   const selected = job?.items[idx];
@@ -466,10 +427,16 @@ function App() {
             <button
               disabled={busy}
               className={history ? "active" : ""}
-              onClick={() => act(async () => L(await request("/api/history")))}
+              onClick={() => {
+                if (leave()) act(async () => L(await request("/api/history")));
+              }}
             >
               <History />
               {t("任务记录")}
+            </button>
+            <button disabled={busy} onClick={manage}>
+              <SlidersHorizontal />
+              {t("center")}
             </button>
           </nav>
           <div className="ml-auto flex items-center gap-5">
@@ -531,7 +498,7 @@ function App() {
                 <Trash2 />
                 {job.done ? t("删除任务") : t("取消任务")}
               </button>
-              {job.done && (
+              {job.done && !dirty && (
                 <a className="primary" href={api + job.id + "/DocuMind.zip"}>
                   <Archive />
                   {t("下载完整 ZIP")}
@@ -600,7 +567,9 @@ function App() {
                     (i === idx && job.done ? "chosen" : "")
                   }
                   key={i}
-                  onClick={() => I(i)}
+                  onClick={() => {
+                    if (i !== idx && leave()) I(i);
+                  }}
                 >
                   <FileText />
                   <span className="min-w-0">
@@ -625,10 +594,12 @@ function App() {
               </button>
             </section>
             {job.done && selected?.ok && (
-              <Results
-                lang={lang}
+              <Review
+                t={t}
+                request={request}
+                setDirty={setDirty}
                 key={job.id + idx}
-                item={selected}
+                name={selected.name}
                 url={api + job.id + "/" + selected.folder + "/"}
               />
             )}
@@ -704,18 +675,24 @@ function App() {
                   </div>
                 ) : (
                   files.map((f, i) => (
-                    <div key={i} className="file">
-                      <FileText />
-                      <span className="truncate">{f.name}</span>
-                      <small className="ml-auto">
-                        {(f.size / 1024).toFixed(1)} KB · {t("待转换")}
-                      </small>
-                      <button
-                        aria-label={t("移除")}
-                        onClick={() => F(files.filter((_, n) => n !== i))}
-                      >
-                        <X />
-                      </button>
+                    <div
+                      key={f.name + f.lastModified + i}
+                      className="queueFile"
+                    >
+                      <div className="file">
+                        <FileText />
+                        <span className="truncate">{f.name}</span>
+                        <small className="ml-auto">
+                          {(f.size / 1024).toFixed(1)} KB · {t("待转换")}
+                        </small>
+                        <button
+                          aria-label={t("移除")}
+                          onClick={() => F(files.filter((_, n) => n !== i))}
+                        >
+                          <X />
+                        </button>
+                      </div>
+                      <FileInfo t={t} file={f} mode={mode} />
                     </div>
                   ))
                 )}
@@ -726,203 +703,84 @@ function App() {
                 <SlidersHorizontal />
                 {t("转换设置")}
               </h2>
-              {profiles.length > 0 && (
-                <div className="profiles">
-                  <strong>{t("模型配置")}</strong>
-                  {profiles.map((p) => (
-                    <div className="row" key={p.name}>
-                      <button
-                        className="truncate"
-                        onClick={() => {
-                          P(p.provider);
-                          M(p.model);
-                          A(p.account);
-                          setBase(p.base);
-                          setName(p.name);
-                          K("");
-                          V("");
-                        }}
-                      >
-                        {p.name} · {p.provider}
-                      </button>
-                      <button
-                        aria-label={t("移除")}
-                        onClick={() => {
-                          persist(profiles.filter((x) => x.name !== p.name));
-                          if (name === p.name) {
-                            setName("");
-                            K("");
-                          }
-                        }}
-                      >
-                        <Trash2 />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <label>{t("识别引擎")}</label>
-              <div className="select">
-                {local ? <Monitor /> : <Cloud />}
-                <select
-                  value={provider}
-                  onChange={(e) => {
-                    let p = e.target.value as typeof provider;
-                    setName("");
-                    if (p === "local") setVision(false);
-                    P(p);
-                    M(models[p]);
-                    setBase(
-                      p === "loopback" ? "http://127.0.0.1:11434/v1" : "",
-                    );
-                    K("");
-                    A("");
-                  }}
-                >
-                  <option value="local">{t("本地识别 (Apple Vision)")}</option>
-                  <option value="cloudflare">Cloudflare Workers AI</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="claude">Claude (Anthropic)</option>
-                  <option value="gemini">Gemini (Google)</option>
-                  <option value="deepseek">DeepSeek</option>
-                  <option value="grok">Grok (xAI)</option>
-                  <option value="loopback">
-                    {t("本地模型")} · Ollama / LM Studio
-                  </option>
-                  <option value="custom">
-                    {t("自定义接口")} · OpenAI compatible
-                  </option>
-                </select>
-                <ChevronDown />
-              </div>
-              {!local && (
-                <>
-                  {(custom || loop) && (
-                    <>
-                      <input
-                        aria-label="Base URL"
-                        placeholder="https://example.com/v1"
-                        value={base}
-                        onChange={(e) => {
-                          setBase(e.target.value);
-                          K("");
-                        }}
-                      />
-                      <small>
-                        {t("兼容提示")}{" "}
-                        {loop
-                          ? "Ollama :11434 · LM Studio :1234"
-                          : "HTTPS · 443"}
-                      </small>
-                    </>
-                  )}
-                  <input
-                    placeholder={t("模型名称")}
-                    value={model}
-                    onChange={(e) => M(e.target.value)}
-                  />
-                  {!custom && !loop && <small>{t("视觉要求")}</small>}
-                  {provider === "cloudflare" && (
-                    <input
-                      placeholder="Account ID"
-                      value={account}
-                      onChange={(e) => A(e.target.value)}
-                    />
-                  )}
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    placeholder={t(loop ? "密钥可选" : "API Key · 仅本次使用")}
-                    value={key}
-                    onChange={(e) => K(e.target.value)}
-                  />
+              <label>{t("mode")}</label>
+              <div className="presetGrid">
+                {["auto", "faithful", "ai", "offline"].map((k) => (
                   <button
-                    className="small mt-2"
-                    disabled={busy}
-                    onClick={() => act(testEngine)}
+                    key={k}
+                    aria-pressed={k === mode}
+                    onClick={() => preset(k)}
                   >
-                    {t("测试图片识别")}
+                    {t(k)}
                   </button>
-                  {t(test)}
-                </>
-              )}
-              <hr />
-              {!local && (
-                <details className="saveProfile">
-                  <summary>{t("保存配置")}</summary>
-                  <input
-                    value={name}
-                    maxLength={48}
-                    placeholder={t("配置名称")}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  <small>{t("不保存密钥，同名覆盖")}</small>
+                ))}
+              </div>
+              <p className="modeHint">{t(mode + "Hint")}</p>
+              <button className="engineLine" onClick={manage}>
+                <Monitor />
+                <span>
+                  {t("识别引擎")}
+                  <strong>
+                    {local ? engine : provider + " · " + (model || "—")}
+                  </strong>
+                </span>
+                <ChevronDown />
+              </button>
+              <details
+                className="advanced"
+                open={mode === "custom" || undefined}
+              >
+                <summary>{t("advanced")}</summary>
+                <label>{t("处理选项")}</label>
+                {[
+                  [FileText, t("原生提取"), t("原生说明"), native, setNative],
+                  [
+                    ScanText,
+                    t("文字识别 (OCR)"),
+                    t("识别图片和扫描件中的文字"),
+                    ocr,
+                    B,
+                  ],
+                  [
+                    ChartColumn,
+                    t("视觉理解"),
+                    t("视觉说明"),
+                    vision,
+                    setVision,
+                  ],
+                  [
+                    Image,
+                    t("提取内嵌图片"),
+                    t("保存文档中的图片到资源目录"),
+                    extract,
+                    E,
+                  ],
+                ].map(([Icon, title, desc, value, toggle]: any) => (
                   <button
-                    className="small mt-2"
-                    disabled={
-                      !name.trim() ||
-                      !model.trim() ||
-                      ((loop || custom) && (!base || /[?#@]/.test(base)))
-                    }
+                    className="option"
+                    key={title}
+                    role="switch"
+                    aria-checked={value}
                     onClick={() => {
-                      persist([
-                        {
-                          name: name.trim(),
-                          provider,
-                          model: model.trim(),
-                          base,
-                          account,
-                        },
-                        ...profiles.filter((x) => x.name !== name.trim()),
-                      ]);
+                      setMode("custom");
+                      toggle(!value);
+                      if (
+                        value &&
+                        ((toggle === B && !vision) ||
+                          (toggle === setVision && !ocr))
+                      )
+                        K("");
                     }}
                   >
-                    {t("保存配置")}
+                    <Icon />
+                    <span>
+                      {title}
+                      <small>{desc}</small>
+                    </span>
+                    <b />
                   </button>
-                </details>
-              )}
-              <label>{t("处理选项")}</label>
-              {[
-                [FileText, t("原生提取"), t("原生说明"), native, setNative],
-                [
-                  ScanText,
-                  t("文字识别 (OCR)"),
-                  t("识别图片和扫描件中的文字"),
-                  ocr,
-                  B,
-                ],
-                [ChartColumn, t("视觉理解"), t("视觉说明"), vision, setVision],
-                [
-                  Image,
-                  t("提取内嵌图片"),
-                  t("保存文档中的图片到资源目录"),
-                  extract,
-                  E,
-                ],
-              ].map(([Icon, title, desc, value, toggle]: any) => (
-                <button
-                  className="option"
-                  key={title}
-                  role="switch"
-                  aria-checked={value}
-                  onClick={() => {
-                    toggle(!value);
-                    if (
-                      value &&
-                      ((toggle === B && !vision) ||
-                        (toggle === setVision && !ocr))
-                    )
-                      K("");
-                  }}
-                >
-                  <Icon />
-                  <span>
-                    {title}
-                    <small>{desc}</small>
-                  </span>
-                  <b />
-                </button>
-              ))}
+                ))}
+              </details>
               {vision && (
                 <div className="visionNote">
                   {local
@@ -933,20 +791,6 @@ function App() {
                       )}
                 </div>
               )}
-              <details>
-                <summary>{t("引擎检测与导出说明")}</summary>
-                <p>{t("导出说明")}</p>
-                {local && (
-                  <button
-                    className="small"
-                    disabled={busy}
-                    onClick={() => act(testEngine)}
-                  >
-                    {t("检测引擎")}
-                  </button>
-                )}
-                {local && t(test)}
-              </details>
               <div
                 className={
                   "notice " + (!local && !loop && (ocr || vision) ? "warn" : "")
@@ -971,15 +815,217 @@ function App() {
               </div>
               <button
                 className="primary w-full start"
-                disabled={busy || !online || (vision && local)}
+                disabled={busy || !online}
                 onClick={() => act(start)}
               >
-                {busy ? t("正在处理…") : t("开始转换")} <ArrowRight />
+                {busy
+                  ? t("正在处理…")
+                  : t(vision && local ? "center" : "开始转换")}{" "}
+                <ArrowRight />
               </button>
             </section>
           </div>
         )}
       </main>
+      <dialog
+        className="modelDialog"
+        ref={dialog}
+        onCancel={(e) => {
+          e.preventDefault();
+          closeCenter(false);
+        }}
+      >
+        <div className="settings">
+          <div className="row">
+            <h2>
+              <SlidersHorizontal />
+              {t("center")}
+            </h2>
+            <button onClick={() => closeCenter(false)}>
+              <X />
+            </button>
+          </div>
+          <small>{t("defaultAI")}</small>
+          {profiles.length > 0 && (
+            <div className="profiles">
+              <strong>{t("模型配置")}</strong>
+              {profiles.map((p) => (
+                <div className="row" key={p.name}>
+                  <button
+                    className="truncate"
+                    onClick={() => {
+                      selectProfile(p);
+                    }}
+                  >
+                    {p.name} · {p.provider}
+                  </button>
+                  <button
+                    title={t("defaultAI")}
+                    aria-label={t("defaultAI")}
+                    className={favorite === p.name ? "active" : ""}
+                    onClick={() =>
+                      chooseDefault(favorite === p.name ? "" : p.name)
+                    }
+                  >
+                    {favorite === p.name ? "★" : "☆"}
+                  </button>
+                  <button
+                    aria-label={t("移除")}
+                    onClick={() => {
+                      if (favorite === p.name) chooseDefault("");
+                      persist(profiles.filter((x) => x.name !== p.name));
+                      if (name === p.name) {
+                        setName("");
+                        K("");
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <label>{t("识别引擎")}</label>
+          <div className="select">
+            {local ? <Monitor /> : <Cloud />}
+            <select
+              value={provider}
+              onChange={(e) => {
+                let p = e.target.value as typeof provider;
+                setName("");
+
+                P(p);
+                M(models[p]);
+                setBase(p === "loopback" ? "http://127.0.0.1:11434/v1" : "");
+                K("");
+                A("");
+              }}
+            >
+              <option value="local">{t("本地识别 (Apple Vision)")}</option>
+              <option value="cloudflare">Cloudflare Workers AI</option>
+              <option value="openai">OpenAI</option>
+              <option value="claude">Claude (Anthropic)</option>
+              <option value="gemini">Gemini (Google)</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="grok">Grok (xAI)</option>
+              <option value="loopback">
+                {t("本地模型")} · Ollama / LM Studio
+              </option>
+              <option value="custom">
+                {t("自定义接口")} · OpenAI compatible
+              </option>
+            </select>
+            <ChevronDown />
+          </div>
+          {!local && (
+            <>
+              {(custom || loop) && (
+                <>
+                  <input
+                    aria-label="Base URL"
+                    placeholder="https://example.com/v1"
+                    value={base}
+                    onChange={(e) => {
+                      setBase(e.target.value);
+                      K("");
+                    }}
+                  />
+                  <small>
+                    {t("兼容提示")}{" "}
+                    {loop ? "Ollama :11434 · LM Studio :1234" : "HTTPS · 443"}
+                  </small>
+                </>
+              )}
+              <input
+                placeholder={t("模型名称")}
+                value={model}
+                onChange={(e) => M(e.target.value)}
+              />
+              {!custom && !loop && <small>{t("视觉要求")}</small>}
+              {provider === "cloudflare" && (
+                <input
+                  placeholder="Account ID"
+                  value={account}
+                  onChange={(e) => A(e.target.value)}
+                />
+              )}
+              <input
+                type="password"
+                autoComplete="off"
+                placeholder={t(loop ? "密钥可选" : "API Key · 仅本次使用")}
+                value={key}
+                onChange={(e) => K(e.target.value)}
+              />
+              <button
+                className="small mt-2"
+                disabled={busy}
+                onClick={() => act(testEngine)}
+              >
+                {t("测试图片识别")}
+              </button>
+              <small role="status">{t(test)}</small>
+            </>
+          )}
+          <hr />
+          {!local && (
+            <details className="saveProfile">
+              <summary>{t("保存配置")}</summary>
+              <input
+                value={name}
+                maxLength={48}
+                placeholder={t("配置名称")}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <small>{t("不保存密钥，同名覆盖")}</small>
+              <button
+                className="small mt-2"
+                disabled={
+                  !name.trim() ||
+                  !model.trim() ||
+                  ((loop || custom) && (!base || /[?#@]/.test(base)))
+                }
+                onClick={() => {
+                  persist([
+                    {
+                      name: name.trim(),
+                      provider,
+                      model: model.trim(),
+                      base,
+                      account,
+                    },
+                    ...profiles.filter((x) => x.name !== name.trim()),
+                  ]);
+                }}
+              >
+                {t("保存配置")}
+              </button>
+            </details>
+          )}
+          <details>
+            <summary>{t("引擎检测与导出说明")}</summary>
+            <p>{t("导出说明")}</p>
+            {local && (
+              <button
+                className="small"
+                disabled={busy}
+                onClick={() => act(testEngine)}
+              >
+                {t("检测引擎")}
+              </button>
+            )}
+            {local && t(test)}
+          </details>
+
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => closeCenter(true)}
+          >
+            {t("use")}
+          </button>
+        </div>
+      </dialog>
       {help && (
         <div className="overlay" onClick={() => H(false)}>
           <section className="card" onClick={(e) => e.stopPropagation()}>

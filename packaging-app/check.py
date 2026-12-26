@@ -1,12 +1,23 @@
-import io, time, subprocess, sys, zipfile
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
-import httpx
+import io
+import os
+import socket
+import subprocess
+import sys
+import time
+import zipfile
 
-proc = subprocess.Popen([sys.argv[1], "--test"])
+import httpx
+from PIL import Image, ImageDraw, ImageFont
+
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+proc = subprocess.Popen(
+    [sys.argv[1], "--test"], env=dict(os.environ, DOCUMIND_PORT=str(port))
+)
 try:
     with httpx.Client(
-        base_url="http://127.0.0.1:8765/api/",
+        base_url=f"http://127.0.0.1:{port}/api/",
         trust_env=False,
         timeout=120,
         headers={"X-DocuMind": "1"},
@@ -32,16 +43,30 @@ try:
         )
         buf = io.BytesIO()
         img.save(buf, format="PNG")
+        inventory = (
+            c.post("inspect", files={"file": ("文字.png", buf.getvalue())})
+            .raise_for_status()
+            .json()
+        )
+        assert inventory["ocr"] and inventory["images"] == 1
         r = c.post(
             "jobs",
             files={"files": ("文字.png", buf.getvalue())},
-            data={"config": '{"provider":"local","ocr":true,"extract":true}'},
+            data={
+                "config": '{"mode":"auto","provider":"local","ocr":true,"extract":true}'
+            },
         )
         url = "jobs/" + r.raise_for_status().json()["id"]
         print(c.get(url).text[-400:])
         z = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         print(z.read("1/report.json").decode())
         assert "52347" in z.read("1/document.md").decode().replace(" ", "")
+        edit = {"text": "已核对 52347", "revision": 0}
+        doc = url + "/1/document.md"
+        assert c.put(doc, json=edit).raise_for_status().json()["revision"] == 1
+        assert c.put(doc, json=edit).status_code == 409
+        updated = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
+        assert updated.read("1/document.md").decode() == edit["text"]
         c.delete(url).raise_for_status()
 finally:
     proc.terminate()

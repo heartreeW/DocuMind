@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0-beta.1 (unreleased)
+
+- Inspect files locally and choose Automatic, Source fidelity, Local only or AI enhanced. Advanced settings allow manual overrides.
+- Compare OCR readings, flag number and wording changes and jump from a report to a source image or worksheet value.
+- Edit Markdown alongside the source or live preview. Save changes to Markdown and ZIP with revision checks.
+- Manage named model profiles and choose a preferred AI engine without storing credentials in the profiles.
+- Run all Python tests and verify inspection, OCR, edits and downloads in desktop installer builds.
+
 ## v0.2.0-beta.2
 
 - Install on Windows x64 with a per-user Setup executable and offline RapidOCR.

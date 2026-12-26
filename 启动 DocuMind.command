@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 # Keep the source workspace separate from the packaged app on 8765.
 export DOCUMIND_PORT=8766
 url="http://127.0.0.1:$DOCUMIND_PORT"
-export DOCUMIND_BUILD=$(shasum -a 256 server.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
+export DOCUMIND_BUILD=$(shasum -a 256 server.py desktop.py inspection.py review.tsx convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
 health() { curl --noproxy '*' -fsS --max-time 2 "$url/api/health" 2>/dev/null; }
 ready() { health | grep -Fq "$DOCUMIND_BUILD"; }
 for candidate in 8766 8767 8768; do
@@ -35,7 +35,7 @@ fi
 if [[ ! -x node_modules/.bin/vite ]]; then
   npm ci
 fi
-for input in main.tsx style.css languages.json index.html package*.json vite.config.ts public/*; do
+for input in main.tsx review.tsx style.css languages.json index.html package*.json vite.config.ts public/*; do
   if [[ ! -f dist/index.html || "$input" -nt dist/index.html ]]; then
     npm run build
     break

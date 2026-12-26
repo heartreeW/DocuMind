@@ -1,10 +1,13 @@
 # Architecture
 
-A single FastAPI process serves both the Vite build and the API on 127.0.0.1 port 8765. The browser holds the pending queue. The Python process owns session history and a temporary working directory.
+FastAPI serves the Vite build and API on 127.0.0.1. The desktop app uses port 8765. The Mac source launcher checks ports 8766–8768 for a matching build or a free port. Each process owns its session history and temporary directory. Browser preferences are scoped to the origin.
 
 | File | Responsibility |
 | --- | --- |
 | [main.tsx](../main.tsx) | React workspace, queue, progress, preview, settings and downloads |
+| [review.tsx](../review.tsx) | Side-by-side comparison, editor and quality report |
+| [inspection.py](../inspection.py) | Local inventory and OCR recommendation |
+| [fidelity.py](../fidelity.py) | Reading order, language, terminology and number checks |
 | [languages.json](../languages.json) | Shared UI and generated document labels |
 | [server.py](../server.py) | Request checks, upload validation, job lifetime, worker supervision and ZIP export |
 | [convert.py](../convert.py) | PyMuPDF pages, MarkItDown Office parsing, OpenPyXL formulas and image processing |
@@ -13,10 +16,12 @@ A single FastAPI process serves both the Vite build and the API on 127.0.0.1 por
 
 ## Job lifecycle
 
-1. The client posts multipart files and configuration to `/api/jobs`. Non-Apple OCR is probed before conversion. The server checks sizes, filenames, image decoding, PDF signatures and Office containers.
+1. Queueing a file sends it to the local `/api/inspect` endpoint for a temporary inventory with a 30-second timeout. Conversion posts the files and configuration to `/api/jobs`. Both endpoints check sizes, filenames, image decoding, PDF signatures and Office containers. External engines are probed when a file first needs them.
 2. Up to two jobs run at once. Each processes files in sequence using a separate Python subprocess per file. Configuration travels over standard input. Status lines return over standard output.
 3. The UI consumes server-sent events at `GET /api/jobs/{id}`. A failed file can coexist with successful exports. The file worker’s input directory is removed during cleanup.
 4. The server writes a manifest, numbered export folders and a ZIP. `GET /api/history` lists the current session. `DELETE /api/jobs/{id}` cancels active work and removes that job. The session holds up to 15 jobs.
+
+5. Saving a completed document sends the text and revision to `PUT /api/jobs/{id}/{number}/document.md`. Outdated revisions return HTTP 409. Saving refreshes the ZIP and records the revision in the manifest and report. Checks describe the original conversion.
 
 ## Localization
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from fidelity import script, unfaithful, wrong_language
+from fidelity import differences, review_fragments, script, wrong_language
 from provider import diagnose, recognize
 
 Image.MAX_IMAGE_PIXELS = 24000000
@@ -17,7 +17,7 @@ Image.MAX_IMAGE_PIXELS = 24000000
 
 def number(v):
     if isinstance(v, bool):
-        raise ValueError()
+        raise TypeError()
     x = float(v)
     if not math.isfinite(x):
         raise ValueError()
@@ -55,14 +55,14 @@ def excel(path, report, t, source, embed):
             cells = []
             for c in row:
                 v = c.value
-                if c.data_type == "f":
+                if c.data_type == "f" and report["native"]:
                     v = cached[s.title][c.coordinate].value
-                    rec = dict(
-                        cell=s.title + "!" + c.coordinate,
-                        formula=c.value,
-                        cache=v,
-                        status="needs_review",
-                    )
+                    rec = {
+                        "cell": s.title + "!" + c.coordinate,
+                        "formula": c.value,
+                        "cache": v,
+                        "status": "needs_review",
+                    }
                     # Save Rate = Saves / Views, or another explicit cell-to-cell division.
                     m = re.fullmatch(
                         r"=\s*([A-Z]+[1-9]\d*)\s*/\s*([A-Z]+[1-9]\d*)",
@@ -116,6 +116,23 @@ def convert(path, out, cfg):
 
         resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
         resource.setrlimit(resource.RLIMIT_FSIZE, (150000000, 150000000))
+    mode = cfg.get("mode", "custom")
+    if mode in ("auto", "faithful", "offline"):
+        cfg = dict(
+            cfg,
+            provider="local",
+            key="",
+            account="",
+            model="RapidOCR" if sys.platform == "win32" else "Apple Vision",
+            vision=False,
+            native=True,
+            extract=True,
+            ocr=True,
+        )
+        if mode == "auto":
+            from inspection import inspect_file
+
+            cfg["ocr"] = inspect_file(path, count_tables=False)["ocr"]
     words = json.loads(Path(__file__).with_name("languages.json").read_text())
     lang = cfg.get("lang", 1)
 
@@ -131,14 +148,17 @@ def convert(path, out, cfg):
 
     assets = out / "assets"
     assets.mkdir()
-    report = dict(
-        file=cfg["name"],
-        provider=cfg["provider"],
-        model=cfg.get("model"),
-        warnings=[],
-        formulas=[],
-        images=[],
-    )
+    report = {
+        "file": cfg["name"],
+        "mode": mode,
+        "revision": 0,
+        "conflicts": [],
+        "provider": cfg["provider"],
+        "model": cfg.get("model"),
+        "warnings": [],
+        "formulas": [],
+        "images": [],
+    }
     warnings = report["warnings"]
     lines = []
 
@@ -170,11 +190,11 @@ def convert(path, out, cfg):
         frame.save(tmp)
         try:
             return recognize({"provider": "local"}, tmp)
-        except Exception:
+        except Exception:  # noqa: BLE001 - platform OCR engines raise native exceptions
             return ""
 
     def analyze(im, src, ref, original=""):
-        entry = dict(source=src, path=ref, status="needs_review")
+        entry = {"source": src, "path": ref, "status": "needs_review"}
         report["analysis"].append(entry)
         if cfg["provider"] == "local" or not ready():
             entry["status"] = "probe_failed"
@@ -201,8 +221,27 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 entry["status"] = "language_mismatch"
                 warnings.append(src + " · " + t("语言不符"))
                 return
+            if original:
+                from fidelity import amounts
+
+                extra = sorted(set(amounts(text)) - set(amounts(original)))
+                if extra:
+                    entry["unmatched_values"] = extra
+                    report["conflicts"].append(
+                        {
+                            "path": ref,
+                            "source": src,
+                            "local": original,
+                            "candidate": text,
+                            "reasons": ["unmatched"],
+                            "values": extra,
+                        }
+                    )
+                    warnings.append(src + " · " + t("unmatched"))
+                    entry["status"] = "unverified"
+                    return
             entry["text"] = text
-        except Exception:
+        except Exception:  # noqa: BLE001 - an optional external model must not abort extraction
             entry["status"] = "failed"
             warnings.append(src + " · " + t("解读失败"))
 
@@ -224,18 +263,28 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 raise ValueError()
             suffix = im.format.lower()
             im = ImageOps.exif_transpose(im).convert("RGB")
-        except Exception:
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             warnings.append(src + " · " + t("图片格式无法读取"))
             return
         rel = f"assets/{n}.{suffix}"
         (out / rel).write_bytes(data)
         lines.append(f"![{t('图片')} {n}]({rel})")
-        item = dict(source=src, path=rel, status="skipped")
+        item = {
+            "source": src,
+            "path": rel,
+            "status": "skipped",
+            "page": i if path.suffix == ".pdf" else None,
+        }
         report["images"].append(item)
-        if not (cfg["ocr"] or (vision and interpret)):
+        transcribe = cfg["ocr"] and (
+            mode != "faithful"
+            or path.suffix in (".png", ".jpg", ".jpeg", ".webp")
+            or (path.suffix == ".pdf" and interpret)
+        )
+        if not (transcribe or (vision and interpret)):
             return
         local_text = reference(im)
-        if cfg["ocr"]:
+        if transcribe:
             print(f"{t('识别图片')} {n}", flush=True)
             text = local_text
             item["engine"] = "local"
@@ -245,15 +294,27 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     tmp = path.parent / "ocr.png"
                     im.save(tmp)
                     candidate = recognize(cfg, tmp)
-                    if unfaithful(local_text, candidate):
+                    reasons = differences(local_text, candidate)
+                    if reasons:
+                        report["conflicts"].append(
+                            {
+                                "path": rel,
+                                "source": src,
+                                "local": local_text,
+                                "candidate": candidate,
+                                "reasons": reasons,
+                            }
+                        )
                         warnings.append(src + " · " + t("转写不符"))
                     else:
                         text = candidate
                         item["engine"] = cfg["provider"]
-                except Exception:
+                except Exception:  # noqa: BLE001 - retain local OCR on any provider failure
                     warnings.append(src + " · " + t("转写不符"))
             if text:
-                item.update(text=text, status="needs_review")
+                item.update(
+                    text=text, status="needs_review", checks=review_fragments(text)
+                )
                 lines.append("**" + t("图片识别 · 待复核") + "**\n\n" + text)
             else:
                 item.update(status="unreadable")
@@ -326,8 +387,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 rendered.insert(1, "|" + "---|" * len(rows[0]))
                                 replacements.update(dict.fromkeys(indices, ""))
                                 replacements[indices[0]] = "\n".join(rendered)
-                        except Exception:
-                            pass  # retain native text when grid detection fails
+                        except Exception:  # noqa: BLE001 - PDF parser errors must preserve native text
+                            warnings.append(page_label(i) + " · " + t("gridFallback"))
                     for k, block in enumerate(blocks):
                         if k in replacements:
                             if replacements[k]:
@@ -355,9 +416,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             (path.parent / f"{i}.jpg").read_bytes()
                         )
                         report["images"].append(
-                            dict(
-                                source=page_label(i), path=name, status="page_reference"
-                            )
+                            {
+                                "source": page_label(i),
+                                "path": name,
+                                "status": "page_reference",
+                            }
                         )
                         lines.append(f"![{page_label(i)}]({name})")
                         if vision:
@@ -434,9 +497,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             lines.append(
                 entry.get("text")
                 or t(
-                    {"no_visual": "无图表", "language_mismatch": "语言不符"}.get(
-                        entry["status"], "解读失败"
-                    )
+                    {
+                        "no_visual": "无图表",
+                        "language_mismatch": "语言不符",
+                        "unverified": "unmatched",
+                    }.get(entry["status"], "解读失败")
                 )
             )
     preview = out.parent.parent / "preview" / out.name

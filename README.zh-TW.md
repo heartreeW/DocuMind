@@ -1,17 +1,26 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.2.0 Beta 2 · Windows x64 / macOS arm64 · 7 種介面語言</p>
+<p align="center">v0.3.0 Beta 1 · Windows x64 / macOS arm64 · 7 種介面語言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 **在本機將文件與圖片轉為 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，皆不需金鑰。
 
+## 試用 v0.3.0 Beta 1 原始碼版
+
+下方截圖與[已發佈的安裝檔](https://github.com/heartreeW/DocuMind/releases)對應 v0.2.0 Beta 2。Mac 使用者可在[原始碼目錄](CONTRIBUTING.md)按兩下 `启动 DocuMind.command`，使用自動開啟的頁面。
+
+1. 拖入檔案後，**自動模式**會在本機分析文件，視需要使用 OCR。**原文保真**保留內嵌圖片，只辨識掃描頁及獨立圖片。**純本機**辨識所有擷取的圖片。
+2. 需要模型解讀圖表時，在**模型中心**設定模型，選擇 **AI 增強**。星號可設為首選，儲存設定時不會儲存金鑰。
+3. 在**品質報告**點選公式儲存格或可疑文字，跳到對應位置核對原文。檢查可能誤報或漏報，請核對專有名詞、單位與數值。
+4. 編輯 Markdown 後，在編輯區按 Ctrl+S 或 ⌘S 儲存。結束前請下載更新後的 ZIP。報告保留首次轉換的辨識記錄，編輯後不重新計算。
+
 ![轉換工作台](assets/screenshots/workspace-zh-TW.png)
 
 [引擎設定](assets/screenshots/engines.png) · [預覽](assets/screenshots/preview.png) · [品質報告](assets/screenshots/report.png)
 
-## 第一次轉換
+## 第一次轉換 · v0.2.0 Beta 2
 
 1. [下載安裝檔](https://github.com/heartreeW/DocuMind/releases)。Windows 執行 Setup，Mac 開啟 DMG 後將應用程式拖入 Applications。
 2. 開啟[工作台](http://127.0.0.1:8765/)，從右上角選擇「繁體中文」。拖入檔案，保留預設的 Apple Vision / RapidOCR，點選**開始轉換**。

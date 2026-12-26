@@ -2,11 +2,11 @@
 
 ### Can I work offline?
 
-After installation, keep Apple Vision selected. Cloud engines require connectivity. A local model needs a running server with a model already available.
+Use Automatic, Source fidelity or Local only. Cloud engines require connectivity. A local model needs a running server with a model already available.
 
 ### Why does the page show an older interface?
 
-The launcher reuses the existing build. Run `npm run build` and reload the browser. Backend changes may require a restart. Download your results first.
+The installed app uses port 8765. The Mac source launcher opens a separate tab on ports 8766–8768. Use the tab opened by the launcher. Download your results before quitting an older process.
 
 ### Why is the spreadsheet value different?
 
