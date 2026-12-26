@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.0-beta.1 (unreleased)
+## v0.3.0-beta.1
 
 - Inspect files locally and choose Automatic, Source fidelity, Local only or AI enhanced. Advanced settings allow manual overrides.
 - Compare OCR readings, flag number and wording changes and jump from a report to a source image or worksheet value.

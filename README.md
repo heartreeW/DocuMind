@@ -7,9 +7,9 @@
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-## Try v0.3.0 Beta 1 from source
+## Install v0.3.0 Beta 1
 
-The [published installers](https://github.com/heartreeW/DocuMind/releases) and screenshots below are for v0.2.0 Beta 2. On Mac, open `启动 DocuMind.command` in the [source checkout](CONTRIBUTING.md) and use the tab it opens.
+[Download the prerelease](https://github.com/heartreeW/DocuMind/releases/tag/v0.3.0-beta.1). Run Setup on Windows x64 or drag DocuMind into Applications on Apple Silicon. Screenshots below show Beta 2 of v0.2.0.
 
 1. Drop in files. **Automatic** checks the contents locally and runs OCR as needed. **Source fidelity** keeps embedded images and transcribes only scans and standalone images. **Local only** runs OCR on all extracted images.
 2. To use a model, configure it under **Models** and select **AI enhanced**. A star marks the preferred profile. The browser saves profiles without keys.

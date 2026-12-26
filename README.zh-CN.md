@@ -7,9 +7,9 @@
 
 **在本机将文档和图片转为 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，均无需密钥。
 
-## 试用 v0.3.0 Beta 1 源码版
+## 安装 v0.3.0 Beta 1
 
-下方截图和[已发布的安装包](https://github.com/heartreeW/DocuMind/releases)对应 v0.2.0 Beta 2。Mac 用户可以在[源码目录](CONTRIBUTING.md)双击 `启动 DocuMind.command`，使用自动打开的页面。
+[下载预发布版](https://github.com/heartreeW/DocuMind/releases/tag/v0.3.0-beta.1)。Windows x64 用户运行 Setup，Apple Silicon 用户打开 DMG 后将 DocuMind 拖入 Applications。下方截图来自 v0.2.0 Beta 2。
 
 1. 拖入文件后，**自动模式**在本机分析文档，按需使用 OCR。**原文保真**保留内嵌图片，只识别扫描页和独立图片。**纯本地**识别所有提取的图片。
 2. 需要模型解读图表时，在**模型中心**配置模型，选择 **AI 增强**。星标可设为首选，保存配置时不保存密钥。
