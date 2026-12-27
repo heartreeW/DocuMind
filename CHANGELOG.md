@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.0-dev.1 (unreleased)
+## v0.4.0-dev.1
 
 - Detect the source language offline for new Markdown labels. Allow manual selection without translating the body.
 - Keep OCR headings, visual analysis and review reminders out of Markdown unless requested. Retain review evidence in the report.

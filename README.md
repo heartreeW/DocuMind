@@ -1,15 +1,15 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.3.0 Beta 1 · Windows x64 / macOS arm64 · 7 interface languages</p>
+<p align="center">v0.4.0-dev.1 · Windows x64 / macOS arm64 · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-## Install v0.3.0 Beta 1
+## Install v0.4.0-dev.1
 
-[Download the prerelease](https://github.com/heartreeW/DocuMind/releases/tag/v0.3.0-beta.1). Run Setup on Windows x64 or drag DocuMind into Applications on Apple Silicon. Screenshots below show Beta 2 of v0.2.0.
+[Download the prerelease](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-dev.1). Run Setup on Windows x64 or drag DocuMind into Applications on Apple Silicon. Screenshots below show Beta 2 of v0.2.0.
 
 1. Drop in files. **Automatic** checks the contents locally and runs OCR as needed. **Source fidelity** keeps embedded images and transcribes only scans and standalone images. **Local only** runs OCR on all extracted images.
 2. To use a model, configure it under **Models** and select **AI enhanced**. A star marks the preferred profile. The browser saves profiles without keys.

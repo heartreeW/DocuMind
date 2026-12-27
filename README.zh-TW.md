@@ -1,15 +1,15 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.3.0 Beta 1 · Windows x64 / macOS arm64 · 7 種介面語言</p>
+<p align="center">v0.4.0-dev.1 · Windows x64 / macOS arm64 · 7 種介面語言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 **在本機將文件與圖片轉為 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，皆不需金鑰。
 
-## 安裝 v0.3.0 Beta 1
+## 安裝 v0.4.0-dev.1
 
-[下載預發佈版](https://github.com/heartreeW/DocuMind/releases/tag/v0.3.0-beta.1)。Windows x64 使用者執行 Setup，Apple Silicon 使用者開啟 DMG 後將 DocuMind 拖入 Applications。下方截圖來自 v0.2.0 Beta 2。
+[下載預發佈版](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-dev.1)。Windows x64 使用者執行 Setup，Apple Silicon 使用者開啟 DMG 後將 DocuMind 拖入 Applications。下方截圖來自 v0.2.0 Beta 2。
 
 1. 拖入檔案後，**自動模式**會在本機分析文件，視需要使用 OCR。**原文保真**保留內嵌圖片，只辨識掃描頁及獨立圖片。**純本機**辨識所有擷取的圖片。
 2. 需要模型解讀圖表時，在**模型中心**設定模型，選擇 **AI 增強**。星號可設為首選，儲存設定時不會儲存金鑰。
