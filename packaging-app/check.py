@@ -7,6 +7,7 @@ import time
 import zipfile
 
 import httpx
+import pymupdf
 from PIL import Image, ImageDraw, ImageFont
 
 with socket.socket() as listener:
@@ -68,6 +69,29 @@ try:
         updated = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         assert updated.read("1/document.md").decode() == edit["text"]
         c.delete(url).raise_for_status()
+
+        # An otherwise scanned page may have a native header. Verify that
+        # Source fidelity still reads the body, with the packaged OCR engine.
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=660, height=260)
+            page.insert_text((32, 20), "Invoice")
+            page.insert_image((30, 50, 630, 230), stream=buf.getvalue())
+            mixed = pdf.tobytes()
+        r = c.post(
+            "jobs",
+            files={"files": ("mixed.pdf", mixed)},
+            data={"config": '{"mode":"faithful"}'},
+        )
+        url = "jobs/" + r.raise_for_status().json()["id"]
+        c.get(url).raise_for_status()
+        with zipfile.ZipFile(
+            io.BytesIO(c.get(url + "/DocuMind.zip").content)
+        ) as archive:
+            body = archive.read("1/document.md").decode()
+            assert "Invoice" in body and "52347" in body.replace(" ", "")
+            assert "pdfMixed" in archive.read("1/report.json").decode()
+        c.delete(url).raise_for_status()
+        print("Mixed PDF passed with native header and scanned digits.")
 finally:
     proc.terminate()
     proc.wait(timeout=20)

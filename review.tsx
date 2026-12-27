@@ -38,6 +38,8 @@ type Conflict = {
   candidate: string;
   reasons: string[];
   values?: string[];
+  localNumbers?: string[];
+  modelNumbers?: string[];
 };
 type Formula = {
   cell: string;
@@ -46,12 +48,22 @@ type Formula = {
   calculated?: number;
   cache?: number;
 };
+type Region = [number, number, number, number];
 type Report = {
   revision: number;
   images: ImageRecord[];
   analysis: ImageRecord[];
   formulas: Formula[];
   pages: number;
+  pdfDetails?: {
+    page: number;
+    kind: string;
+    start?: number;
+    anchor?: string;
+    rows?: number;
+    region?: Region;
+    line?: number;
+  }[];
   conflicts: Conflict[];
   warnings: string[];
   mode: string;
@@ -75,7 +87,8 @@ export default function Review({
   const [find, Q] = useState(""),
     [replace, W] = useState(""),
     [sync, Y] = useState(true),
-    [pin, pinImage] = useState("");
+    [pin, pinImage] = useState(""),
+    [crop, setCrop] = useState<Region>();
   const source = useRef<HTMLElement>(null),
     edit = useRef<HTMLTextAreaElement>(null);
   const locked = useRef(false);
@@ -130,7 +143,13 @@ export default function Review({
     }
   }
   function linkScroll(a: HTMLElement, b: HTMLElement | null) {
-    if (!sync || !b || locked.current || a.scrollHeight <= a.clientHeight)
+    if (
+      !sync ||
+      pin ||
+      !b ||
+      locked.current ||
+      a.scrollHeight <= a.clientHeight
+    )
       return;
     locked.current = true;
     b.scrollTop =
@@ -148,7 +167,14 @@ export default function Review({
     el.scrollTop =
       (pos / Math.max(1, md.length)) * (el.scrollHeight - el.clientHeight);
   }
-  function locate(path: string, needle = "", offset = -1, length = 0) {
+  function locate(
+    path: string,
+    needle = "",
+    offset = -1,
+    length = 0,
+    region?: Region,
+  ) {
+    setCrop(region);
     pinImage(path);
     T("对照原文");
     Q(needle);
@@ -157,7 +183,9 @@ export default function Review({
       selectAt(pos, length || (needle || path).length);
       if (source.current)
         source.current.scrollTop =
-          offset > 0 ? (offset / md.length) * source.current.scrollHeight : 0;
+          !path && offset > 0
+            ? (offset / md.length) * source.current.scrollHeight
+            : 0;
     });
   }
   const preview = (text: string) => (
@@ -186,7 +214,11 @@ export default function Review({
       </section>
     );
   const { images, formulas, analysis, conflicts = [], warnings } = report;
-  const selected = images.find((im) => im.path === pin);
+  const selected =
+    images.find((im) => im.path === pin) ??
+    (/^preview\/\d+\.jpg$/.test(pin)
+      ? { path: pin, source: t("pdfPage").replace("{n}", pin.slice(8, -4)) }
+      : undefined);
   const editor = tab === "源码" || tab === "对照原文";
   const checkCount = images.reduce(
     (sum, im) => sum + (im.checks?.length ?? 0),
@@ -336,7 +368,7 @@ export default function Review({
           >
             {copied ? <Check /> : <Copy />}
           </button>
-          {tab === "对照原文" && (
+          {tab === "对照原文" && !pin && (
             <button
               aria-pressed={sync}
               className={sync ? "active" : ""}
@@ -364,7 +396,28 @@ export default function Review({
                   {t("all")}
                 </button>
                 <a target="_blank" rel="noreferrer" href={url + selected.path}>
-                  <img src={url + selected.path} />
+                  {crop ? (
+                    <span
+                      className="tableCrop"
+                      style={{ aspectRatio: crop[3] }}
+                    >
+                      <img
+                        src={url + selected.path}
+                        alt={selected.source}
+                        style={{
+                          width: 100 / crop[2] + "%",
+                          transform:
+                            "translate(" +
+                            -100 * crop[0] +
+                            "%," +
+                            -100 * crop[1] +
+                            "%)",
+                        }}
+                      />
+                    </span>
+                  ) : (
+                    <img src={url + selected.path} alt={selected.source} />
+                  )}
                   {selected.source}
                 </a>
               </>
@@ -470,6 +523,55 @@ export default function Review({
                   JSON
                 </a>
               </div>
+              {!!report.pdfDetails?.length && (
+                <section className="pdfDetails">
+                  <h3>{t("pdfDetails")}</h3>
+                  {report.pdfDetails.map(
+                    (
+                      { page, kind, start, anchor, rows, region, line },
+                      index,
+                    ) => (
+                      <button
+                        key={index}
+                        className="file"
+                        onClick={() => {
+                          let offset = anchor ? md.indexOf(anchor) : -1;
+                          if (anchor && line && offset >= 0) {
+                            const current = md.split("\n", line);
+                            if (current[line - 1] === anchor) {
+                              offset =
+                                current.join("\n").length - anchor.length;
+                            } else if (md.indexOf(anchor, offset + 1) >= 0) {
+                              offset = -1;
+                            }
+                          }
+                          const path = "preview/" + page + ".jpg";
+                          locate(
+                            path,
+                            offset >= 0 ? anchor : "",
+                            offset,
+                            0,
+                            region,
+                          );
+                        }}
+                      >
+                        <span>{t("pdfPage").replace("{n}", String(page))}</span>
+                        <strong>
+                          {kind === "pdfTable" && !rows
+                            ? t("pdfHeader")
+                            : t(kind).replace("{n}", String(start))}
+                        </strong>
+                        {!!rows && (
+                          <small>
+                            {t("pdfRows").replace("{n}", String(rows))}
+                          </small>
+                        )}
+                        <ArrowUpRight />
+                      </button>
+                    ),
+                  )}
+                </section>
+              )}
               {conflicts.map((c, i) => (
                 <div key={i} className="conflict">
                   <button onClick={() => locate(c.path)}>
@@ -478,10 +580,20 @@ export default function Review({
                   <div>
                     <section>
                       {t("localReading")}
+                      {c.localNumbers && (
+                        <strong className="numberList">
+                          {c.localNumbers.join(" · ") || "—"}
+                        </strong>
+                      )}
                       <pre>{c.local}</pre>
                     </section>
                     <section>
                       {t("modelReading")}
+                      {c.modelNumbers && (
+                        <strong className="numberList">
+                          {c.modelNumbers.join(" · ") || "—"}
+                        </strong>
+                      )}
                       <pre>{c.candidate}</pre>
                     </section>
                   </div>

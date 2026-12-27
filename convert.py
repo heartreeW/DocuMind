@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from fidelity import differences, review_fragments, script, wrong_language
+from fidelity import amounts, differences, review_fragments, script, wrong_language
 from markdown_output import Labels, simple_flow
 from markdown_output import page_label as format_page
 from provider import diagnose, recognize
@@ -166,6 +166,7 @@ def convert(path, out, cfg):
         "warnings": [],
         "formulas": [],
         "images": [],
+        "pdfDetails": [],
     }
     warnings = report["warnings"]
     lines = []
@@ -230,8 +231,6 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 warnings.append(src + " · " + t("语言不符"))
                 return
             if original:
-                from fidelity import amounts
-
                 extra = sorted(set(amounts(text)) - set(amounts(original)))
                 if extra:
                     entry["unmatched_values"] = extra
@@ -261,7 +260,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         del lines[start:]
         return result
 
-    def image(data, src, interpret=True):
+    def image(data, src, interpret=True, *, scan=False):
         n = 1 + sum(im["status"] != "page_reference" for im in report["images"])
         if n > 100:
             raise ValueError()
@@ -291,7 +290,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         transcribe = cfg["ocr"] and (
             mode != "faithful"
             or path.suffix in (".png", ".jpg", ".jpeg", ".webp")
-            or (path.suffix == ".pdf" and interpret)
+            or (path.suffix == ".pdf" and (interpret or scan))
         )
         if not (transcribe or (vision and interpret)):
             return
@@ -318,6 +317,14 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 "local": local_text,
                                 "candidate": candidate,
                                 "reasons": reasons,
+                                **(
+                                    {
+                                        "localNumbers": amounts(local_text),
+                                        "modelNumbers": amounts(candidate),
+                                    }
+                                    if "numbers" in reasons
+                                    else {}
+                                ),
                             }
                         )
                         warnings.append(src + " · " + t("转写不符"))
@@ -353,88 +360,106 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
 
         if vision and interpret:
             analyze(im, src, rel, local_text or item.get("text", ""))
+        return item.get("text", "").split("\n")[0][:80]
 
     ext = path.suffix
     if ext == ".pdf":
         import pymupdf as pdf
 
+        from pdf_layout import (
+            block_text,
+            column_order,
+            index_table_rows,
+            page_grids,
+            scan_body,
+            write_grid,
+        )
+
+        details = report["pdfDetails"]
+        previous = None
+        join = cfg.get("joinTables", True) and structure
         with pdf.open(path) as doc:
             if doc.needs_pass or len(doc) > 300:
                 raise ValueError()
             for i, page in enumerate(doc, 1):
                 print(f"{page_label(i)} / {len(doc)}", flush=True)
+                page_start = len(lines)
                 if structure:
                     lines.append("## " + labels.token("页码", i))
-                labels.sample(page.get_text())
+                native_text = page.get_text()
+                labels.sample(native_text)
                 scale = min(1.6, 1400 / max(page.rect.width, page.rect.height))
                 page.get_pixmap(matrix=pdf.Matrix(scale, scale)).save(
                     path.parent / f"{i}.jpg"
                 )
-                if page.get_text().strip():
+                if native_text.strip():
                     flags = pdf.TEXTFLAGS_DICT
                     if not cfg["extract"]:
                         flags &= ~pdf.TEXT_PRESERVE_IMAGES
                     blocks = page.get_text("dict", sort=True, flags=flags)["blocks"]
                     drawings = page.get_drawings()
-                    replacements = {}
+                    grids = []
                     if structure and native and drawings and len(drawings) < 1500:
                         try:
-                            for table in page.find_tables().tables:
-                                rows = table.extract()
-                                if (
-                                    len(rows) < 2
-                                    or len(rows[0]) < 2
-                                    or not all((v or "").strip() for v in rows[0])
-                                ):
-                                    continue
-                                rect = pdf.Rect(table.bbox)
-                                indices = [
-                                    k
-                                    for k, block in enumerate(blocks)
-                                    if block["type"] == 0
-                                    and pdf.Rect(block["bbox"]) in rect
-                                ]
-                                if not indices:
-                                    continue
-                                # Only replace blocks if the same text survives in the cells.
-                                original = "".join(
-                                    span["text"]
-                                    for k in indices
-                                    for line in blocks[k]["lines"]
-                                    for span in line["spans"]
-                                )
-                                flat = "".join(v or "" for row in rows for v in row)
-                                if sorted("".join(original.split())) != sorted(
-                                    "".join(flat.split())
-                                ):
-                                    continue
-                                rendered = [
-                                    "| "
-                                    + " | ".join(
-                                        (v or "").replace("|", r"\|").replace("\n", " ")
-                                        for v in row
-                                    )
-                                    + " |"
-                                    for row in rows
-                                ]
-                                rendered.insert(1, "|" + "---|" * len(rows[0]))
-                                replacements.update(dict.fromkeys(indices, ""))
-                                replacements[indices[0]] = "\n".join(rendered)
-                        except Exception:  # noqa: BLE001 - PDF parser errors must preserve native text
+                            grids = page_grids(page, blocks)
+                        except Exception:  # noqa: BLE001 - retain native text when grid parsing fails
                             warnings.append(page_label(i) + " · " + t("gridFallback"))
-                    for k, block in enumerate(blocks):
-                        if k in replacements:
-                            if replacements[k]:
-                                lines.append(replacements[k])
-                        elif native and block["type"] == 0:
-                            lines.append(
-                                "\n".join(
-                                    "".join(span["text"] for span in line["spans"])
-                                    for line in block["lines"]
-                                )
+                    if (
+                        structure
+                        and native
+                        and not grids
+                        and not drawings
+                        and not page.rotation
+                    ):
+                        blocks, reordered = column_order(blocks, page.rect.width)
+                        if reordered:
+                            details.append(
+                                {
+                                    "page": i,
+                                    "kind": "pdfColumns",
+                                    "anchor": block_text(blocks[0])[:80],
+                                }
                             )
+                    tables = {index: grid for grid in grids for index in grid.indices}
+                    large = scan_body(page, [b for b in blocks if b["type"] == 1])
+                    for k, block in enumerate(blocks):
+                        if k in tables:
+                            grid = tables[k]
+                            if k == grid.indices[0]:
+                                original = "\n\n".join(
+                                    block_text(blocks[m]) for m in grid.indices
+                                )
+                                previous = write_grid(
+                                    lines,
+                                    grid,
+                                    i,
+                                    previous,
+                                    details,
+                                    original,
+                                    join=join,
+                                )
+                        elif native and block["type"] == 0:
+                            lines.append(block_text(block))
                         elif block["type"] == 1 and cfg["extract"]:
-                            image(block["image"], page_label(i), False)
+                            mixed = (
+                                large is not None
+                                and (
+                                    pdf.Rect(block["bbox"])
+                                    & (page.rect * page.derotation_matrix)
+                                )
+                                == large
+                            )
+                            first_line = image(
+                                block["image"], page_label(i), False, scan=mixed
+                            )
+                            if mixed and cfg["ocr"]:
+                                details.append(
+                                    {
+                                        "page": i,
+                                        "kind": "pdfMixed",
+                                        "anchor": first_line,
+                                    }
+                                )
                     # Keep vectors locally as a page reference, never submit the text layer for OCR.
                     has_visual = bool(
                         drawings
@@ -459,13 +484,20 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             lines.append(f"![{labels.token('页码', i)}]({name})")
                         if vision:
                             with Image.open(out / name) as frame:
-                                analyze(frame, page_label(i), name, page.get_text())
+                                analyze(frame, page_label(i), name, native_text)
+                    if structure and len(lines) == page_start + 1:
+                        lines.pop()
                 else:
                     z = min(2, 2500 / max(page.rect.width, page.rect.height))
-                    image(
+                    first_line = image(
                         page.get_pixmap(matrix=pdf.Matrix(z, z)).tobytes(),
                         page_label(i),
                     )
+                    if cfg["ocr"]:
+                        details.append(
+                            {"page": i, "kind": "pdfScan", "anchor": first_line}
+                        )
+        index_table_rows(lines, details)
     elif ext == ".xlsx":
         lines.append(
             excel(

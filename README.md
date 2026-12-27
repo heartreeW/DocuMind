@@ -29,6 +29,12 @@
 
 The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. The v0.3 installers use the interface language for generated labels. Source text stays in its original language.
 
+### PDF review in the dev.2 source build
+
+With structure enabled, DocuMind can join ruled tables that meet at a page boundary with aligned columns and a repeated header or consistent numeric fields. This includes a header alone at the bottom of a page. Select a table in **Quality report** to compare that page’s region with its Markdown. Turn off **Join matching PDF tables across pages** before converting to keep separate tables.
+
+Source fidelity also checks for a large scanned body when the only native text is in the margins. Simple two-column prose can be reordered. Review mixed layouts, merged cells and numbers that resemble letters against the original. Scanned tables do not receive the native grid matching described above.
+
 ## Output settings in the v0.4 development build
 
 New conversions use the source language for generated labels by default. Open **Output settings** to match the interface or select a language. Short, mixed-language and unsupported inputs may need a manual choice. The fallback is English. Changing the interface leaves saved Markdown intact.

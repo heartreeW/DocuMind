@@ -118,6 +118,8 @@ function FileInfo({
             "formulas",
             "images",
             "scans",
+            "pdfMixed",
+            "possibleJoins",
             "vectors",
             "pixels",
           ]
@@ -255,6 +257,7 @@ function App() {
   const [output, setOutput] = state({
     includeImages: true,
     structure: true,
+    joinTables: true,
     ocrLabel: false,
     includeAnalysis: false,
     qualityNotes: false,
@@ -824,6 +827,7 @@ function App() {
                 {(Object.keys(output) as Array<keyof typeof output>).map(
                   (k) => {
                     const disabled =
+                      (k === "joinTables" && (!output.structure || !native)) ||
                       (k === "includeAnalysis" && !vision) ||
                       (k === "ocrLabel" && !ocr);
                     return (

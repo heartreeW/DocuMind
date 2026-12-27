@@ -31,6 +31,21 @@ class FidelityTests(unittest.TestCase):
             ["Title", "1", "Item", "2", "Item", "3", "Item"],
         )
 
+    def test_numeric_review(self):
+        for original, model in [
+            ("8,6%", "86%"),
+            ("1.234,50 €", "1.234,50"),
+            ("USD 70", "EUR 70"),
+            ("10 kWh", "10 kg"),
+            ("1.0e-5", "1.0e5"),
+        ]:
+            self.assertTrue(unfaithful(original, model))
+        self.assertEqual(
+            [f["text"] for f in review_fragments("Total 1O0.5%   3.O%   O.8   15.0%")],
+            ["1O0.5%", "3.O%", "O.8"],
+        )
+        self.assertFalse(review_fragments("100.5% 10.0 15 kg 2026-12-01"))
+
     def test_sensitive_values(self):
         for left, right in [
             (

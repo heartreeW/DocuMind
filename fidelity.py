@@ -84,14 +84,30 @@ def _low_overlap(source, answer):
 # Keep signs, scale, units and the order of values. A grouping comma is
 # equivalent only in an unambiguous thousands group.
 _AMOUNT = re.compile(
-    r"(?:[$¥€£]\s*)?[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:%|‰|万元|亿元|元|美元|分钟|小时|千克|公斤|毫升|公里|km|kg|mg|ml|GB|MB|USD|mm|cm|ms|°C))?"
+    r"(?:(?:USD|EUR|GBP|CNY|JPY|RMB|[$¥€£])\s*)?[+\-−]?"
+    r"(?:\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
+    r"(?:[eE][+\-]?\d+)?"
+    r"(?:[ \t]?(?:%|‰|万元|亿元|元|美元|分钟|小时|千克|公斤|毫升|公里|°[CF]|[$¥€£]|"
+    r"(?:km|kg|mg|ml|GB|MB|USD|EUR|GBP|JPY|CNY|RMB|mm|cm|ms|kWh|mL|MHz|kHz|Hz|m|g|s|h|L)(?![a-zA-Z])))?"
+)
+# Only flag letter/digit mixtures with numerical context. Never correct an ID.
+_SUSPECT = re.compile(
+    r"(?<![A-Za-z0-9])[+-]?[\dOolI]+(?:[.,][\dOolI]+)*(?:[%‰]|(?![a-zA-Z0-9]))"
 )
 _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
 
 
 def amounts(text):
     text = normalize("NFKC", text).replace("−", "-")
-    return [re.sub(r"[,\s]", "", m.group()) for m in _AMOUNT.finditer(text)]
+    result = []
+    for match in _AMOUNT.finditer(text):
+        value = re.sub(r"\s", "", match.group())
+        if re.search(r"\d,\d{3}(?:[.,]|\D|$)", value) and not re.search(
+            r"\d\.\d+,", value
+        ):
+            value = value.replace(",", "")
+        result.append(value)
+    return result
 
 
 def review_fragments(text):
@@ -102,6 +118,17 @@ def review_fragments(text):
         line = line.strip()
         if cjk and re.fullmatch("[A-Za-zΑ-ωА-я]", line):
             fragments[line] = "isolatedLetter"
+        for match in _SUSPECT.finditer(line):
+            value = match.group()
+            if (
+                any(ch.isdigit() for ch in value)
+                and any(ch in "OolI" for ch in value)
+                and (
+                    sum(ch.isdigit() for ch in value) >= 2
+                    or any(c in value for c in ".,%‰")
+                )
+            ):
+                fragments[value] = "ambiguousNumber"
         for word in _TERM.findall(line):
             if word in {"Al", "A1"} or re.search(r"[a-z][Il1][a-z]+[A-Z]", word):
                 fragments[word] = "ambiguousLetter"

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0-dev.2 (unreleased)
+
+- Match ruled PDF tables across consecutive pages and show the source region alongside the corresponding Markdown row. Joining is optional.
+- Recognize large scanned bodies under a native header or above a footer in Source fidelity mode. Read well-separated parallel text columns from left to right.
+- Flag possible letters inside numbers and show local and model values side by side when numeric checks fail.
+
 ## v0.4.0-dev.1
 
 - Detect the source language offline for new Markdown labels. Allow manual selection without translating the body.

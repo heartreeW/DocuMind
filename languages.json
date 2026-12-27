@@ -1843,5 +1843,113 @@
     "Confronta il risultato con l’originale. Consulta il rapporto qualità.",
     "Bitte mit dem Original vergleichen. Einzelheiten stehen im Qualitätsbericht.",
     "請對照原文核對轉換結果，詳見品質報告。"
+  ],
+  "pdfPage": [
+    "第 {n} 页",
+    "Page {n}",
+    "{n} ページ",
+    "Page {n}",
+    "Pagina {n}",
+    "Seite {n}",
+    "第 {n} 頁"
+  ],
+  "pdfMixed": [
+    "带页眉或页脚的扫描页",
+    "Scan with header or footer",
+    "ヘッダー・フッター付きスキャン",
+    "Scan avec en-tête ou pied de page",
+    "Scansione con intestazione o piè di pagina",
+    "Scan mit Kopf- oder Fußzeile",
+    "含頁首或頁尾的掃描頁"
+  ],
+  "possibleJoins": [
+    "可合并的续表",
+    "Possible table continuations",
+    "結合候補",
+    "Suites de tableaux possibles",
+    "Possibili continuazioni",
+    "Mögliche Fortsetzungen",
+    "可合併的續表"
+  ],
+  "pdfDetails": [
+    "PDF 版面与来源页",
+    "PDF layout and source pages",
+    "PDF のレイアウトと原文",
+    "Mise en page et pages sources du PDF",
+    "Struttura e pagine del PDF",
+    "PDF-Layout und Originalseiten",
+    "PDF 版面與來源頁"
+  ],
+  "pdfHeader": [
+    "跨页表头",
+    "Table header",
+    "表の見出し",
+    "En-tête de tableau",
+    "Intestazione tabella",
+    "Tabellenkopf",
+    "跨頁表頭"
+  ],
+  "pdfTable": [
+    "提取表格",
+    "Table extracted",
+    "表を抽出",
+    "Tableau extrait",
+    "Tabella estratta",
+    "Tabelle extrahiert",
+    "擷取表格"
+  ],
+  "pdfJoined": [
+    "已接入第 {n} 页的表格",
+    "Joined to table on page {n}",
+    "{n} ページの表に結合",
+    "Suite du tableau de la page {n}",
+    "Unita alla tabella di pagina {n}",
+    "Mit Tabelle auf Seite {n} verbunden",
+    "已併入第 {n} 頁的表格"
+  ],
+  "pdfRows": [
+    "{n} 行数据",
+    "Data rows · {n}",
+    "データ行数 · {n}",
+    "Lignes de données · {n}",
+    "Righe di dati · {n}",
+    "Datenzeilen · {n}",
+    "{n} 列資料"
+  ],
+  "pdfColumns": [
+    "双栏按先左后右排列",
+    "Two columns read left to right",
+    "左段から右段の順に抽出",
+    "Deux colonnes de gauche à droite",
+    "Due colonne da sinistra a destra",
+    "Zwei Spalten von links nach rechts",
+    "雙欄先左後右排列"
+  ],
+  "pdfScan": [
+    "整页文字识别",
+    "Full-page OCR",
+    "ページ全体の OCR",
+    "OCR pleine page",
+    "OCR a pagina intera",
+    "Ganzseitige OCR",
+    "整頁文字辨識"
+  ],
+  "joinTables": [
+    "合并匹配的 PDF 跨页表格",
+    "Join matching PDF tables across pages",
+    "ページをまたぐ PDF の表を結合",
+    "Fusionner les tableaux PDF sur plusieurs pages",
+    "Unisci le tabelle PDF su più pagine",
+    "Passende PDF-Tabellen über Seiten verbinden",
+    "合併相符的 PDF 跨頁表格"
+  ],
+  "ambiguousNumber": [
+    "核对数字中疑似字母的字符",
+    "Check letters in a possible number",
+    "数値内の英字を確認",
+    "Vérifier les lettres dans ce nombre",
+    "Verifica le lettere nel numero",
+    "Buchstaben in Zahlen prüfen",
+    "核對數字中疑似字母的字元"
   ]
 }

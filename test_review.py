@@ -51,6 +51,8 @@ class ReviewTests(unittest.TestCase):
             convert(self.image, self.out, self.config)
         info = json.loads((self.out / "report.json").read_text())
         self.assertIn("numbers", info["conflicts"][0]["reasons"])
+        self.assertEqual(info["conflicts"][0]["localNumbers"], ["8.6%"])
+        self.assertEqual(info["conflicts"][0]["modelNumbers"], ["86%"])
         self.assertIn("8.6%", (self.out / "document.md").read_text())
         data = {
             "done": True,

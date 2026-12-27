@@ -12,26 +12,52 @@ def inspect_file(path, *, count_tables=True):
     if ext == ".pdf":
         import pymupdf as pdf
 
+        from pdf_layout import Tail, page_grids, scan_body
+
+        previous = None
         with pdf.open(path) as doc:
             if doc.needs_pass or len(doc) > 300:
                 raise ValueError()
-            data.update(pages=len(doc), characters=0, vectors=0, tables=0)
+            data.update(
+                pages=len(doc),
+                characters=0,
+                vectors=0,
+                tables=0,
+                pdfMixed=0,
+                possibleJoins=0,
+            )
             for page in doc:
                 text = page.get_text().strip()
                 drawings = len(page.get_drawings())
                 if count_tables and 0 < drawings < 1500 and text:
                     try:
-                        for table in page.find_tables().tables:
-                            rows = table.extract()
-                            if (
-                                len(rows) >= 2
-                                and len(rows[0]) >= 2
-                                and all((v or "").strip() for v in rows[0])
-                            ):
-                                data["tables"] += 1
+                        blocks = page.get_text(
+                            "dict",
+                            sort=True,
+                            flags=pdf.TEXTFLAGS_DICT & ~pdf.TEXT_PRESERVE_IMAGES,
+                        )["blocks"]
+                        for grid in page_grids(page, blocks):
+                            n = page.number + 1
+                            extra = previous.continuation(grid, n) if previous else None
+                            if extra:
+                                data["possibleJoins"] += 1
+                                if (
+                                    previous.start == previous.page
+                                    and len(previous.grid.rows) == 1
+                                ):
+                                    data["tables"] += 1
+                                previous = Tail(
+                                    n, 0, grid, previous.header, previous.start
+                                )
+                            else:
+                                data["tables"] += int(len(grid.rows) > 1)
+                                previous = Tail(n, 0, grid, grid.header, n)
                     except Exception:  # noqa: BLE001 - keep the rest of the inventory on parser failure
                         data["partialTables"] = True
-                images = len(page.get_image_info())
+                image_info = page.get_image_info()
+                images = len(image_info)
+                if count_tables and text and scan_body(page, image_info) is not None:
+                    data["pdfMixed"] += 1
                 data["images"] += images
                 data["characters"] += len(text)
                 data["vectors"] += drawings

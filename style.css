@@ -1090,3 +1090,49 @@ nav {
   color: #737c96;
   cursor: default;
 }
+.pdfDetails {
+  margin: 20px 0 24px;
+}
+.pdfDetails .file {
+  width: 100%;
+  text-align: left;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 8px 12px;
+}
+.pdfDetails .file span {
+  color: #4d55cb;
+  font-weight: 600;
+}
+.pdfDetails .file strong {
+  font-weight: 500;
+}
+.pdfDetails .file small {
+  margin: 0;
+}
+.pdfDetails .file svg {
+  margin-left: auto;
+  width: 17px;
+}
+.numberList {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  color: #a83c27;
+  font-variant-numeric: tabular-nums;
+}
+.tableCrop {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  margin: 16px 0 8px;
+}
+.review .read .tableCrop img {
+  position: absolute;
+  display: block;
+  inset: 0 auto auto 0;
+  margin: 0;
+  max-width: none;
+  height: auto;
+}
