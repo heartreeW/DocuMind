@@ -508,11 +508,10 @@ export default function Review({
                           key={text}
                           className="file warn"
                           onClick={() => {
-                            const start = md.indexOf(im.path);
-                            const next = md.indexOf(
-                              "![",
-                              start + im.path.length,
-                            );
+                            const start = Math.max(0, md.indexOf(im.path));
+                            const next = md.includes(im.path)
+                              ? md.indexOf("![", start + im.path.length)
+                              : -1;
                             const part = md.slice(
                               start,
                               next < 0 ? undefined : next,
@@ -525,7 +524,7 @@ export default function Review({
                                     ),
                                   ).find((m) => m[1] === text)?.index ?? -1)
                                 : part.indexOf(text);
-                            if (start < 0 || pos < 0) locate(im.path);
+                            if (pos < 0) locate(im.path);
                             else
                               locate(
                                 im.path,

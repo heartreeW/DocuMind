@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0-dev.1 (unreleased)
+
+- Detect the source language offline for new Markdown labels. Allow manual selection without translating the body.
+- Keep OCR headings, visual analysis and review reminders out of Markdown unless requested. Retain review evidence in the report.
+- Recognize simple horizontal flows with visible arrows. Allow exports without image links or image assets.
+
 ## v0.3.0-beta.1
 
 - Inspect files locally and choose Automatic, Source fidelity, Local only or AI enhanced. Advanced settings allow manual overrides.

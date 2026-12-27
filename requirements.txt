@@ -7,3 +7,4 @@ markitdown[docx,pptx]==0.1.10
 httpx
 Pillow
 defusedxml
+langdetect==1.0.9

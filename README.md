@@ -27,7 +27,13 @@
 3. Open **Compare original** to view the source and Markdown side by side. Check **Quality report** for warnings and formulas that need review.
 4. Select **Download ZIP** to keep images and reports. A standalone MD download contains only the text and relative links.
 
-The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. Generated headings follow the selected language. Your source text is not translated.
+The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. The v0.3 installers use the interface language for generated labels. Source text stays in its original language.
+
+## Output settings in the v0.4 development build
+
+New conversions use the source language for generated labels by default. Open **Output settings** to match the interface or select a language. Short, mixed-language and unsupported inputs may need a manual choice. The fallback is English. Changing the interface leaves saved Markdown intact.
+
+Images and structure are included by default. Simple horizontal flows with visible arrows can be reconstructed. Check the original for complex diagrams. Turning off images removes image links and files from the export. The app retains the images for review until job cleanup. OCR headings, AI analysis and review reminders are optional. The JSON report can still contain OCR text and model output.
 
 ## What to check
 

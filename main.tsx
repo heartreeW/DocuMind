@@ -251,6 +251,14 @@ function App() {
     [online, O] = state(false),
     [help, H] = state(false),
     [history, L] = state<Job[] | null>(null);
+  const [labelLanguage, setLabelLanguage] = state("auto");
+  const [output, setOutput] = state({
+    includeImages: true,
+    structure: true,
+    ocrLabel: false,
+    includeAnalysis: false,
+    qualityNotes: false,
+  });
   const [provider, P] = state<keyof typeof models>("local"),
     [model, M] = state(models.local),
     [key, K] = state(""),
@@ -271,6 +279,9 @@ function App() {
     cfg = {
       mode,
       lang,
+      labelLanguage,
+      ...output,
+      includeAnalysis: vision && output.includeAnalysis,
       base,
       provider,
       model: local ? engine : model,
@@ -780,6 +791,58 @@ function App() {
                     <b />
                   </button>
                 ))}
+              </details>
+              <details className="outputSettings">
+                <summary>
+                  {t("outputSettings")}
+                  <small>
+                    {labelLanguage === "auto"
+                      ? t("labelAuto")
+                      : labelLanguage === "interface"
+                        ? t("labelUI")
+                        : names[locales.indexOf(labelLanguage)]}
+                  </small>
+                </summary>
+                <label htmlFor="labelLanguage">{t("labelLanguage")}</label>
+                <div className="select flex items-center">
+                  <select
+                    id="labelLanguage"
+                    value={labelLanguage}
+                    onChange={(e) => setLabelLanguage(e.target.value)}
+                  >
+                    <option value="auto">{t("labelAuto")}</option>
+                    <option value="interface">{t("labelUI")}</option>
+                    {[1, 0, 6, 2, 3, 4, 5].map((i) => (
+                      <option key={i} value={locales[i]}>
+                        {names[i]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </div>
+                <small>{t("labelHelp")}</small>
+                {(Object.keys(output) as Array<keyof typeof output>).map(
+                  (k) => {
+                    const disabled =
+                      (k === "includeAnalysis" && !vision) ||
+                      (k === "ocrLabel" && !ocr);
+                    return (
+                      <label className="outputItem" key={k}>
+                        <input
+                          type="checkbox"
+                          name={k}
+                          disabled={disabled}
+                          checked={output[k] && !disabled}
+                          onChange={() =>
+                            setOutput((prev) => ({ ...prev, [k]: !prev[k] }))
+                          }
+                        />
+                        {t(k)}
+                      </label>
+                    );
+                  },
+                )}
+                <small>{t("outputHint")}</small>
               </details>
               {vision && (
                 <div className="visionNote">

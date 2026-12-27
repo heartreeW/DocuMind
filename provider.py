@@ -81,7 +81,7 @@ def windows_ocr():
     return RapidOCR()
 
 
-def recognize(cfg, path, prompt=None):
+def recognize(cfg, path, prompt=None, *, layout=None):
     if cfg["provider"] == "local":
         if sys.platform == "win32":
             rows, _ = windows_ocr()(path.read_bytes())
@@ -89,22 +89,26 @@ def recognize(cfg, path, prompt=None):
 
             with Image.open(path) as im:
                 w, h = im.size
-            return reading_order(
-                [
-                    dict(
-                        text=row[1],
-                        x=sum(pt[0] for pt in row[0]) / 4 / w,
-                        y=sum(pt[1] for pt in row[0]) / 4 / h,
-                    )
-                    for row in rows or []
-                ]
-            )
+            boxes = [
+                {
+                    "text": row[1],
+                    "x": sum(pt[0] for pt in row[0]) / 4 / w,
+                    "y": sum(pt[1] for pt in row[0]) / 4 / h,
+                }
+                for row in rows or []
+            ]
+            if layout is not None:
+                layout.extend(boxes)
+            return reading_order(boxes)
         raw = subprocess.check_output(
             [Path(__file__).with_name("vision").absolute(), path, "--layout"],
             timeout=45,
         )
         try:
-            return reading_order(json.loads(raw))
+            boxes = json.loads(raw)
+            if layout is not None:
+                layout.extend(boxes)
+            return reading_order(boxes)
         except json.JSONDecodeError:
             return raw.decode().strip()
     base, headers, extensions = endpoint(cfg)

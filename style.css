@@ -1048,3 +1048,45 @@ nav {
     gap: 18px;
   }
 }
+.outputSettings {
+  border-top: 1px solid var(--line);
+  padding: 15px 0 0;
+  margin: -5px 0 18px;
+  font-size: 13px;
+}
+.outputSettings summary small {
+  display: inline;
+  margin-left: 10px;
+  color: #5055c7;
+  font-weight: 500;
+}
+.outputSettings > label:first-of-type {
+  display: block;
+  margin: 16px 0 7px;
+}
+.outputSettings small {
+  display: block;
+  margin: 8px 0;
+  line-height: 1.55;
+}
+.outputSettings .outputItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  margin: 0;
+  min-height: 34px;
+  cursor: pointer;
+}
+.outputItem input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: #5457f5;
+}
+.outputItem:has(:disabled) {
+  color: #737c96;
+  cursor: default;
+}

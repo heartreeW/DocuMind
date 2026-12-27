@@ -170,7 +170,14 @@ def pack(folder, items, overrides=None):
         tmp = Path(d)
         bundle = tmp / "bundle.zip"
         with zipfile.ZipFile(bundle, "w") as z:
+            excluded = {
+                export / i["folder"] / "assets"
+                for i in items
+                if i.get("includeImages") is False
+            }
             for path in export.rglob("*"):
+                if path.parent in excluded:
+                    continue
                 if path.is_file() and path not in updates:
                     z.write(path, path.relative_to(export))
             for path, body in updates.items():
@@ -265,7 +272,10 @@ async def run(j, cfg):
                             raise ValueError()
                         r = json.loads((out / "report.json").read_text())
                         item.update(
-                            status="已完成", warnings=len(r["warnings"]), ok=True
+                            status="已完成",
+                            warnings=len(r["warnings"]),
+                            ok=True,
+                            includeImages=r.get("includeImages", True),
                         )
                 except Exception:  # noqa: BLE001 - isolate file failures within a batch
                     item.update(status="转换失败，请检查加密、页数或文件内容", ok=False)

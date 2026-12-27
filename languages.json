@@ -1717,5 +1717,131 @@
     "Da verificare",
     "Prüfen",
     "待核對"
+  ],
+  "outputSettings": [
+    "输出设置",
+    "Output settings",
+    "出力設定",
+    "Paramètres de sortie",
+    "Impostazioni di esportazione",
+    "Ausgabeeinstellungen",
+    "輸出設定"
+  ],
+  "labelLanguage": [
+    "辅助标签语言",
+    "Label language",
+    "ラベルの言語",
+    "Langue des libellés",
+    "Lingua delle etichette",
+    "Sprache der Beschriftungen",
+    "輔助標籤語言"
+  ],
+  "labelAuto": [
+    "跟随原文（自动）",
+    "Match source (auto)",
+    "原文に合わせる（自動）",
+    "Selon le document (auto)",
+    "Come il documento (auto)",
+    "Wie im Original (automatisch)",
+    "跟隨原文（自動）"
+  ],
+  "labelUI": [
+    "跟随界面语言",
+    "Match interface",
+    "画面と同じ",
+    "Selon l’interface",
+    "Come l’interfaccia",
+    "Wie die Oberfläche",
+    "跟隨介面語言"
+  ],
+  "labelHelp": [
+    "仅影响自动生成的标签，正文保留原文。",
+    "Only generated labels change. Source text stays in its original language.",
+    "自動ラベルのみ変更し、本文は翻訳しません。",
+    "Seuls les libellés changent. Le texte reste dans sa langue d’origine.",
+    "Cambia solo le etichette. Il testo resta nella lingua originale.",
+    "Nur die Beschriftungen ändern sich. Der Text bleibt in der Originalsprache.",
+    "僅影響自動產生的標籤，正文保留原文。"
+  ],
+  "includeImages": [
+    "在 Markdown 和 ZIP 中保留图片",
+    "Include images in Markdown and ZIP",
+    "Markdown と ZIP に画像を含める",
+    "Inclure les images dans le Markdown et le ZIP",
+    "Includi immagini in Markdown e ZIP",
+    "Bilder in Markdown und ZIP einfügen",
+    "在 Markdown 和 ZIP 中保留圖片"
+  ],
+  "structure": [
+    "保留文档结构",
+    "Preserve document structure",
+    "文書構造を保持",
+    "Conserver la structure du document",
+    "Mantieni la struttura del documento",
+    "Dokumentstruktur beibehalten",
+    "保留文件結構"
+  ],
+  "ocrLabel": [
+    "添加 OCR 标题",
+    "Add OCR headings",
+    "OCR 見出しを追加",
+    "Ajouter les titres OCR",
+    "Aggiungi titoli OCR",
+    "OCR-Überschriften einfügen",
+    "加入 OCR 標題"
+  ],
+  "includeAnalysis": [
+    "附加 AI 视觉解读",
+    "Append AI visual analysis",
+    "AI の画像分析を追記",
+    "Ajouter l’analyse visuelle par IA",
+    "Aggiungi analisi visiva IA",
+    "KI-Bildanalyse anhängen",
+    "附加 AI 視覺解讀"
+  ],
+  "qualityNotes": [
+    "附加质量复核提示",
+    "Append a review reminder",
+    "確認の案内を追記",
+    "Ajouter un rappel de vérification",
+    "Aggiungi promemoria di verifica",
+    "Prüfhinweis anhängen",
+    "附加品質複核提示"
+  ],
+  "outputHint": [
+    "完整记录保留在质量报告中。附加 AI 解读需先启用视觉理解。",
+    "Full details stay in the quality report. Enable visual analysis to include AI results.",
+    "詳細は品質レポートに残ります。AI の結果には画像分析を有効にしてください。",
+    "Le rapport conserve les détails. Activez l’analyse visuelle pour inclure les résultats IA.",
+    "Il rapporto conserva i dettagli. Attiva l’analisi visiva per includere i risultati IA.",
+    "Details bleiben im Prüfbericht. Für KI-Ergebnisse die Bildanalyse aktivieren.",
+    "完整記錄保留在品質報告中。附加 AI 解讀需先啟用視覺理解。"
+  ],
+  "imageAlt": [
+    "图片",
+    "Image",
+    "画像",
+    "Image",
+    "Immagine",
+    "Bild",
+    "圖片"
+  ],
+  "ocrHeading": [
+    "图片文字",
+    "Image text",
+    "画像内の文字",
+    "Texte de l’image",
+    "Testo dell’immagine",
+    "Bildtext",
+    "圖片文字"
+  ],
+  "qualitySummary": [
+    "请对照原文核对转换结果，详见质量报告。",
+    "Check the conversion against the original. See the quality report for details.",
+    "変換結果を原文と照らし合わせてください。詳細は品質レポートをご覧ください。",
+    "Comparez le résultat à l’original. Consultez le rapport de qualité.",
+    "Confronta il risultato con l’originale. Consulta il rapporto qualità.",
+    "Bitte mit dem Original vergleichen. Einzelheiten stehen im Qualitätsbericht.",
+    "請對照原文核對轉換結果，詳見品質報告。"
   ]
 }

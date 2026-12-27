@@ -103,7 +103,7 @@ def review_fragments(text):
         if cjk and re.fullmatch("[A-Za-zΑ-ωА-я]", line):
             fragments[line] = "isolatedLetter"
         for word in _TERM.findall(line):
-            if re.search(r"[a-z][Il1][a-z]+[A-Z]", word):
+            if word in {"Al", "A1"} or re.search(r"[a-z][Il1][a-z]+[A-Z]", word):
                 fragments[word] = "ambiguousLetter"
     return [{"text": word, "reason": reason} for word, reason in fragments.items()]
 

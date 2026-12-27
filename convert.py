@@ -10,6 +10,8 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from fidelity import differences, review_fragments, script, wrong_language
+from markdown_output import Labels, simple_flow
+from markdown_output import page_label as format_page
 from provider import diagnose, recognize
 
 Image.MAX_IMAGE_PIXELS = 24000000
@@ -24,7 +26,7 @@ def number(v):
     return x
 
 
-def excel(path, report, t, source, embed):
+def excel(path, report, t, source, embed, labels, structure):
     import openpyxl
 
     raw, cached = [
@@ -35,7 +37,8 @@ def excel(path, report, t, source, embed):
     for s in raw:
         if s.max_column * s.max_row > 300000:
             raise ValueError()
-        lines.append("## " + s.title + "\n")
+        lines.append(("## " if structure else "") + s.title + "\n")
+        labels.sample(s.title)
         source.append("## " + s.title)
         pictures = {}
         if embed:
@@ -52,6 +55,7 @@ def excel(path, report, t, source, embed):
             source.append(
                 " | ".join("" if x.value is None else str(x.value) for x in row)
             )
+            labels.sample(source[-1])
             cells = []
             for c in row:
                 v = c.value
@@ -103,10 +107,12 @@ def excel(path, report, t, source, embed):
                     if blocks:
                         cells[-1] += " " + blocks[0]
                         notes.extend(blocks[1:])
-            lines.append("| " + " | ".join(cells) + " |")
-            if i == 1:
+            lines.append(
+                "| " + " | ".join(cells) + " |" if structure else "\t".join(cells)
+            )
+            if i == 1 and structure:
                 lines.append("|" + "---|" * len(row))
-        lines.extend(["", *notes])
+        lines.extend(["", "\n\n".join(notes)])
     return "\n".join(lines)
 
 
@@ -140,11 +146,12 @@ def convert(path, out, cfg):
         return words[k][lang]
 
     def page_label(i):
-        if lang in (0, 6):
-            return f"第 {i} {t('页码')}"
-        if lang == 2:
-            return f"{i} ページ"
-        return f"{t('页码')} {i}"
+        return format_page(words, lang, i)
+
+    labels = Labels(words, cfg)
+    structure = cfg.get("structure", True)
+    include_images = cfg.get("includeImages", True)
+    quality = cfg.get("qualityNotes", False)
 
     assets = out / "assets"
     assets.mkdir()
@@ -153,6 +160,7 @@ def convert(path, out, cfg):
         "mode": mode,
         "revision": 0,
         "conflicts": [],
+        "includeImages": include_images,
         "provider": cfg["provider"],
         "model": cfg.get("model"),
         "warnings": [],
@@ -179,7 +187,7 @@ def convert(path, out, cfg):
                 warnings.append(t(probe_error) if probe_error in words else probe_error)
         return not probe_error
 
-    def reference(im):
+    def reference(im, layout):
         tmp = path.parent / "reference.png"
         frame = im.copy()
         frame.thumbnail((3000, 3000))
@@ -189,7 +197,7 @@ def convert(path, out, cfg):
             )
         frame.save(tmp)
         try:
-            return recognize({"provider": "local"}, tmp)
+            return recognize({"provider": "local"}, tmp, layout=layout)
         except Exception:  # noqa: BLE001 - platform OCR engines raise native exceptions
             return ""
 
@@ -268,7 +276,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             return
         rel = f"assets/{n}.{suffix}"
         (out / rel).write_bytes(data)
-        lines.append(f"![{t('图片')} {n}]({rel})")
+        image_index = len(lines)
+        # Keep the first block reserved for worksheet anchors even in text-only output.
+        lines.append(
+            f"![{labels.token('imageAlt', n)}]({rel})" if include_images else ""
+        )
         item = {
             "source": src,
             "path": rel,
@@ -283,7 +295,10 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         )
         if not (transcribe or (vision and interpret)):
             return
-        local_text = reference(im)
+        layout = []
+        local_text = reference(im, layout)
+        if not transcribe:
+            labels.sample(local_text)
         if transcribe:
             print(f"{t('识别图片')} {n}", flush=True)
             text = local_text
@@ -315,11 +330,27 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 item.update(
                     text=text, status="needs_review", checks=review_fragments(text)
                 )
-                lines.append("**" + t("图片识别 · 待复核") + "**\n\n" + text)
+                labels.sample(text)
+                flow = (
+                    simple_flow(layout, im)
+                    if structure and text == local_text
+                    else None
+                )
+                if flow:
+                    title, text = flow
+                    item["layout"] = "flow"
+                    if title and include_images and labels.choice == "auto":
+                        alt = re.sub(r"([\\\[\]])", r"\\\1", title)
+                        lines[image_index] = f"![{alt}]({rel})"
+                elif structure:
+                    text = "  \n".join(text.splitlines())
+                if cfg.get("ocrLabel"):
+                    text = "**" + labels.token("ocrHeading") + "**\n\n" + text
+                lines.append(text)
             else:
                 item.update(status="unreadable")
                 warnings.append(src + " · " + t("未识别出文字，请查看原图"))
-                lines.append("[unreadable]")
+
         if vision and interpret:
             analyze(im, src, rel, local_text or item.get("text", ""))
 
@@ -332,7 +363,9 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 raise ValueError()
             for i, page in enumerate(doc, 1):
                 print(f"{page_label(i)} / {len(doc)}", flush=True)
-                lines.append("## " + page_label(i))
+                if structure:
+                    lines.append("## " + labels.token("页码", i))
+                labels.sample(page.get_text())
                 scale = min(1.6, 1400 / max(page.rect.width, page.rect.height))
                 page.get_pixmap(matrix=pdf.Matrix(scale, scale)).save(
                     path.parent / f"{i}.jpg"
@@ -344,7 +377,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     blocks = page.get_text("dict", sort=True, flags=flags)["blocks"]
                     drawings = page.get_drawings()
                     replacements = {}
-                    if native and drawings and len(drawings) < 1500:
+                    if structure and native and drawings and len(drawings) < 1500:
                         try:
                             for table in page.find_tables().tables:
                                 rows = table.extract()
@@ -422,7 +455,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 "status": "page_reference",
                             }
                         )
-                        lines.append(f"![{page_label(i)}]({name})")
+                        if include_images:
+                            lines.append(f"![{labels.token('页码', i)}]({name})")
                         if vision:
                             with Image.open(out / name) as frame:
                                 analyze(frame, page_label(i), name, page.get_text())
@@ -434,12 +468,21 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     )
     elif ext == ".xlsx":
         lines.append(
-            excel(path, report, t, source, embedded if cfg["extract"] else None)
+            excel(
+                path,
+                report,
+                t,
+                source,
+                embedded if cfg["extract"] else None,
+                labels,
+                structure,
+            )
         )
     elif ext in [".docx", ".pptx"]:
         from defusedxml.ElementTree import fromstring
         from markitdown import MarkItDown
 
+        plain_paragraphs = []
         with zipfile.ZipFile(path) as z:
             parts = (
                 ["word/document.xml"]
@@ -465,6 +508,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 if node.tag.endswith("}t")
                             )
                         )
+                        labels.sample(source[-1])
+                        plain_paragraphs.append(source[-1])
         md = (
             MarkItDown(enable_plugins=False)
             .convert(str(path), keep_data_uris=True)
@@ -482,35 +527,45 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         md = re.sub(
             r"!\[[^\n]*?\]\(data:image/[^;]+;base64,([A-Za-z0-9+/=]+)\)", replace, md
         )
-        lines.append(
-            re.sub(r"<!-- Slide number: (\d+) -->", "## " + t("幻灯片") + r" \1", md)
-        )
+        if structure:
+            lines.append(
+                re.sub(
+                    r"<!-- Slide number: (\d+) -->",
+                    lambda m: "## " + labels.token("幻灯片", m[1]),
+                    md,
+                )
+            )
+        else:
+            lines.extend(plain_paragraphs)
+            lines.extend(visual_blocks)
     else:
         image(path.read_bytes(), t("原图"))
     if not native and ext in (".xlsx", ".docx", ".pptx"):
         lines = visual_blocks
         report["formulas"] = []
-    if report["analysis"]:
-        lines.append("## " + t("视觉理解") + " · " + t("待核对"))
-        for entry in report["analysis"]:
-            lines.append("### " + entry["source"] + " · " + entry["path"])
-            lines.append(
-                entry.get("text")
-                or t(
-                    {
-                        "no_visual": "无图表",
-                        "language_mismatch": "语言不符",
-                        "unverified": "unmatched",
-                    }.get(entry["status"], "解读失败")
-                )
-            )
+    if cfg.get("includeAnalysis", False):
+        valid = [entry for entry in report["analysis"] if entry.get("text")]
+        if valid:
+            lines.append("## " + labels.token("视觉理解"))
+            for entry in valid:
+                if include_images:
+                    lines.append("### " + entry["path"])
+                lines.append(entry["text"])
+    if quality and (
+        warnings
+        or any(
+            item["status"] == "needs_review"
+            for item in report["images"] + report["analysis"]
+        )
+    ):
+        lines.append("> " + labels.token("qualitySummary"))
     preview = out.parent.parent / "preview" / out.name
     preview.mkdir(parents=True)
     for p in path.parent.glob("[0-9]*.jpg"):
         p.rename(preview / p.name)
     report["pages"] = len(list(preview.glob("*.jpg")))
     (preview / "text.txt").write_text("\n".join(source))
-    body = "\n\n".join(lines).strip()
+    body = labels.render("\n\n".join(filter(None, lines)).strip(), report)
     if not body:
         warnings.append(t("未提取到内容，请检查文件或开启图片提取"))
     report["status"] = "completed_with_warnings" if warnings else "completed"
