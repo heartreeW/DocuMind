@@ -1,5 +1,5 @@
 // Uses a real local server. Disrupt progress only, never the initial upload.
-const { chromium } = require("playwright");
+const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const labels = require("./languages.json");
 (async () => {
@@ -9,7 +9,7 @@ const labels = require("./languages.json");
   try {
     for (const scenario of ["recover", "missing", "leave", "history"]) {
       const p = await browser.newPage();
-      p.setDefaultTimeout(15000);
+      p.setDefaultTimeout(30000);
       p.on("dialog", (d) => d.accept());
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));

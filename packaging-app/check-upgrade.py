@@ -44,6 +44,12 @@ def run_phase(exe, port, folder, phase):
                 check=True,
                 timeout=180,
             )
+            subprocess.run(
+                ["node", Path(__file__).resolve().parents[1] / "smoke-reconnect.cjs"],
+                env=dict(os.environ, DOCUMIND_PORT=str(port)),
+                check=True,
+                timeout=180,
+            )
     finally:
         server.terminate()
         server.wait(timeout=20)
@@ -72,5 +78,13 @@ if __name__ == "__main__":
             port = listener.getsockname()[1]
         run_phase(install(old, folder), port, folder, "seed")
         installed = install(new, folder)
+        if sys.platform == "win32":
+            # Inno's setup stub can be 32-bit. Verify the installed app itself.
+            with installed.open("rb") as binary:
+                binary.seek(0x3C)
+                binary.seek(int.from_bytes(binary.read(4), "little"))
+                if binary.read(6) != b"PE\0\0\x64\x86":
+                    raise RuntimeError("Expected an x64 DocuMind executable")
+            print("Verified installed DocuMind.exe x64", flush=True)
         for step in ("upgrade", "restart", "restore"):
             run_phase(installed, port, folder, step)
