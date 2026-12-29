@@ -54,7 +54,20 @@ async function check(browser, viewport) {
       buffer: png,
     });
     await $(".review .assetHint").waitFor({ timeout: 60000 });
-    await fits("result");
+    const labels = require("../languages.json");
+    for (let lang = 0; lang < labels.portable.length; lang++) {
+      await $(".language").selectOption(String(lang));
+      const bundle = $('.review a.primary[href$="/note.zip"]');
+      const plain = $('.review a.small[download$=".md"]');
+      await page.getByRole("link", {
+        name: labels.portable[lang], exact: true,
+      }).waitFor();
+      assert.equal((await bundle.innerText()).trim(), labels.portable[lang]);
+      assert.equal((await plain.innerText()).trim(), labels.mdOnly[lang]);
+      assert.equal(await $(".review .assetHint").innerText(), labels.assetsHint[lang]);
+      await fits("result " + lang);
+    }
+    await $(".language").selectOption("1");
     const md = await download('.review a[download$=".md"]');
     const text = md.toString("utf8");
     assert.match(text, /!\[Image 1\]\(assets\/1\.png\)/);
@@ -82,11 +95,28 @@ async function check(browser, viewport) {
       .click();
     assert.equal(await area.inputValue(), edited);
     await $(".inlinePic img").evaluate((el) => el.decode());
+    // The downloaded ZIP must also work without access to the source draft.
+    const note = await download(".writer .quickActions button.primary");
+    const clean = await browser.newPage({ viewport });
+    try {
+      await clean.goto(process.argv[2]);
+      await clean.locator(".quickStart input[type=file]").first().setInputFiles({
+        name: "旅行 Invoice.zip", mimeType: "application/zip", buffer: note,
+      });
+      await clean.locator(".inlinePic img").evaluate((el) => el.decode());
+      assert.equal(
+        await clean.locator('textarea[aria-label="Markdown"]').inputValue(),
+        edited,
+      );
+      assert.deepEqual(Buffer.from(unzipSync(note)["assets/1.png"]), png);
+    } finally {
+      await clean.close();
+    }
     assert.deepEqual(errors, []);
     console.log(
       "First run " +
         viewport.width +
-        ": English quick mode, local OCR, MD, original PNG, edited draft and reload passed.",
+        ": English quick mode, local OCR, MD, original PNG, draft restore, 7 download locales and clean ZIP import passed.",
     );
   } finally {
     await page.close();
@@ -94,7 +124,9 @@ async function check(browser, viewport) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const channel = process.env.DOCUMIND_TEST_BROWSER || "chrome";
+  const browser = await chromium.launch({ channel });
+  console.log("First-run browser", channel, browser.version());
   try {
     await check(browser, { width: 1366, height: 900 });
     await check(browser, { width: 390, height: 844 });
