@@ -62,10 +62,14 @@ def health():
 
 @app.get("/api/history")
 async def history():
-    return [
-        {"id": j, "items": v["items"], "done": v["done"]}
-        for j, v in reversed(jobs.items())
-    ]
+    return [snapshot(j, v) for j, v in reversed(jobs.items())]
+
+
+def snapshot(j, job):
+    result = {"id": j, "items": job["items"], "done": job["done"]}
+    if job.get("error"):
+        result["error"] = job["error"]
+    return result
 
 
 @app.post("/api/test")
@@ -124,7 +128,11 @@ async def stage(f, folder):
         raise ValueError()
     p = folder / ("source" + ext)
     folder.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(await f.read())
+    # UploadFile may already have spooled a large upload to disk. Avoid
+    # allocating another buffer the size of the whole document.
+    with p.open("wb") as output:
+        while chunk := await f.read(MB):
+            output.write(chunk)
     check(p)
     return name, p
 
@@ -324,11 +332,17 @@ async def create(req: Request):
     try:
         async with req.form(max_files=20, max_fields=2) as form:
             cfg = json.loads(form["config"])
-            for i, f in enumerate(form.getlist("files")):
+            files = form.getlist("files")
+            if sum(f.size for f in files) > 100 * MB:
+                raise HTTPException(400, "每次最多 20 个文件，总计 100 MB")
+            for i, f in enumerate(files):
                 name, _ = await stage(f, folder / str(i))
                 items.append({"name": name, "status": "等待中", "folder": str(i + 1)})
             if not items:
                 raise ValueError()
+    except asyncio.CancelledError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     except Exception as e:
         shutil.rmtree(folder, ignore_errors=True)
         if isinstance(e, HTTPException):
@@ -345,6 +359,12 @@ def get(j):
     return jobs[j]
 
 
+@app.get("/api/jobs/{j}/status")
+async def job_status(j: str):
+    """Read a single snapshot after a progress stream interruption."""
+    return snapshot(j, get(j))
+
+
 @app.get("/api/jobs/{j}")
 async def events(j: str):
     job = get(j)
@@ -352,11 +372,7 @@ async def events(j: str):
     async def stream():
         while True:
             done = job["done"]
-            yield (
-                "data: "
-                + json.dumps({k: v for k, v in job.items() if k != "task"})
-                + "\n\n"
-            )
+            yield "data: " + json.dumps(snapshot(j, job)) + "\n\n"
             if done:
                 return
             await asyncio.sleep(0.3)
@@ -367,10 +383,14 @@ async def events(j: str):
 @app.delete("/api/jobs/{j}")
 async def delete(j: str):
     task = get(j)["task"]
-    task.cancel()
+    # Concurrent tabs may cancel the same job. Do not interrupt a second
+    # time while the worker is being terminated and its files cleaned up.
+    if not task.cancelling():
+        task.cancel()
     await asyncio.gather(task, return_exceptions=True)
-    shutil.rmtree(root / j)
-    del jobs[j]
+    if j in jobs:
+        shutil.rmtree(root / j)
+        del jobs[j]
     return {"deleted": True}
 
 
@@ -436,6 +456,8 @@ def result(j: str, file: str):
             raise HTTPException(404)
         return FileResponse(preview)
     if file == "DocuMind.zip":
+        if not (root / j / file).is_file():
+            raise HTTPException(409, "打包失败，请检查磁盘空间")
         return FileResponse(root / j / file, filename=file)
     if not re.fullmatch(
         r"\d+/(document\.md|report\.json|" + ASSET + r")",

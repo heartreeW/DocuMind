@@ -647,14 +647,23 @@
     "Lokalen Dienst prüfen.",
     "操作失敗，請檢查本機服務"
   ],
-  "进度连接中断，请从任务记录重新打开": [
-    "进度连接中断，请从任务记录重新打开",
-    "Connection lost. Reopen from History.",
-    "切断されました。履歴から開き直してください。",
-    "Connexion perdue. Rouvrez depuis l’historique.",
-    "Connessione persa. Riapri dalla cronologia.",
-    "Verbindung unterbrochen. Im Verlauf erneut öffnen.",
-    "進度連線中斷，請從任務紀錄重新開啟"
+  "jobReconnecting": [
+    "正在重新连接以获取进度，无需再次上传文件。",
+    "Reconnecting to check progress. No need to upload your files again.",
+    "進捗を確認するため再接続中です。再アップロードは不要です。",
+    "Reconnexion en cours pour vérifier la progression. Inutile de renvoyer les fichiers.",
+    "Riconnessione in corso per verificare lo stato. Non serve ricaricare i file.",
+    "Verbindung wird wiederhergestellt. Die Dateien müssen nicht erneut hochgeladen werden.",
+    "正在重新連線以取得進度，無需再次上傳檔案。"
+  ],
+  "jobMissing": [
+    "本机已找不到该任务。服务可能已重启，或任务已被删除。请重新选择文件。",
+    "This job is no longer available. The local service may have restarted or the job was deleted. Select the files again.",
+    "サービスの再起動またはタスクの削除により、タスクが見つかりません。ファイルを選び直してください。",
+    "Tâche introuvable. Le service local a peut-être redémarré ou la tâche a été supprimée. Sélectionnez à nouveau les fichiers.",
+    "Attività non trovata. Il servizio locale potrebbe essersi riavviato o l’attività è stata eliminata. Seleziona di nuovo i file.",
+    "Auftrag nicht gefunden. Der lokale Dienst wurde möglicherweise neu gestartet oder der Auftrag gelöscht. Bitte Dateien erneut auswählen.",
+    "本機已找不到該任務。服務可能已重新啟動，或任務已被刪除。請重新選擇檔案。"
   ],
   "每次最多 20 个文件，总计 100 MB": [
     "每次最多 20 个文件，总计 100 MB",

@@ -64,6 +64,10 @@ try:
         )
         url = "jobs/" + r.raise_for_status().json()["id"]
         print(c.get(url).text[-400:])
+        snapshot = c.get(url + "/status").raise_for_status().json()
+        assert snapshot["done"] and snapshot["items"][0]["ok"]
+        assert snapshot["id"] == url.split("/")[-1]
+        assert snapshot in c.get("history").raise_for_status().json()
         z = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         print(z.read("1/report.json").decode())
         assert "52347" in z.read("1/document.md").decode().replace(" ", "")
@@ -78,6 +82,8 @@ try:
         updated = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         assert updated.read("1/document.md").decode() == edit["text"]
         c.delete(url).raise_for_status()
+        assert c.get(url + "/status").status_code == 404
+        print("Progress snapshot, history and deletion passed.")
 
         # An otherwise scanned page may have a native header. Verify that
         # Source fidelity still reads the body, with the packaged OCR engine.

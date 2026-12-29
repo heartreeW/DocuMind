@@ -30,7 +30,7 @@ FastAPI serves the Vite build and API on 127.0.0.1. The desktop app uses port 87
 
 1. Queueing a file sends it to the local `/api/inspect` endpoint for a temporary inventory with a 30-second timeout. Conversion posts the files and configuration to `/api/jobs`. Both endpoints check sizes, filenames, image decoding, PDF signatures and Office containers. External engines are probed when a file first needs them.
 2. Up to two jobs run at once. Each processes files in sequence using a separate Python subprocess per file. Configuration travels over standard input. Status lines return over standard output.
-3. The UI consumes server-sent events at `GET /api/jobs/{id}`. A failed file can coexist with successful exports. The file worker’s input directory is removed during cleanup.
+3. The UI consumes server-sent events at `GET /api/jobs/{id}`. If the stream disconnects, it queries the existing job at `GET /api/jobs/{id}/status` with a bounded retry delay. No files or credentials are resubmitted. HTTP 404 ends recovery because the job is no longer available. A failed file can coexist with successful exports. The file worker’s input directory is removed during cleanup.
 4. The server writes a manifest, numbered export folders and a ZIP. `GET /api/history` lists the current session. `DELETE /api/jobs/{id}` cancels active work and removes that job. The session holds up to 15 jobs.
 
 5. Saving a completed document sends the text and revision to `PUT /api/jobs/{id}/{number}/document.md`. Outdated revisions return HTTP 409. Saving refreshes the ZIP and records the revision in the manifest and report. Checks describe the original conversion.

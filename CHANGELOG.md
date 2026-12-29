@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resume progress checks on the existing conversion after a connection drops. Report missing jobs after a restart and keep ZIP errors visible in history.
+- Stage large uploads in chunks, enforce the 100 MiB aggregate file limit on the server and handle simultaneous cancellation from two tabs.
 - Avoid duplicate text on single-image PDF pages with an invisible OCR layer in automatic and offline modes. Compare differing readings in the quality report. Faithful mode retains the existing text.
 - Keep two-column paragraphs in order around indented headings, inline rules and detailed diagrams. Align numeric fragments with nearby labels in borderless PDF rows.
 - Recover grouped headers and blank cells in ruled numeric PDF tables. Keep the original text when a column assignment is ambiguous.

@@ -46,3 +46,9 @@ Use Node 22 and run `node test-portable.cjs` for note export and reimport limits
 Run `python packaging-app/check-upgrade.py OLD_SERVER NEW_SERVER` on macOS with the two packaged DocuMindServer paths, Chrome, httpx, playwright-core and the project's Node dependencies available. The test launches each server on the same temporary localhost port and uses isolated browser profiles. It verifies draft text, pasted image bytes, language, workspace, restart, export and backup restoration.
 
 On a Windows test branch, changes to these checks trigger the Windows upgrade workflow. The test installs both verified installers to the same temporary directory on a disposable GitHub runner. Before testing another pair, update the release tag, artifact run ID and both installer hashes in the workflow. A test artifact must still be available. The workflow has no release step.
+
+### Verify stability and progress recovery
+
+After building the frontend, run `python packaging-app/check-stability.py desktop.py --cycles 100` from the project root. You can substitute a packaged server executable for `desktop.py`. The script starts an isolated service and exercises PDF size, page and batch limits, active and queued cancellation, progress reconnection, ZIP integrity and repeated conversions. On macOS and Linux it samples the main server's resident memory after cleanup. The readings exclude conversion workers and do not capture peak usage.
+
+Run `node smoke-reconnect.cjs` with Playwright, Chrome and a running test server. The browser test interrupts progress notifications, retries after a temporary failure, simulates a deleted job and verifies that each scenario uploads the file only once.

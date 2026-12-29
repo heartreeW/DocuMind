@@ -52,7 +52,7 @@ type Item = {
   warnings?: number;
   folder: string;
 };
-type Job = { items: Item[]; done: boolean; id: string };
+type Job = { items: Item[]; done: boolean; id: string; error?: string };
 async function request(url: string, method = "GET", body?: BodyInit) {
   const r = await fetch(url, { method, headers, body });
   if (!r.ok)
@@ -306,6 +306,7 @@ function App() {
     [extract, E] = state(true),
     [test, V] = state("");
   const [job, J] = state<Job | null>(null),
+    [reconnecting, setReconnecting] = state(false),
     [idx, I] = state(0),
     [busy, S] = state(false),
     [err, U] = state("");
@@ -346,12 +347,20 @@ function App() {
     V("");
   }, [provider, key, account, model, base]);
   useEffect(() => {
-    if (!job || job.done) return;
-    const es = new EventSource(api + job.id);
-    es.onmessage = (e) => {
-      const d = JSON.parse(e.data);
-      J({ ...d, id: job.id });
+    setReconnecting(false);
+    if (!job || job.done || history) return;
+    const id = job.id;
+    const es = new EventSource(api + id);
+    let stopped = false;
+    let timer: number;
+    let pending: AbortController | undefined;
+    let delay = 1000;
+    function update(d: Job) {
+      if (stopped) return;
+      setReconnecting(false);
+      J({ ...d, id });
       if (d.done) {
+        stopped = true;
         es.close();
         I(
           Math.max(
@@ -361,13 +370,52 @@ function App() {
         );
         U(d.error || "");
       }
-    };
+    }
+    // A dropped stream does not mean the conversion stopped. Only read
+    // the existing job, never submit files or model credentials again.
+    async function recover() {
+      if (stopped) return;
+      pending = new AbortController();
+      const timeout = window.setTimeout(() => pending?.abort(), 8000);
+      try {
+        const response = await fetch(api + id + "/status", {
+          headers,
+          signal: pending.signal,
+        });
+        if (stopped) return;
+        if (response.status === 404) {
+          stopped = true;
+          J(null);
+          U("jobMissing");
+          return;
+        }
+        if (!response.ok) throw Error();
+        const current: Job = await response.json();
+        update(current);
+        delay = 1500;
+      } catch {
+        if (stopped) return;
+        setReconnecting(true);
+        delay = Math.min(delay * 2, 10000);
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if (!stopped) timer = window.setTimeout(recover, delay);
+    }
+    es.onmessage = (e) => update(JSON.parse(e.data));
     es.onerror = () => {
-      U("进度连接中断，请从任务记录重新打开");
+      if (stopped) return;
       es.close();
+      setReconnecting(true);
+      timer = window.setTimeout(recover, delay);
     };
-    return () => es.close();
-  }, [job?.id, job?.done]);
+    return () => {
+      stopped = true;
+      es.close();
+      window.clearTimeout(timer);
+      pending?.abort();
+    };
+  }, [job?.id, job?.done, !!history]);
   function validate(all: File[]) {
     if (all.length > 20 || all.reduce((a, f) => a + f.size, 0) > 100 * 1048576)
       throw Error("每次最多 20 个文件，总计 100 MB");
@@ -574,7 +622,7 @@ function App() {
                 <Trash2 />
                 {job.done ? t("删除任务") : t("取消任务")}
               </button>
-              {job.done && !dirty && (
+              {job.done && !dirty && !job.error && (
                 <a className="primary" href={api + job.id + "/DocuMind.zip"}>
                   <Archive />
                   {t("下载完整 ZIP")}
@@ -602,11 +650,15 @@ function App() {
             </button>
           ) : null}
         </div>
+        {reconnecting && job && !history && (
+          <p className="notice" role="status">
+            {t("jobReconnecting")}
+          </p>
+        )}
         {err && (
           <div role="alert">
             {t(err)}
-            {(err === "任务过多，请先清理或重启服务" ||
-              err === "进度连接中断，请从任务记录重新打开") && (
+            {err === "任务过多，请先清理或重启服务" && (
               <button disabled={busy} className="small" onClick={openHistory}>
                 <History />
                 {t("任务记录")}
@@ -635,7 +687,7 @@ function App() {
                           ),
                         );
                         L(null);
-                        U("");
+                        U(h.error || "");
                       }}
                     >
                       <span className="truncate">{h.items[0].name}</span> ·{" "}
@@ -644,7 +696,7 @@ function App() {
                     <span className="ml-auto">
                       {h.done ? t("已结束") : t("处理中")}
                     </span>
-                    {h.done && h.items.some((i) => i.ok) && (
+                    {h.done && !h.error && h.items.some((i) => i.ok) && (
                       <a
                         aria-label={t("下载完整 ZIP") + " " + h.items[0].name}
                         title={t("下载完整 ZIP")}
