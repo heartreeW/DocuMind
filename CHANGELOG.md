@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Avoid duplicate text on single-image PDF pages with an invisible OCR layer in automatic and offline modes. Compare differing readings in the quality report. Faithful mode retains the existing text.
+- Keep two-column paragraphs in order around indented headings, inline rules and detailed diagrams. Align numeric fragments with nearby labels in borderless PDF rows.
+- Recover grouped headers and blank cells in ruled numeric PDF tables. Keep the original text when a column assignment is ambiguous.
+- Group identical PDF warnings by page and show their counts while retaining individual image results.
 - Read aligned two-column prose in separate sections around tables, headings, rules and images. Retain table navigation after reordering.
 - Recognize contiguous scan strips below a native header as one body in local presets. Keep separate images in custom extraction mode.
 

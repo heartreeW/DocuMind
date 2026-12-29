@@ -5,6 +5,7 @@ import math
 import re
 import sys
 import zipfile
+from collections import Counter
 from datetime import date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
@@ -15,6 +16,7 @@ from fidelity import (
     OcrMarks,
     amounts,
     differences,
+    prefer_rescan,
     review_fragments,
     script,
     wrong_language,
@@ -310,7 +312,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         del lines[start:]
         return result
 
-    def image(data, src, interpret=True, *, scan=False):
+    def image(data, src, interpret=True, *, scan=False, layer=""):
         n = 1 + sum(im["status"] != "page_reference" for im in report["images"])
         if n > 100:
             raise ValueError()
@@ -322,6 +324,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             im = ImageOps.exif_transpose(im).convert("RGB")
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             warnings.append(src + " · " + t("图片格式无法读取"))
+            if layer:
+                lines.append(layer)
             return
         rel = f"assets/{n}.{suffix}"
         (out / rel).write_bytes(data)
@@ -356,6 +360,30 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             print(f"{t('识别图片')} {n}", flush=True)
             text = local_text
             item["engine"] = "local"
+            if layer:
+                use_new = prefer_rescan(layer, text)
+                if text.strip() and layer.split() != text.split():
+                    reason = "pdfUseRescan" if use_new else "pdfKeepLayer"
+                    reasons = [reason]
+                    if amounts(text) != amounts(layer):
+                        reasons.append("numbers")
+                    report["conflicts"].append(
+                        {
+                            "path": rel,
+                            "source": src,
+                            "local": text,
+                            "candidate": layer,
+                            "pdfLayer": True,
+                            "reasons": reasons,
+                        }
+                    )
+                    warnings.append(src + " · " + t(reason))
+                if not use_new:
+                    lines.append(layer)
+                    item.update(engine="pdf", text=layer, status="needs_review")
+                    if not text.strip() and reading is not None:
+                        warnings.append(src + " · " + t("pdfKeepLayer"))
+                    return
             if cfg["provider"] != "local" and ready():
                 try:
                     im.thumbnail((3000, 3000))
@@ -426,6 +454,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
 
         from pdf_layout import (
             block_text,
+            hidden_scan_layer,
             index_table_rows,
             layout_order,
             page_grids,
@@ -455,6 +484,15 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     if not cfg["extract"]:
                         flags &= ~pdf.TEXT_PRESERVE_IMAGES
                     blocks = page.get_text("dict", sort=True, flags=flags)["blocks"]
+                    if mode in ("auto", "offline") and cfg["ocr"]:
+                        layer = hidden_scan_layer(page, blocks)
+                        if layer:
+                            raster_block = next(b for b in blocks if b["type"] == 1)
+                            image(
+                                raster_block["image"], page_label(i), False, layer=layer
+                            )
+                            previous = None
+                            continue
                     drawings = page.get_drawings()
                     grids = []
                     if structure and native and drawings and len(drawings) < 1500:
@@ -549,6 +587,12 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             {"page": i, "kind": "pdfScan", "anchor": first_line}
                         )
         index_table_rows(lines, details)
+        # A single diagram can consist of dozens of embedded images. Keep
+        # individual image results but show repeated page warnings only once.
+        warnings[:] = [
+            message if count == 1 else f"{message} × {count}"
+            for message, count in Counter(warnings).items()
+        ]
     elif ext == ".xlsx":
         lines.append(
             excel(

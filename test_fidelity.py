@@ -1,9 +1,26 @@
 import unittest
 
-from fidelity import reading_order, review_fragments, unfaithful, wrong_language
+from fidelity import (
+    prefer_rescan,
+    reading_order,
+    review_fragments,
+    unfaithful,
+    wrong_language,
+)
 
 
 class FidelityTests(unittest.TestCase):
+    def test_rescan_must_preserve_amounts_and_language(self):
+        base = "Annual totals for the north and south region: 123.45"
+        extended = (
+            base + " Detailed results for the region are available in the next section."
+        )
+        self.assertTrue(prefer_rescan(base, extended))
+        self.assertFalse(prefer_rescan(base, extended.replace("123.45", "12345")))
+        self.assertFalse(prefer_rescan("旅行清单", extended))
+        self.assertFalse(prefer_rescan("Price 123", "Price 1234 plus fees and charges"))
+        self.assertFalse(prefer_rescan("Old layer", "Completely unrelated words " * 5))
+
     def test_ambiguous_readings(self):
         findings = review_fragments("文档处理流程\n01\n使用 MarkltDown\nГ\nL\nL\nOCR")
         self.assertEqual([item["text"] for item in findings], ["MarkltDown", "Г", "L"])

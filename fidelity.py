@@ -67,6 +67,34 @@ def wrong_language(source, answer):
     return False
 
 
+def prefer_rescan(layer, reading):
+    """Require a substantial, corroborated gain before replacing an OCR layer."""
+    if not reading.strip() or wrong_language(layer, reading):
+        return False
+    # A missing multi-digit value, sign or unit warrants manual comparison.
+    missing = Counter(amounts(layer)) - Counter(amounts(reading))
+    if any(len(value) > 1 for value in missing):
+        return False
+    # Even a very short layer may contain only the page title. Keep all of
+    # its text intact when accepting a longer reading in that case.
+    original = " ".join(layer.split())
+    fresh = " ".join(reading.split())
+    if (
+        not missing
+        and len(original) >= 4
+        and len(fresh) >= 2 * len(original)
+        and original in fresh
+    ):
+        return True
+    old, new = Counter(tokens(layer)), Counter(tokens(reading))
+    common = old & new
+    return (
+        new.total() >= 2 * old.total()
+        and common.total() >= max(8, 0.6 * old.total())
+        and sum(word.isalpha() for word in common) >= 4
+    )
+
+
 def _low_overlap(source, answer):
     if not answer.strip() or wrong_language(source, answer):
         return True

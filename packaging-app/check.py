@@ -143,6 +143,58 @@ try:
         finally:
             c.delete(url).raise_for_status()
         print("Split scan and two-column reading order passed.")
+        # Exercise both OCR-layer selection and grouped table recovery in
+        # the frozen executable, including the ZIP report and blank cells.
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=600, height=180)
+            page.insert_image(page.rect, stream=buf.getvalue())
+            page.insert_text((50, 90), "52347", render_mode=3)
+            page = pdf.new_page(width=600, height=300)
+            for y in (60, 105, 165):
+                page.draw_line((40, y), (540, y))
+            for i in range(6):
+                x = 40 + 100 * i
+                page.draw_line((x, 105 if i in (2, 4) else 60), (x, 165))
+            page.insert_text((210, 76), "Spring")
+            page.insert_text((410, 76), "Autumn")
+            for y, row in (
+                (97, ("Area", "New", "Old", "New", "Old")),
+                (122, ("West", "52", "", "34", "80")),
+                (145, ("East", "21", "65", "", "0")),
+            ):
+                for i, value in enumerate(row):
+                    if value:
+                        page.insert_text((50 + i * 100, y), value, fontsize=10)
+            sample = pdf.tobytes()
+        r = c.post(
+            "jobs",
+            files={"files": ("layers.pdf", sample)},
+            data={"config": '{"mode":"auto","structure":true}'},
+        )
+        url = "jobs/" + r.raise_for_status().json()["id"]
+        try:
+            c.get(url).raise_for_status()
+            with zipfile.ZipFile(
+                io.BytesIO(c.get(url + "/DocuMind.zip").raise_for_status().content)
+            ) as archive:
+                assert archive.testzip() is None
+                body = archive.read("1/document.md").decode()
+                info = json.loads(archive.read("1/report.json"))
+                assert body.replace(" ", "").count("52347") == 1, body
+                assert info["images"][0]["engine"] in ("local", "pdf")
+                assert (
+                    "| Area | Spring / New | Spring / Old | Autumn / New | Autumn / Old |"
+                    in body
+                ), body
+                assert "| West | 52 |  | 34 | 80 |" in body, body
+                assert "| East | 21 | 65 |  | 0 |" in body, body
+                assert any(
+                    e["kind"] == "pdfTable" and e["page"] == 2 and e["rows"] == 2
+                    for e in info["pdfDetails"]
+                )
+        finally:
+            c.delete(url).raise_for_status()
+        print("Hidden OCR layer and grouped table with blank cells passed.")
         subprocess.run(
             [
                 sys.executable,

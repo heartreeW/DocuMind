@@ -34,6 +34,7 @@ type ImageRecord = {
   checks?: Finding[];
 };
 type Conflict = {
+  pdfLayer?: boolean;
   path: string;
   source: string;
   local: string;
@@ -619,7 +620,7 @@ export default function Review({
                       <pre>{c.local}</pre>
                     </section>
                     <section>
-                      {t("modelReading")}
+                      {t(c.pdfLayer ? "pdfLayer" : "modelReading")}
                       {c.modelNumbers && (
                         <strong className="numberList">
                           {c.modelNumbers.join(" · ") || "—"}

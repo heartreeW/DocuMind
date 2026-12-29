@@ -1583,6 +1583,33 @@
     "Lokale Erkennung",
     "本機參考"
   ],
+  "pdfLayer": [
+    "PDF 原有文字层",
+    "Existing PDF text layer",
+    "PDF の既存テキスト層",
+    "Couche de texte du PDF",
+    "Livello di testo del PDF",
+    "Vorhandene PDF-Textebene",
+    "PDF 原有文字層"
+  ],
+  "pdfKeepLayer": [
+    "已保留 PDF 原有文字，请对照原图核对",
+    "Kept the existing PDF text. Check it against the scan.",
+    "PDF の既存テキストを保持しました。原画像と照合してください。",
+    "Texte du PDF conservé. Vérifiez-le sur l’image d’origine.",
+    "Testo del PDF mantenuto. Confrontalo con la scansione.",
+    "PDF-Text beibehalten. Bitte mit dem Scan vergleichen.",
+    "已保留 PDF 原有文字，請對照原圖核對"
+  ],
+  "pdfUseRescan": [
+    "已采用本机重新识别的文字，请对照原图核对",
+    "Used the new local OCR result. Check it against the scan.",
+    "端末で再認識した結果を使用しました。原画像と照合してください。",
+    "Nouvelle lecture locale utilisée. Vérifiez-la sur l’image d’origine.",
+    "Nuovo risultato OCR locale utilizzato. Confrontalo con la scansione.",
+    "Neues lokales OCR-Ergebnis verwendet. Bitte mit dem Scan vergleichen.",
+    "已採用本機重新辨識的文字，請對照原圖核對"
+  ],
   "modelReading": [
     "模型返回",
     "Model output",

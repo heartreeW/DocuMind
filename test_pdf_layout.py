@@ -43,11 +43,11 @@ class LayoutTests(unittest.TestCase):
     def page(self):
         return self.pdf.new_page(width=600, height=800)
 
-    def convert(self, **options):
+    def convert(self, *, ocr_text="Total 1O0.5%", **options):
         self.pdf.save(self.src)
         out = self.root / "export/1"
         out.mkdir(parents=True)
-        with patch("convert.recognize", return_value="Total 1O0.5%") as ocr:
+        with patch("convert.recognize", return_value=ocr_text) as ocr:
             convert(
                 self.src, out, {"mode": "faithful", "name": "source.pdf", **options}
             )
@@ -56,6 +56,124 @@ class LayoutTests(unittest.TestCase):
         self.report = json.loads((out / "report.json").read_text())
         self.events = [item["kind"] for item in self.report["pdfDetails"]]
         return (out / "document.md").read_text()
+
+    def test_repeat_image_warnings_grouped_only_within_a_page(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 80), "grey").save(buf, format="PNG")
+        for count in (3, 1):
+            p = self.page()
+            p.insert_text((40, 40), "Diagram")
+            for i in range(count):
+                x = 40 + i * 150
+                p.insert_image((x, 70, x + 100, 150), stream=buf.getvalue())
+        md = self.convert(mode="auto", ocr_text="", lang=1)
+        first, second = self.report["warnings"]
+        self.assertIn("Page 1", first)
+        self.assertTrue(first.endswith("× 3"))
+        self.assertIn("Page 2", second)
+        self.assertNotIn("×", second)
+        self.assertEqual(md.count("](assets/"), 4)
+        self.assertEqual(
+            [im["status"] for im in self.report["images"]], ["unreadable"] * 4
+        )
+
+    def scan_with_layer(self, text, *, visible=False, full=True):
+        p = self.page()
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 400), "white").save(buf, format="PNG")
+        p.insert_image(p.rect if full else (0, 0, 300, 400), stream=buf.getvalue())
+        p.insert_text((40, 160), text, render_mode=0 if visible else 3)
+
+    def test_identical_hidden_text_is_emitted_once(self):
+        self.scan_with_layer("Order 100\nOrder 100")
+        md = self.convert(mode="auto", ocr_text="Order 100\nOrder 100")
+        self.assertEqual(md.count("Order 100"), 2)
+        self.assertEqual(md.count("](assets/"), 1)
+        self.assertEqual(self.report["conflicts"], [])
+        self.assertEqual(self.report["warnings"], [])
+
+    def test_sparse_layer_kept_for_comparison_when_rescan_is_richer(self):
+        old = "Spring counts on the first chart by region 17"
+        new = old + "\nSecond chart and annual totals with all regions shown below 32"
+        self.scan_with_layer(old)
+        md = self.convert(mode="offline", ocr_text=new)
+        self.assertEqual(md.count(old), 1)
+        self.assertIn("annual totals", md)
+        entry = self.report["conflicts"][0]
+        self.assertTrue(entry["pdfLayer"])
+        self.assertEqual(entry["candidate"], old)
+        self.assertEqual(entry["local"], new)
+        self.assertEqual(entry["reasons"], ["pdfUseRescan", "numbers"])
+
+    def test_conflicting_numbers_keep_existing_text_and_both_readings(self):
+        self.scan_with_layer("Balance 123.45")
+        md = self.convert(mode="auto", ocr_text="Balance 12345", includeImages=False)
+        self.assertEqual(md.count("Balance"), 1)
+        self.assertNotIn("](assets/", md)
+        self.assertIn("123.45", md)
+        self.assertNotIn("12345", md)
+        entry = self.report["conflicts"][0]
+        self.assertEqual(entry["reasons"], ["pdfKeepLayer", "numbers"])
+        self.assertEqual(entry["local"], "Balance 12345")
+
+    def test_empty_rescan_preserves_hidden_layer(self):
+        self.scan_with_layer("Existing words")
+        md = self.convert(mode="auto", ocr_text="")
+        self.assertEqual(md.count("Existing words"), 1)
+        self.assertTrue(self.report["warnings"])
+
+    def test_faithful_keeps_existing_layer_without_ocr(self):
+        self.scan_with_layer("Existing words")
+        md = self.convert()
+        self.assertEqual(md.count("Existing words"), 1)
+        self.ocr.assert_not_called()
+
+    def test_visible_text_and_partial_images_are_not_hidden_scans(self):
+        self.scan_with_layer("Visible note", visible=True)
+        self.scan_with_layer("Other text", full=False)
+        md = self.convert(mode="auto", ocr_text="Inside image")
+        self.assertIn("Visible note", md)
+        self.assertIn("Other text", md)
+        self.assertEqual(md.count("Inside image"), 2)
+        self.assertEqual(self.report["conflicts"], [])
+
+    def test_split_numeric_rows_follow_horizontal_position(self):
+        page = self.page()
+        # Write columns separately. The rightmost figure on each line has
+        # a slightly higher baseline, as in a borderless statistical table.
+        for x, y, text in (
+            (55, 100, "Total"),
+            (55, 140, "Subset"),
+            (55, 180, "2023"),
+            (55, 220, "2024"),
+            (245, 180.2, "208"),
+            (245, 220.2, "102"),
+            (335, 180, "347"),
+            (335, 220, "445"),
+            (440, 96, "4 500#"),
+            (447, 136, "(120)"),
+            (430, 179.8, "311"),
+            (430, 219.8, "266 800*"),
+        ):
+            page.insert_text((x, y), text, fontsize=10)
+        md = " ".join(self.convert().split())
+        self.assertIn("Total 4 500# Subset (120)", md)
+        self.assertIn("2023 208 347 311 2024 102 445 266 800*", md)
+        self.assertEqual(self.events, [])
+
+    def test_dont_reorder_unrelated_marginal_text(self):
+        page = self.page()
+        for x, y, text in (
+            (55, 100, "Caption"),
+            (55, 140, "Body"),
+            (55, 180, "End"),
+            (440, 96, "12"),
+            (440, 136, "Note"),
+            (310, 175, "13"),
+        ):
+            page.insert_text((x, y), text, fontsize=10)
+        md = " ".join(self.convert().split())
+        self.assertIn("12 Caption Note Body 13 End", md)
 
     def test_header_on_previous_page(self):
         grid(self.page(), [HEADER], 710)
@@ -73,6 +191,75 @@ class LayoutTests(unittest.TestCase):
             self.assertGreater(entry["region"][2], 0)
         self.assertTrue(md.endswith("| 03 | Gamma | 900 |"))
         self.ocr.assert_not_called()
+
+    def grouped_page(self, extra=False):
+        p = self.page()
+        p.insert_text((40, 40), "Quarterly counts")
+        for y in (60, 105, 165):
+            p.draw_line((40, y), (540, y))
+        for i in range(6):
+            x = 40 + i * 100
+            p.draw_line((x, 105 if i in (2, 4) else 60), (x, 165))
+        p.insert_text((210, 76), "Spring")
+        p.insert_text((410, 76), "Autumn")
+        for y, values in (
+            (97, ("Area", "New", "Old", "New", "Old")),
+            (122, ("West", "52", "", "34", "80")),
+            (145, ("East", "21", "65", "", "0")),
+        ):
+            for i, value in enumerate(values):
+                if value:
+                    p.insert_text((50 + i * 100, y), value, fontsize=10)
+        if extra:
+            p.insert_text((177, 122), "note", fontsize=10)
+        p.insert_text((40, 195), "Source note")
+
+    def test_grouped_headers_preserve_empty_cells(self):
+        self.grouped_page()
+        md = self.convert()
+        self.assertIn(
+            "| Area | Spring / New | Spring / Old | Autumn / New | Autumn / Old |", md
+        )
+        self.assertIn("| West | 52 |  | 34 | 80 |\n| East | 21 | 65 |  | 0 |", md)
+        self.assertEqual(self.events, ["pdfTable"])
+        self.assertEqual(self.inventory["tables"], 1)
+        self.assertEqual(self.report["pdfDetails"][0]["rows"], 2)
+        self.assertLess(md.index("Quarterly counts"), md.index("| Area |"))
+        self.assertLess(md.index("| East |"), md.index("Source note"))
+
+    def test_ambiguous_grouped_cells_keep_original_text(self):
+        self.grouped_page(extra=True)
+        md = self.convert()
+        self.assertNotIn("pdfTable", self.events)
+        self.assertIn("note", md.split("Source note")[0])
+        self.assertIn("52", md)
+
+    def test_indented_headers_do_not_interleave_prose_columns(self):
+        p = self.page()
+        for x, side in ((40, "Left"), (320, "Right")):
+            p.insert_text((x + 58, 70), f"{side} header", fontsize=10)
+            for i in range(2):
+                p.insert_text(
+                    (x, 120 + i * 100),
+                    f"{side} section {i} contains a short paragraph.\n"
+                    "The following line provides more context.\n"
+                    "This is the last sentence.",
+                    fontsize=10,
+                )
+        md = self.convert()
+        self.assertLess(md.index("Left section 1"), md.index("Right header"))
+        self.assertEqual(md.count("last sentence."), 4)
+
+    def test_dense_diagram_above_columns_and_inline_rule(self):
+        p = self.page()
+        for i in range(205):
+            p.draw_line((60 + i, 20), (60 + i, 70))
+        p.draw_line((340, 122), (362, 122))
+        self.prose(p, 125, "After")
+        md = self.convert()
+        self.assertLess(
+            md.index("After Left report paragraph 3"), md.index("After Right")
+        )
 
     def test_repeated_header(self):
         grid(self.page(), [HEADER, A], 680)

@@ -1,6 +1,8 @@
 """Conservative PDF layout decisions shared by inspection and conversion."""
 
 import re
+import unicodedata
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from itertools import pairwise
@@ -12,6 +14,29 @@ def block_text(block):
     return "\n".join(
         "".join(span["text"] for span in line["spans"]) for line in block["lines"]
     )
+
+
+def hidden_scan_layer(page, blocks):
+    """Only deduplicate an invisible OCR overlay on one full-page image."""
+    images = [b for b in blocks if b["type"] == 1]
+    if len(images) != 1 or page.rotation:
+        return ""
+    rect = pdf.Rect(images[0]["bbox"])
+    if (rect & page.rect).get_area() < 0.95 * page.rect.get_area():
+        return ""
+    text = [b for b in blocks if b["type"] == 0]
+    if not text or any(
+        span.get("alpha") != 0
+        for b in text
+        for line in b["lines"]
+        for span in line["spans"]
+        if span["text"].strip()
+    ):
+        return ""
+    # Exclude transparent but normally painted text and visible overlays.
+    if any(kind not in ("ignore-text", "fill-image") for kind, _ in page.get_bboxlog()):
+        return ""
+    return "\n\n".join(block_text(b) for b in text).strip()
 
 
 @dataclass
@@ -83,7 +108,7 @@ def column_order(blocks, width):
 
     def side(b):
         x0, _, x1, _ = b["bbox"]
-        return 0 if x1 < mid - width * 0.012 else 1 if x0 > mid + width * 0.012 else 2
+        return 0 if x1 < mid else 1 if x0 > mid else 2
 
     # PDF producers can combine lines from both columns into one block.
     # Only split candidates with a clear central gap. Keep the originals if
@@ -101,6 +126,25 @@ def column_order(blocks, width):
     ordered, band, originals = [], [], []
     changed = False
 
+    def aligned(col):
+        starts = [b["bbox"][0] for b in col]
+        if max(starts) - min(starts) < width * 0.07:
+            return True
+        # A centered table header can be indented farther than the prose.
+        # Require substantial paragraphs on a common margin before allowing it.
+        margin = min(starts)
+        return (
+            max(starts) - margin < width * 0.12
+            and sum(
+                b["bbox"][0] - margin < width * 0.02
+                and b["bbox"][2] - b["bbox"][0] > width * 0.28
+                and len(b["lines"]) >= 2
+                and len(block_text(b).strip()) >= 80
+                for b in col
+            )
+            >= 2
+        )
+
     def flush():
         nonlocal changed
         left, right = ([b for b in band if side(b) == s] for s in (0, 1))
@@ -111,6 +155,10 @@ def column_order(blocks, width):
             col.sort(key=lambda line: line["bbox"][1])
         if (
             min(map(len, sides)) >= 3
+            # Check the actual gutter. Short examples may extend closer to
+            # the center than the opposite column without closing the gap.
+            and min(b["bbox"][0] for b in right) - max(b["bbox"][2] for b in left)
+            >= width * 0.017
             and abs(sides[0][0]["bbox"][1] - sides[1][0]["bbox"][1]) < 40
             and min(col[-1]["bbox"][3] for col in sides)
             > max(col[1]["bbox"][1] for col in sides)
@@ -118,11 +166,7 @@ def column_order(blocks, width):
                 sum(len(block_text(b).strip()) for b in col) >= 60
                 for col in (left, right)
             )
-            and all(
-                max(b["bbox"][0] for b in col) - min(b["bbox"][0] for b in col)
-                < width * 0.07
-                for col in (left, right)
-            )
+            and all(aligned(col) for col in (left, right))
         ):
             merged = sorted(left, key=lambda b: b["bbox"][1]) + sorted(
                 right, key=lambda b: b["bbox"][1]
@@ -146,10 +190,63 @@ def column_order(blocks, width):
     return ordered, changed
 
 
+def numeric_row_order(band):
+    """Restore left-to-right order for split rows with aligned numeric cells."""
+    # The PDF extractor sorts by bottom edge. Even a font metric difference
+    # of 0.2 pt can move the last value ahead of its label or year.
+    rows = []
+    for item in band:
+        block = item[1]
+        rect = pdf.Rect(block["bbox"])
+        if not rows or abs(rect.y1 - rows[-1][0].y1) > 0.55 * min(
+            rect.height, rows[-1][0].height
+        ):
+            rows.append((rect, []))
+        rows[-1][1].append(item)
+
+    candidates = []
+    for _, row in rows:
+        if len(row) < 2:
+            continue
+        ordered = sorted(row, key=lambda item: item[1]["bbox"][0])
+        boxes = [pdf.Rect(b["bbox"]) for _, b in ordered]
+        if any(a.x1 > b.x0 for a, b in pairwise(boxes)):
+            continue
+        # Exclude paragraphs, rotated writing and right-to-left text.
+        if any(
+            line["dir"] != (1, 0)
+            or line["bbox"][3] - line["bbox"][1] < box.height * 0.75
+            for (_, block), box in zip(ordered, boxes, strict=True)
+            for line in block["lines"]
+        ):
+            continue
+        cells = [block_text(b).strip() for _, b in ordered]
+        if (
+            not 0 < len(cells[0]) <= 48
+            or any(unicodedata.bidirectional(c) in ("R", "AL") for c in cells[0])
+            or not all(
+                re.fullmatch(r"\(?[+−-]?\s*\d[\d ,.]*%?[*#]?\)?", cell)
+                for cell in cells[1:]
+            )
+        ):
+            continue
+        candidates.append((row, ordered, boxes[-1].x1))
+
+    # A single pair of text fragments is weak evidence. Look for another
+    # row ending at the same right margin before moving a label and value.
+    edges = Counter(round(edge) for _, _, edge in candidates)
+    for row, ordered, edge in candidates:
+        if len(row) >= 3 or sum(edges[round(edge) + dx] for dx in range(-3, 4)) >= 2:
+            row[:] = ordered
+    return [item for _, row in rows for item in row]
+
+
 def layout_order(page, blocks, drawings, tables):
     """Apply column ordering to independent prose bands, retaining grid indexes."""
     original = list(enumerate(blocks))
-    if page.rotation or len(drawings) > 200:
+    # A dense diagram can coexist with ordinary prose. Bound the work of
+    # checking drawings against blocks instead of rejecting the page outright.
+    if page.rotation or len(drawings) > 1500 or len(drawings) * len(blocks) > 60000:
         return original, None
     width = page.rect.width
     obstacles, rules = [], []
@@ -158,6 +255,9 @@ def layout_order(page, blocks, drawings, tables):
         # Thin page-wide rules and central dividers do not contain text.
         if rect.height <= 1 and rect.width >= 0.65 * width:
             rules.append(rect.y0)
+            continue
+        if rect.height <= 1 and rect.width < width * 0.1 and drawing["type"] == "s":
+            # Short inline rules (fractions, underlines) are part of the prose.
             continue
         if rect.width <= 1 and abs(rect.x0 - width / 2) < width * 0.012:
             continue
@@ -177,7 +277,7 @@ def layout_order(page, blocks, drawings, tables):
             if not anchor:
                 anchor = block_text(ordered[0])[:80]
         else:
-            result.extend(band)
+            result.extend(numeric_row_order(band))
         band.clear()
 
     for index, block in original:
@@ -239,6 +339,100 @@ class Grid:
         return "\n".join(body)
 
 
+def grouped_grid(table, blocks):
+    """Recover a two-level header above a consistently ruled numeric body."""
+    # A surrounding frame can make the title and notes part of the detector's
+    # table. Look for a merged header followed by full-width column divisions.
+    bands = table.rows
+    start = next((i for i, band in enumerate(bands) if all(band.cells)), None)
+    if not start:
+        return None
+    groups = [c for c in bands[start - 1].cells if c]
+    cells = bands[start].cells
+    if not 2 <= len(groups) < len(cells):
+        return None
+    bounds = [(c[0], c[2]) for c in cells]
+    end = start
+    while end < len(bands) and all(bands[end].cells):
+        if [(c[0], c[2]) for c in bands[end].cells] != bounds:
+            return None
+        end += 1
+    if any(sum(bool(c) for c in b.cells) > 1 for b in bands[end:]):
+        return None
+    rect = pdf.Rect(cells[0][0], groups[0][1], cells[-1][2], bands[end - 1].bbox[3])
+    indices = []
+    lines = []
+    for i, block in enumerate(blocks):
+        box = pdf.Rect(block["bbox"])
+        if not rect.intersects(box):
+            continue
+        if block["type"] or box not in rect:
+            return None
+        indices.append(i)
+        lines.extend(block["lines"])
+
+    # Horizontal ruling may delimit batches of records instead of individual
+    # rows. Group by vertical centers and leave unoccupied columns empty.
+    lines.sort(key=lambda line: line["bbox"][1] + line["bbox"][3])
+    rows = []
+    edges = [c[0] for c in cells]
+    center = None
+    for line in lines:
+        x0, y0, x1, y1 = line["bbox"]
+        y = (y0 + y1) / 2
+        if line["dir"] != (1, 0) or not line["spans"]:
+            return None
+        value = "".join(s["text"] for s in line["spans"]).strip()
+        if not value:
+            continue
+        if center is None or y - center > (y1 - y0) * 0.35:
+            # Bound expansion when a sparse drawing resembles a large grid.
+            if (len(rows) + 1) * len(cells) > 100_000:
+                return None
+            center = y
+            rows.append([""] * len(cells))
+        if len(rows) == 1:
+            # Only propagate a parent label within its actual merged cell.
+            group = next((g for g in groups if g[0] <= x0 and x1 <= g[2]), None)
+            if not group:
+                return None
+            columns = [
+                i for i, c in enumerate(cells) if group[0] <= c[0] and c[2] <= group[2]
+            ]
+            if (
+                len(columns) < 2
+                or cells[columns[0]][0] != group[0]
+                or cells[columns[-1]][2] != group[2]
+            ):
+                return None
+        else:
+            if (len(rows) == 2) != (y < cells[0][1]):
+                return None
+            col = bisect_right(edges, x0) - 1
+            if col < 0 or x1 > cells[col][2]:
+                return None
+            columns = [col]
+        for col in columns:
+            if rows[-1][col]:
+                return None
+            rows[-1][col] = value
+
+    if len(rows) < 4 or not any(rows[0]) or not all(rows[1]):
+        return None
+    for row in rows[2:]:
+        values = row[1:]
+        numeric = numeric_columns(values)
+        if not row[0] or len(numeric) < 2 or len(numeric) != sum(map(bool, values)):
+            return None
+    header = [
+        f"{parent} / {name}" if parent else name
+        for parent, name in zip(rows[0], rows[1], strict=True)
+    ]
+    if len(set(header)) != len(header):
+        return None
+    return [header, *rows[2:]], indices, rect, cells
+
+
 def page_grids(page, blocks):
     """Use ruled grids only when the cell text accounts for the native blocks."""
     if page.rotation:
@@ -247,24 +441,30 @@ def page_grids(page, blocks):
     used = set()
     for table in page.find_tables().tables:
         rows = table.extract()
-        if not rows or len(rows[0]) < 2 or not all(header_key(rows[0])):
+        if not rows or len(rows[0]) < 2:
             continue
-        rect = pdf.Rect(table.bbox)
-        indices = [
-            i
-            for i, b in enumerate(blocks)
-            if b["type"] == 0 and pdf.Rect(b["bbox"]) in rect
-        ]
+        if not all(header_key(rows[0])):
+            recovered = grouped_grid(table, blocks)
+            if not recovered:
+                continue
+            rows, indices, rect, cells = recovered
+        else:
+            cells = table.rows[0].cells
+            rect = pdf.Rect(table.bbox)
+            indices = [
+                i
+                for i, b in enumerate(blocks)
+                if b["type"] == 0 and pdf.Rect(b["bbox"]) in rect
+            ]
+            original = "".join(block_text(blocks[i]) for i in indices)
+            flat = "".join(v or "" for row in rows for v in row)
+            if Counter("".join(original.split())) != Counter("".join(flat.split())):
+                continue
         if not indices or used.intersection(indices):
             continue
         # Reject blocks spanning an outside paragraph or an interleaved image.
         if indices[-1] - indices[0] + 1 != len(indices):
             continue
-        original = "".join(block_text(blocks[i]) for i in indices)
-        flat = "".join(v or "" for row in rows for v in row)
-        if Counter("".join(original.split())) != Counter("".join(flat.split())):
-            continue
-        cells = table.rows[0].cells
         columns = tuple(
             round(x / page.rect.width, 4) for c in cells if c for x in (c[0], c[2])
         )
