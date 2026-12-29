@@ -38,6 +38,12 @@ def run_phase(exe, port, folder, phase):
             check=True,
             timeout=180,
         )
+        if phase == "restore":
+            subprocess.run(
+                ["node", Path(__file__).with_name("first-run.cjs"), origin],
+                check=True,
+                timeout=180,
+            )
     finally:
         server.terminate()
         server.wait(timeout=20)
