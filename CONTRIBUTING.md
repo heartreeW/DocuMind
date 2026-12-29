@@ -45,6 +45,8 @@ Use Node 22 and run `node test-portable.cjs` for note export and reimport limits
 
 Run `python packaging-app/check-upgrade.py OLD_SERVER NEW_SERVER` on macOS with the two packaged DocuMindServer paths, Chrome, httpx, playwright-core and the project's Node dependencies available. The test launches each server on the same temporary localhost port and uses isolated browser profiles. It verifies draft text, pasted image bytes, language, workspace, restart, export and backup restoration.
 
+The same check opens clean Chrome profiles at desktop and narrow widths. It verifies English quick mode, local OCR, Markdown and image downloads, and the edited draft after reload.
+
 On a Windows test branch, changes to these checks trigger the Windows upgrade workflow. The test installs both verified installers to the same temporary directory on a disposable GitHub runner. Before testing another pair, update the release tag, artifact run ID and both installer hashes in the workflow. A test artifact must still be available. The workflow has no release step.
 
 ### Verify stability and progress recovery

@@ -1,6 +1,6 @@
 import { draftExcerpt, Versions, versionKey } from "./versions";
 import { linkedPictures, pictureStore, type Pictures } from "./pictures";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   backupDrafts,
   readBackup,
@@ -230,6 +230,14 @@ export function DraftShelf({
   const [changed, setChanged] = useState(false);
   const option = usePreference();
   const details = useRef<HTMLDetailsElement>(null);
+  const expandAfterRestore = useRef(false);
+  useLayoutEffect(() => {
+    // The first restore creates the shelf. Wait for React to mount it.
+    if (expandAfterRestore.current && details.current) {
+      details.current.open = true;
+      expandAfterRestore.current = false;
+    }
+  }, [list]);
   useEffect(() => {
     function refresh() {
       try {
@@ -307,11 +315,9 @@ export function DraftShelf({
           throw Error("restoreFull");
         });
         reset();
+        expandAfterRestore.current = true;
         notify();
         status({ key: "restoreDone", count: copies.length });
-        requestAnimationFrame(() => {
-          if (details.current) details.current.open = true;
-        });
       } else if (kind === "folder") {
         open(await openFolder());
       }

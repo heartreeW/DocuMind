@@ -181,6 +181,25 @@ async function check(browser, url) {
   await shelf();
   await $(".groupFilter").selectOption("c:旅行");
   const bundle = await download(btn("备份当前列表 (2)"));
+  // A new profile has no <details> until the first restore renders its rows.
+  const fresh = await browser.newPage();
+  fresh.setDefaultTimeout(10000);
+  fresh.on("dialog", (dialog) => dialog.accept());
+  fresh.on("pageerror", (e) => errors.push(e.message));
+  await fresh.goto(url);
+  await fresh.locator(".backupInput").waitFor({ state: "attached" });
+  assert.equal(await fresh.locator(".draftShelf details").count(), 0);
+  await fresh.locator(".backupInput").setInputFiles({
+    name: "backup.zip",
+    mimeType: "application/zip",
+    buffer: bundle,
+  });
+  const restored = fresh.locator(".draftShelf details[open] .draftRow");
+  await restored.nth(1).waitFor();
+  assert.equal(await restored.count(), 2);
+  await fresh.locator(".draftShelf summary").click();
+  await fresh.locator(".draftShelf details:not([open])").waitFor();
+  await fresh.close();
   const entries = unzipSync(bundle);
   const manifest = JSON.parse(Buffer.from(entries["DocuMind.json"]).toString());
   assert.equal(manifest.notes.length, 2);
