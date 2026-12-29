@@ -361,7 +361,9 @@ export function Writer({
   note,
   t,
   setDirty,
+  openCopy,
 }: {
+  openCopy: (note: Note) => void;
   note: Note;
   t: Translate;
   setDirty: (v: boolean) => void;
@@ -371,7 +373,7 @@ export function Writer({
   const edit = useRef<HTMLTextAreaElement>(null);
   const [paste, setPaste] = useState(note);
   const [pictures, store] = useState<Pictures>(note.pictures || {});
-  const draft = useDraft(note, setDirty, pictures);
+  const draft = useDraft(note, setDirty, pictures, openCopy);
   const [visual, switchView] = useState(false);
   const [forcePreview, enablePreview] = useState(false);
   const paused =
@@ -578,6 +580,7 @@ export function Writer({
         </button>
       </div>
       {draft.controls(t, name, md)}
+      {draft.versions(t)}
       {notice && (
         <small className="folderResult" role="status">
           {t(notice)}

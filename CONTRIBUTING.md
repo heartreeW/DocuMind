@@ -10,13 +10,13 @@ npm run build
 .venv/bin/python -m unittest discover
 ```
 
-With the local service running, point the smoke test at a dedicated directory containing exactly five sample files named `test.docx`, `test.pptx`, `test.xlsx`, `test.pdf` and `test.jpg`.
+With the local service running, run `.venv/bin/python smoke.py` to generate temporary samples and check for expected text in each output. Set `DOCUMIND_PORT` to match the server if needed. To supply your own samples, point the test at a dedicated directory containing exactly five files named `test.docx`, `test.pptx`, `test.xlsx`, `test.pdf` and `test.jpg`.
 
 ```sh
 .venv/bin/python smoke.py /path/to/samples
 ```
 
-The smoke test uses Apple Vision and removes the jobs it creates. Check the image probe output, exported Markdown, asset paths and report warnings. Test the browser workflow on a narrow and wide screen. For provider changes, verify address rejection and mock formats before any live testing.
+The smoke test uses Apple Vision on macOS or RapidOCR on Windows and removes the jobs it creates. Check the image probe output, exported Markdown, asset paths and report warnings. Test the browser workflow on a narrow and wide screen. For provider changes, verify address rejection and mock formats before any live testing.
 
 ## Release checklist
 
@@ -30,5 +30,7 @@ The smoke test uses Apple Vision and removes the jobs it creates. Check the imag
 With a local service running, build the offline page using `npm run notes`. Run `node smoke-notes.cjs` in an environment with Playwright and Chrome. Set `DOCUMIND_PORT` if the service port differs from 8765. The test uses isolated browser contexts and synthetic notes to check first-run preferences, restoration, checklist and table edits, concurrent tabs, deletion, and unavailable storage.
 
 Run `node smoke-visual.cjs` in the same environment to cover direct text edits, table expansion, image preservation, undo and redo, draft search and starring, concurrent deletion and narrow screens in all seven languages.
+
+Run `node smoke-library.cjs` to verify categories, read-only version previews, copy restoration, image cleanup and concurrent edits in both editors. The suite simulates localStorage quota errors and late IndexedDB transaction aborts.
 
 Use Node 22 and run `node test-portable.cjs` for note export and reimport limits. Run `node smoke-storage.cjs` alongside the browser tests to exercise large notes, image bundles, backup verification and quota rollback. The directory test uses a temporary browser file system with an injected picker. Manually check the system picker and permissions on each target platform before release.

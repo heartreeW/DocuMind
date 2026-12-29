@@ -18,6 +18,14 @@ The source preview has a Visual editor in notes. Click text or a cell to edit it
 
 Undo and redo keep recent text edits in memory only while this note is open. They do not restore deleted drafts. Starred drafts appear first in Restore draft. Search matches all entered words anywhere in a title or body. Clearing a filter shows the full list again.
 
+### Can I go back to an earlier draft after closing the editor?
+
+In the source preview, wait for the draft to save and use **Version history → Save version** before making a large change. Autosave updates the current draft. Only the versions you save manually appear in the history. The limit is 10 per draft, subject to available browser storage.
+
+Open the same draft, expand **Version history** and choose **Preview**. A note over 1 MiB opens as Markdown text in this preview. **Restore as copy** opens a new draft with its own images and the same category. The current draft keeps its history. If you delete a draft, all of its versions are removed too. Download older versions separately before clearing browser data or moving to a new device. The general backup includes the current notes, categories and stars.
+
+Use the folder menu next to a draft to create or choose a category. Moving the last note out of a category removes that category from the menu. Search includes category names, titles and text.
+
 ### Why is the spreadsheet value different?
 
 Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text.

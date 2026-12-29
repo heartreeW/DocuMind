@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Organize drafts by category, filter or sort the list and keep categories in portable backups.
+- Save up to 10 manual versions per local draft, preview linked pictures, download older versions or restore independent copies. Roll back draft index changes on interrupted browser transactions.
+
 - Reopen UTF-8 notes up to 10 MiB and portable bundles with up to 1,000 images. Pause initial preview for long notes and warn before exporting beyond the supported limits.
 - Back up all or filtered drafts as a ZIP of standard Markdown folders. Verify the files and import as new drafts, preserving stars and pictures.
 - Save verified folder copies and reopen them in browsers with local folder access. Prevent delayed focus changes from interrupting the next visual edit.

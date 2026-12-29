@@ -10,6 +10,7 @@ import {
 import {
   createContext,
   useContext,
+  useEffect,
   useDeferredValue,
   useMemo,
   useRef,
@@ -44,9 +45,22 @@ type Source = {
   deferred: string;
 };
 const ImageContext = createContext<Source>({ text: "", deferred: "" });
+// Read-only history previews use local blobs only and never offer OCR.
+function ReadOnlyPicture({ blob, alt }: { blob: Blob; alt: string }) {
+  const [url, show] = useState("");
+  useEffect(() => {
+    const next = URL.createObjectURL(blob);
+    show(next);
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  return url ? <img loading="lazy" src={url} alt={alt} /> : null;
+}
+
 const ImageNode: NonNullable<Components["img"]> = ({ src, alt, node }) => {
   const { pictures, t, text, url, change, deferred } = useContext(ImageContext);
 
+  if (!change && src && pictures && Object.hasOwn(pictures, src))
+    return <ReadOnlyPicture blob={pictures[src]} alt={alt || ""} />;
   const position = node?.position?.end.offset;
   if (
     src &&

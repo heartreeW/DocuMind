@@ -13,7 +13,16 @@ import {
   type Pictures,
 } from "./portable";
 
+export type SavedVersion = {
+  id: string;
+  time: number;
+  name: string;
+  excerpt: string;
+  images: number;
+};
 export type Draft = {
+  category?: string;
+  versions?: SavedVersion[];
   starred?: boolean;
   paths?: string[];
   name: string;
@@ -22,6 +31,7 @@ export type Draft = {
   revision: string;
 };
 type Entry = {
+  category?: string;
   name: string;
   time: number;
   starred: boolean;
@@ -67,7 +77,13 @@ export async function backupDrafts(
       if (total + blob.size > maxBackup) throw Error("backupLimit");
       await add(path, new Uint8Array(await blob.arrayBuffer()));
     }
-    notes.push({ name: d.name, time: d.time, starred: !!d.starred, files });
+    notes.push({
+      category: d.category,
+      name: d.name,
+      time: d.time,
+      starred: !!d.starred,
+      files,
+    });
   }
   if (items.some(({ key, revision }) => read(key)?.revision !== revision))
     throw Error("draftChanged");
@@ -107,6 +123,10 @@ export async function readBackup(file: File): Promise<Copy[]> {
   for (const item of data.notes) {
     if (
       typeof item.name !== "string" ||
+      (item.category !== undefined &&
+        (typeof item.category !== "string" ||
+          item.category.length > 64 ||
+          /[\x00-\x1f]/.test(item.category))) ||
       !Number.isFinite(item.time) ||
       !Number.isFinite(new Date(item.time).getTime()) ||
       typeof item.starred !== "boolean" ||
@@ -134,6 +154,7 @@ export async function readBackup(file: File): Promise<Copy[]> {
     copies.push({
       draft: {
         name: item.name,
+        category: item.category,
         time: item.time,
         starred: item.starred,
         text,
@@ -168,6 +189,7 @@ export async function restoreCopies(copies: Copy[], prefix: string) {
       localStorage.setItem(key, raw);
       saved.set(key, raw);
     }
+    return staged;
   } catch (error) {
     for (const [key, raw] of saved)
       if (localStorage.getItem(key) === raw) localStorage.removeItem(key);

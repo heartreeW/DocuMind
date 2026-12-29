@@ -10,5 +10,8 @@ export const names = [
   "繁體中文",
 ];
 export function translate(lang: number) {
-  return (k: string) => (words as Record<string, string[]>)[k]?.[lang] ?? k;
+  return (k: string) =>
+    k === "uiLocale"
+      ? locales[lang]
+      : ((words as Record<string, string[]>)[k]?.[lang] ?? k);
 }

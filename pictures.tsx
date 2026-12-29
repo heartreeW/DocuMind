@@ -30,31 +30,43 @@ function store() {
 export async function pictureStore(
   key: string,
   pictures?: Pictures,
-  commit?: () => boolean,
+  commit?: () => boolean | (() => void),
+  removeWith: string[] = [],
 ) {
   const db = await store();
   return new Promise<Pictures>((ok, fail) => {
     const tx = db.transaction("pictures", pictures ? "readwrite" : "readonly");
     const bin = tx.objectStore("pictures");
+    for (const related of removeWith) bin.delete(related);
     const request = pictures
       ? Object.keys(pictures).length
         ? bin.put(pictures, key)
         : bin.delete(key)
       : bin.get(key);
-    // Deleting a draft can race another tab saving text with the same
-    // picture keys. Roll back deletion if its revision changed during I/O.
+    // A successful request can still be rolled back by IndexedDB, for
+    // example on quota failure. Undo only this change to the local index.
+    let rollback: (() => void) | undefined;
+    let reason: unknown;
     if (commit)
       request.onsuccess = () => {
         try {
-          if (!commit()) tx.abort();
+          const result = commit();
+          if (!result) tx.abort();
+          else if (typeof result === "function") rollback = result;
         } catch (err) {
+          reason = err;
           tx.abort();
-          fail(err);
         }
       };
     tx.oncomplete = () => ok(pictures || request.result || {});
-    tx.onabort = () => fail(tx.error);
-    tx.onerror = () => fail(tx.error);
+    tx.onabort = () => {
+      try {
+        rollback?.();
+      } catch (err) {
+        return fail(err);
+      }
+      fail(reason ?? tx.error ?? Error("draftChanged"));
+    };
   });
 }
 

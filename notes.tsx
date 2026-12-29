@@ -122,6 +122,7 @@ function Notes() {
           </div>
         )}
         <Writer
+          openCopy={swap}
           key={doc.id}
           note={doc.note}
           setDirty={(v) => {

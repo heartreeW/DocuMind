@@ -2313,22 +2313,22 @@
     "清空所有草稿"
   ],
   "deleteDraft": [
-    "删除这份本机草稿？已下载的文件不受影响。",
-    "Delete this local draft? Downloaded files will be kept.",
-    "端末の下書きを削除しますか？ダウンロード済みのファイルは残ります。",
-    "Supprimer ce brouillon local ? Vos téléchargements seront conservés.",
-    "Eliminare la bozza locale? I file scaricati resteranno intatti.",
-    "Lokalen Entwurf löschen? Downloads bleiben erhalten.",
-    "刪除這份本機草稿？已下載的檔案不受影響。"
+    "删除这篇本机草稿和全部历史版本？已下载的文件不受影响。",
+    "Delete this draft and its entire history? Downloads will be kept.",
+    "下書きと全履歴を削除しますか？ダウンロード済みのファイルは残ります。",
+    "Supprimer ce brouillon et toutes ses versions ? Les téléchargements restent disponibles.",
+    "Eliminare la bozza e tutte le versioni? I file scaricati resteranno.",
+    "Entwurf und alle Versionen löschen? Downloads bleiben erhalten.",
+    "刪除此草稿和所有版本？已下載的檔案不受影響。"
   ],
   "deleteDrafts": [
-    "清空此页面的所有本机草稿？此操作无法撤销。",
-    "Delete all drafts here? This cannot be undone.",
-    "すべての下書きを削除しますか？元に戻せません。",
-    "Supprimer tous les brouillons ? Cette action est définitive.",
-    "Eliminare tutte le bozze? Operazione irreversibile.",
-    "Alle lokalen Entwürfe unwiderruflich löschen?",
-    "清空此頁面的所有本機草稿？此操作無法復原。"
+    "清空此页面的全部本机草稿和历史版本？此操作无法撤销。",
+    "Permanently delete all drafts and their versions here? This cannot be undone.",
+    "すべての下書きと履歴を削除しますか？元に戻せません。",
+    "Supprimer tous les brouillons et leurs versions ? Cette opération est irréversible.",
+    "Eliminare tutte le bozze e le versioni? Azione irreversibile.",
+    "Alle Entwürfe und Versionen unwiderruflich löschen?",
+    "清空此頁面的全部本機草稿及版本？此操作無法復原。"
   ],
   "storageUnavailable": [
     "浏览器存储不可用，未保存设置。",
@@ -2475,13 +2475,13 @@
     "複製只包含圖片連結。下載圖文包可保留原圖，之後直接開啟 ZIP 即可繼續編輯。"
   ],
   "findDraft": [
-    "搜索标题或正文",
-    "Search titles and text",
-    "タイトルや本文を検索",
-    "Rechercher dans les titres et le texte",
-    "Cerca nei titoli e nel testo",
-    "Titel und Text durchsuchen",
-    "搜尋標題或內文"
+    "搜索标题、正文或分类",
+    "Search title, text or category",
+    "タイトル・本文・分類を検索",
+    "Titre, texte ou catégorie",
+    "Cerca titolo, testo o categoria",
+    "Titel, Text oder Kategorie suchen",
+    "搜尋標題、內文或分類"
   ],
   "starOnly": [
     "只看星标",
@@ -2700,13 +2700,13 @@
     "匯入備份"
   ],
   "backupConfirm": [
-    "将 {n} 篇草稿和原图下载为未加密的 ZIP。请妥善保存。继续吗？",
-    "Download {n} drafts and their images as an unencrypted ZIP? Store it privately.",
-    "下書き {n} 件と画像を暗号化されていない ZIP に保存しますか？大切に保管してください。",
-    "Télécharger {n} brouillons et leurs images dans un ZIP non chiffré ? Gardez-le en lieu sûr.",
-    "Scaricare {n} bozze con immagini in uno ZIP non cifrato? Conservalo al sicuro.",
-    "{n} Entwürfe mit Bildern als unverschlüsselte ZIP herunterladen? Bitte sicher aufbewahren.",
-    "將 {n} 篇草稿與原圖下載為未加密的 ZIP。請妥善保存。繼續嗎？"
+    "不包含历史版本。将 {n} 篇草稿和原图下载为未加密的 ZIP。请妥善保存。继续吗？",
+    "Version history is excluded. Download {n} drafts and their images as an unencrypted ZIP? Store it privately.",
+    "変更履歴は含まれません。 下書き {n} 件と画像を暗号化されていない ZIP に保存しますか？大切に保管してください。",
+    "Les anciennes versions sont exclues. Télécharger {n} brouillons et leurs images dans un ZIP non chiffré ? Gardez-le en lieu sûr.",
+    "La cronologia è esclusa. Scaricare {n} bozze con immagini in uno ZIP non cifrato? Conservalo al sicuro.",
+    "Ohne Versionsverlauf. {n} Entwürfe mit Bildern als unverschlüsselte ZIP herunterladen? Bitte sicher aufbewahren.",
+    "不包含版本記錄。將 {n} 篇草稿與原圖下載為未加密的 ZIP。請妥善保存。繼續嗎？"
   ],
   "backupDone": [
     "已请求下载 {n} 篇草稿，请检查浏览器下载记录。",
@@ -2824,5 +2824,194 @@
     "Verifica il download prima di chiudere.",
     "Vor dem Schließen den Download prüfen.",
     "已要求下載，關閉前請確認檔案已儲存。"
+  ],
+  "draftGroup": [
+    "分类",
+    "Category",
+    "分類",
+    "Catégorie",
+    "Categoria",
+    "Kategorie",
+    "分類"
+  ],
+  "allGroups": [
+    "全部分类",
+    "All categories",
+    "すべての分類",
+    "Toutes les catégories",
+    "Tutte le categorie",
+    "Alle Kategorien",
+    "全部分類"
+  ],
+  "ungrouped": [
+    "未分类",
+    "Unfiled",
+    "未分類",
+    "Sans catégorie",
+    "Senza categoria",
+    "Ohne Kategorie",
+    "未分類"
+  ],
+  "newCategory": [
+    "新建分类",
+    "New category",
+    "分類を作成",
+    "Nouvelle catégorie",
+    "Nuova categoria",
+    "Neue Kategorie",
+    "新增分類"
+  ],
+  "newCategoryHint": [
+    "请输入分类名称，最多 32 个字符。",
+    "Enter a category name of up to 32 characters.",
+    "分類名を32文字以内で入力してください。",
+    "Nom de catégorie, 32 caractères maximum.",
+    "Nome categoria, massimo 32 caratteri.",
+    "Kategoriename mit bis zu 32 Zeichen.",
+    "請輸入分類名稱，最多 32 個字元。"
+  ],
+  "draftOrder": [
+    "排序",
+    "Sort by",
+    "並び順",
+    "Trier par",
+    "Ordina per",
+    "Sortierung",
+    "排序"
+  ],
+  "starsFirst": [
+    "星标优先",
+    "Starred first",
+    "スター優先",
+    "Favoris en premier",
+    "Prima i preferiti",
+    "Favoriten zuerst",
+    "星號優先"
+  ],
+  "lastEdited": [
+    "最近修改",
+    "Last edited",
+    "更新日時順",
+    "Modification récente",
+    "Ultima modifica",
+    "Zuletzt bearbeitet",
+    "最近修改"
+  ],
+  "byTitle": [
+    "按标题",
+    "Title",
+    "タイトル順",
+    "Titre",
+    "Titolo",
+    "Titel",
+    "依標題"
+  ],
+  "versions": [
+    "历史版本",
+    "Version history",
+    "変更履歴",
+    "Historique des versions",
+    "Cronologia versioni",
+    "Versionsverlauf",
+    "版本記錄"
+  ],
+  "versionHelp": [
+    "手动保存最多 10 个版本，包含原图。历史版本仅留在此浏览器，删除草稿时一并清除。",
+    "Save up to 10 versions with images in this browser. Deleting the draft also removes its versions.",
+    "画像を含む履歴をこのブラウザに手動で10件まで保存できます。下書きの削除で履歴も消えます。",
+    "Enregistrez jusqu’à 10 versions avec images dans ce navigateur. Supprimer le brouillon efface aussi son historique.",
+    "Salva fino a 10 versioni con immagini nel browser. Eliminando la bozza si elimina anche la cronologia.",
+    "Bis zu 10 Versionen mit Bildern im Browser speichern. Beim Löschen des Entwurfs werden sie mitgelöscht.",
+    "手動儲存最多 10 個版本，包含原圖。版本只留在此瀏覽器，刪除草稿時一併清除。"
+  ],
+  "versionSave": [
+    "保存当前版本",
+    "Save version",
+    "現在の版を保存",
+    "Enregistrer la version",
+    "Salva versione",
+    "Version speichern",
+    "儲存目前版本"
+  ],
+  "versionSaved": [
+    "已保存当前版本。",
+    "Version saved.",
+    "保存しました。",
+    "Version enregistrée.",
+    "Versione salvata.",
+    "Version gespeichert.",
+    "已儲存目前版本。"
+  ],
+  "versionRestore": [
+    "恢复为副本",
+    "Restore as copy",
+    "コピーとして復元",
+    "Restaurer une copie",
+    "Ripristina copia",
+    "Als Kopie wiederherstellen",
+    "還原為副本"
+  ],
+  "restoreVersionConfirm": [
+    "将这个版本作为新草稿打开？当前草稿和历史版本都会保留。",
+    "Open this version as a new draft? Your current draft and history will be kept.",
+    "新しい下書きとして開きますか？現在の下書きと履歴は残ります。",
+    "Ouvrir cette version dans un nouveau brouillon ? Le brouillon et son historique seront conservés.",
+    "Aprire questa versione in una nuova bozza? La bozza attuale e la cronologia saranno conservate.",
+    "Als neuen Entwurf öffnen? Der aktuelle Entwurf und sein Verlauf bleiben erhalten.",
+    "將此版本以新草稿開啟？目前的草稿和版本記錄都會保留。"
+  ],
+  "restoredNote": [
+    "恢复副本",
+    "Restored copy",
+    "復元したコピー",
+    "Copie restaurée",
+    "Copia ripristinata",
+    "Wiederhergestellte Kopie",
+    "還原副本"
+  ],
+  "versionDelete": [
+    "删除此版本",
+    "Delete version",
+    "この版を削除",
+    "Supprimer la version",
+    "Elimina versione",
+    "Version löschen",
+    "刪除此版本"
+  ],
+  "versionDeleteConfirm": [
+    "永久删除这个历史版本？当前草稿保持不变。",
+    "Permanently delete this version? Your current draft stays unchanged.",
+    "この履歴を完全に削除しますか？現在の下書きは変わりません。",
+    "Supprimer définitivement cette version ? Le brouillon reste intact.",
+    "Eliminare definitivamente questa versione? La bozza non cambia.",
+    "Version endgültig löschen? Der Entwurf bleibt unverändert.",
+    "永久刪除此版本？目前草稿不會改變。"
+  ],
+  "versionExport": [
+    "下载此版本",
+    "Download version",
+    "この版をダウンロード",
+    "Télécharger la version",
+    "Scarica versione",
+    "Version herunterladen",
+    "下載此版本"
+  ],
+  "versionLimit": [
+    "已保存 10 个版本，请先下载并删除不再需要的版本。",
+    "10 versions saved. Download and remove an older one first.",
+    "10件保存済みです。古い版をダウンロードしてから削除してください。",
+    "10 versions enregistrées. Téléchargez puis supprimez une ancienne version.",
+    "10 versioni salvate. Scarica ed elimina una versione precedente.",
+    "10 Versionen gespeichert. Erst eine ältere Version herunterladen und entfernen.",
+    "已儲存 10 個版本，請先下載並刪除不再需要的版本。"
+  ],
+  "versionUnavailable": [
+    "版本操作失败，请检查草稿、图片和浏览器存储空间。",
+    "Version unavailable. Check your draft, images and browser storage.",
+    "下書き、画像とブラウザの空き容量をご確認ください。",
+    "Vérifiez le brouillon, les images et l’espace du navigateur.",
+    "Controlla la bozza, le immagini e lo spazio nel browser.",
+    "Entwurf, Bilder und Browserspeicher prüfen.",
+    "版本操作失敗，請檢查草稿、圖片與瀏覽器儲存空間。"
   ]
 }

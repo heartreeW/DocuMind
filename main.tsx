@@ -723,7 +723,15 @@ function App() {
             )}
           </div>
         ) : note ? (
-          <Writer note={note} t={t} setDirty={setDirty} />
+          <Writer
+            key={note.draft?.key}
+            note={note}
+            t={t}
+            setDirty={setDirty}
+            openCopy={(copy) => {
+              if (leave()) setNote(copy);
+            }}
+          />
         ) : quick ? (
           <QuickStart
             t={t}

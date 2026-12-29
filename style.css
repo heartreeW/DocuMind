@@ -1880,3 +1880,148 @@ nav {
     white-space: normal;
   }
 }
+
+.draftShelf details[open],
+.shelfFilters label {
+  min-width: 0;
+}
+.draftLabel,
+.versionRow > div:first-child {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.draftLabel small,
+.versionRow small {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.draftLabel small:empty {
+  display: none;
+}
+.draftShelf select {
+  appearance: auto;
+  width: auto;
+  max-width: min(190px, 100%);
+  height: 36px;
+  padding: 0 8px;
+  background: white;
+  color: #354260;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-overflow: ellipsis;
+}
+.draftShelf .groupPicker {
+  max-width: 38%;
+  min-width: 0;
+  position: relative;
+}
+.groupPicker svg {
+  position: absolute;
+  left: 9px;
+  width: 15px;
+  pointer-events: none;
+}
+.groupPicker select {
+  background: #f5f7ff;
+  padding-left: 30px;
+  max-width: min(165px, 100%);
+  border-color: transparent;
+}
+.groupPicker select:hover {
+  border-color: #cbd3fa;
+}
+.versions {
+  margin: 8px 0 14px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.versions summary {
+  color: var(--blue);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.versionContent {
+  background: #f8faff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 14px;
+  margin: 6px 0;
+}
+.versionHeader,
+.versionRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.versionHeader small {
+  flex: 1 1 240px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.versionRow {
+  border-top: 1px solid var(--line);
+  color: #273250;
+}
+.versions button {
+  padding: 8px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.versionRow button:hover {
+  background: #ecefff;
+  color: var(--blue);
+}
+.versionRow button:last-of-type:hover {
+  color: #b13835;
+  background: #fff2ee;
+}
+.versionContent p {
+  margin: 4px 0 10px;
+}
+@media (max-width: 620px) {
+  .draftRow {
+    flex-wrap: wrap;
+    padding: 4px 10px;
+  }
+  .draftRow button:first-child,
+  .versionRow > div:first-child {
+    flex-basis: 100%;
+  }
+  .draftShelf .groupPicker {
+    margin-right: auto;
+    max-width: 65%;
+  }
+  .shelfFilters label {
+    flex-basis: 100%;
+  }
+  .shelfFilters select {
+    flex: 1 1 100px;
+    max-width: 100%;
+  }
+}
+
+.versionRow .versionPreview {
+  flex: 0 0 100%;
+  min-width: 0;
+  max-height: 42vh;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 16px;
+  background: white;
+}

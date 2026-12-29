@@ -1,6 +1,13 @@
+import { draftExcerpt, Versions, versionKey } from "./versions";
 import { linkedPictures, pictureStore, type Pictures } from "./pictures";
 import { useEffect, useRef, useState } from "react";
-import { backupDrafts, readBackup, restoreCopies, type Draft } from "./backup";
+import {
+  backupDrafts,
+  readBackup,
+  restoreCopies,
+  type Draft,
+  type SavedVersion,
+} from "./backup";
 import { foldersAvailable, openFolder } from "./folder";
 import {
   FolderClock,
@@ -10,6 +17,7 @@ import {
   FolderOpen,
   ArchiveRestore,
   Archive,
+  Folder,
 } from "lucide-react";
 
 type Translate = (key: string) => string;
@@ -51,22 +59,55 @@ function read(key: string): Draft | null {
     !Number.isFinite(new Date(d.time).getTime())
   )
     return null;
+  if (typeof d.category !== "string" || d.category.length > 64)
+    d.category = undefined;
+  if (Array.isArray(d.versions)) {
+    d.versions = d.versions.filter(
+      (v: SavedVersion) =>
+        typeof v?.id === "string" &&
+        typeof v.name === "string" &&
+        typeof v.excerpt === "string" &&
+        Number.isFinite(v.time) &&
+        Number.isFinite(new Date(v.time).getTime()) &&
+        Number.isSafeInteger(v.images) &&
+        v.images >= 0,
+    );
+  } else d.versions = undefined;
   return d;
 }
-async function erase(key: string, revision: string) {
+async function erase(
+  key: string,
+  revision: string,
+  expected: Draft["versions"],
+) {
   const draft = read(key);
-  if (draft?.revision !== revision) return false;
+  const sameVersions = (d: Draft) =>
+    JSON.stringify(d.versions) === JSON.stringify(expected);
+  if (draft?.revision !== revision || !sameVersions(draft)) return false;
   function removeText() {
-    if (read(key)?.revision !== revision) return false;
+    const latest = read(key);
+    if (latest?.revision !== revision || !sameVersions(latest)) return false;
+    const before = localStorage.getItem(key);
     localStorage.removeItem(key);
-    return true;
+    return () => {
+      if (before && localStorage.getItem(key) === null) {
+        localStorage.setItem(key, before);
+        notify();
+      }
+    };
   }
-  if (!draft.paths?.length) return removeText();
+  if (!draft.paths?.length && !draft.versions?.length) return !!removeText();
   try {
-    await pictureStore(key, {}, removeText);
+    await pictureStore(
+      key,
+      {},
+      removeText,
+      draft.versions?.map((v) => versionKey(key, v.id)),
+    );
     return true;
   } catch (err) {
-    if (read(key)?.revision !== revision) return false;
+    const latest = read(key);
+    if (latest?.revision !== revision || !sameVersions(latest)) return false;
     throw err;
   }
 }
@@ -111,34 +152,74 @@ export function DraftShelf({
   open: (note: Note) => void;
   showToggle?: boolean;
 }) {
-  const dateFormat = new Intl.DateTimeFormat(undefined, {
+  const locale = t("uiLocale");
+  const dateFormat = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
   });
   const [list, set] = useState<(Draft & { key: string })[]>([]);
   const [query, search] = useState("");
   const [stars, filterStars] = useState(false);
+  const [category, selectCategory] = useState("");
+  const [order, sortBy] = useState("pinned");
+  const categories = Array.from(
+    new Set(list.map((d) => d.category).filter((x): x is string => !!x)),
+  ).sort((a, b) => a.localeCompare(b, locale));
   const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const filtered = stars || terms.length > 0;
+  const filtered = stars || terms.length > 0 || !!category;
   const visible = list.filter((item) => {
     if (stars && !item.starred) return false;
+    if (category && category !== "c:" + (item.category || "")) return false;
     if (!terms.length) return true;
-    const content = normalize(item.name + "\n" + item.text);
+    const content = normalize(
+      (item.category || "") + "\n" + item.name + "\n" + item.text,
+    );
     return terms.every((term) => content.includes(term));
   });
+  if (order === "recent") visible.sort((a, b) => b.time - a.time);
+  if (order === "name")
+    visible.sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, locale, { numeric: true }) ||
+        b.time - a.time,
+    );
   function reset() {
+    selectCategory("");
     search("");
     filterStars(false);
   }
-  function star(key: string) {
+  function move(item: Draft & { key: string }, value: string) {
+    let next = value.slice(2);
+    if (value === "new") {
+      const input = prompt(t("newCategoryHint"))?.trim().normalize("NFC");
+      if (!input) return;
+      if (Array.from(input).length > 32 || /[\x00-\x1f]/.test(input))
+        return status({ key: "newCategoryHint", error: true });
+      next = input;
+    }
+    metadata(item.key, { category: next || undefined });
+    if (
+      category &&
+      category !== "c:" + next &&
+      !list.some(
+        (row) =>
+          row.key !== item.key && "c:" + (row.category || "") === category,
+      )
+    )
+      selectCategory("");
+  }
+  function metadata(key: string, patch?: Pick<Draft, "category">) {
     try {
       const current = read(key);
       // Metadata changes never invalidate a text revision in an open editor.
       if (current)
         localStorage.setItem(
           key,
-          JSON.stringify({ ...current, starred: !current.starred }),
+          JSON.stringify({
+            ...current,
+            ...(patch || { starred: !current.starred }),
+          }),
         );
       notify();
     } catch {
@@ -194,7 +275,7 @@ export function DraftShelf({
     if (!confirm(t(items.length > 1 ? "deleteDrafts" : "deleteDraft"))) return;
     try {
       for (const d of items) {
-        if (!(await erase(d.key, d.revision))) setChanged(true);
+        if (!(await erase(d.key, d.revision, d.versions))) setChanged(true);
       }
       notify();
     } catch {
@@ -291,6 +372,34 @@ export function DraftShelf({
                 onChange={(e) => search(e.currentTarget.value)}
               />
             </label>
+            <select
+              className="groupFilter"
+              aria-label={t("draftGroup")}
+              value={category}
+              onChange={(e) => selectCategory(e.target.value)}
+            >
+              <option value="">{t("allGroups")}</option>
+              <option value="c:">{t("ungrouped")}</option>
+              {categories.map((c) => (
+                <option key={c} value={"c:" + c}>
+                  {c}
+                </option>
+              ))}
+              {category.length > 2 &&
+                !categories.includes(category.slice(2)) && (
+                  <option value={category}>{category.slice(2)}</option>
+                )}
+            </select>
+            <select
+              className="orderFilter"
+              aria-label={t("draftOrder")}
+              value={order}
+              onChange={(e) => sortBy(e.target.value)}
+            >
+              <option value="pinned">{t("starsFirst")}</option>
+              <option value="recent">{t("lastEdited")}</option>
+              <option value="name">{t("byTitle")}</option>
+            </select>
             <button aria-pressed={stars} onClick={() => filterStars(!stars)}>
               <Star />
               {t("starOnly")}
@@ -339,9 +448,29 @@ export function DraftShelf({
                     }
                   }}
                 >
-                  <strong>{item.name}</strong>
+                  <span className="draftLabel">
+                    <strong>{item.name}</strong>
+                    <small>{draftExcerpt(item.text, item.name)}</small>
+                  </span>
                   <small>{dateFormat.format(item.time)}</small>
                 </button>
+                <label className="groupPicker">
+                  <Folder />
+                  <select
+                    aria-label={t("draftGroup") + " " + item.name}
+                    title={item.category || t("draftGroup")}
+                    value={"c:" + (item.category || "")}
+                    onChange={(e) => move(item, e.target.value)}
+                  >
+                    <option value="c:">{t("ungrouped")}</option>
+                    {categories.map((c) => (
+                      <option key={c} value={"c:" + c}>
+                        {c}
+                      </option>
+                    ))}
+                    <option value="new">＋ {t("newCategory")}</option>
+                  </select>
+                </label>
                 <button
                   className="favorite"
                   aria-pressed={!!item.starred}
@@ -351,7 +480,7 @@ export function DraftShelf({
                     " " +
                     item.name
                   }
-                  onClick={() => star(item.key)}
+                  onClick={() => metadata(item.key)}
                 >
                   <Star />
                 </button>
@@ -423,6 +552,7 @@ export function useDraft(
   note: Note,
   setDirty: (v: boolean) => void,
   pictures: Pictures,
+  openCopy: (note: Note) => void,
 ) {
   const pending = useRef(0);
   const retry = useRef(false);
@@ -464,6 +594,8 @@ export function useDraft(
           revision,
           paths,
           starred: existing?.starred || undefined,
+          category: existing?.category,
+          versions: fork ? undefined : existing?.versions,
         }),
       );
       ref.current = { key, revision };
@@ -550,13 +682,15 @@ export function useDraft(
           <button
             onClick={async () => {
               const cur = ref.current;
-              if (!cur || !confirm(t("deleteDraft"))) return;
+              if (!cur) return;
               try {
-                if (
-                  !(await erase(cur.key, cur.revision)) ||
-                  ref.current !== cur
-                )
+                const expected = read(cur.key)?.versions;
+                if (!confirm(t("deleteDraft"))) return;
+                if (!(await erase(cur.key, cur.revision, expected))) {
+                  update("draftChanged");
                   return;
+                }
+                if (ref.current !== cur) return;
                 pending.current++;
                 retry.current = false;
                 ref.current = undefined;
@@ -575,5 +709,40 @@ export function useDraft(
       </div>
     );
   }
-  return { save, controls };
+  function versions(t: Translate) {
+    const record = ref.current;
+    if (!record) return null;
+    return (
+      <Versions
+        key={record.key}
+        t={t}
+        record={record}
+        read={read}
+        refresh={notify}
+        subscribe={updated}
+        pictures={pictures}
+        ready={option.on && (status === "draftSaved" || status === "draftFork")}
+        restore={async (draft, images) => {
+          const [saved] = await restoreCopies(
+            [{ draft, pictures: images }],
+            prefix,
+          ).catch(() => {
+            throw Error("restoreFull");
+          });
+          notify();
+          if (
+            ref.current === record &&
+            read(record.key)?.revision === record.revision
+          )
+            openCopy({
+              name: draft.name,
+              text: draft.text,
+              pictures: images,
+              draft: { key: saved.key, revision: draft.revision },
+            });
+        }}
+      />
+    );
+  }
+  return { save, controls, versions };
 }
