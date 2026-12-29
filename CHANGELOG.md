@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep Markdown bytes identical across direct downloads, single-note ZIPs and batch archives on Windows and macOS.
 - Show restored drafts immediately when importing a backup into an empty browser profile, including in the offline editor.
 
 - Resume progress checks on the existing conversion after a connection drops. Report missing jobs after a restart and keep ZIP errors visible in history.

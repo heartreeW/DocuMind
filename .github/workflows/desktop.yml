@@ -4,6 +4,8 @@ on:
   push:
     branches: ['test/windows-*']
     tags: ['v*']
+    paths-ignore:
+      - '.github/workflows/upgrade-test.yml'
 permissions:
   contents: read
 jobs:

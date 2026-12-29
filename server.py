@@ -413,12 +413,12 @@ def note_archive(j: str, number: int):
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", stem)[:60].strip(" .") or "DocuMind"
     if re.match(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", stem):
         stem = "_" + stem
-    body = (out / "document.md").read_text(encoding="utf-8")
-    links = set(re.findall(r"\]\((" + ASSET + r")\)", body))
+    body = (out / "document.md").read_bytes()
+    links = set(re.findall(r"\]\((" + ASSET + r")\)", body.decode("utf-8")))
     stream = tempfile.SpooledTemporaryFile(max_size=4 * MB)  # noqa: SIM115 - owned by chunks until download completes
     try:
         with zipfile.ZipFile(stream, "w") as bundle:
-            bundle.writestr(stem + ".md", body.encode("utf-8"))
+            bundle.writestr(stem + ".md", body)
             if item.get("includeImages", True):
                 for link in sorted(links):
                     if (out / link).is_file():

@@ -46,7 +46,7 @@ class OutputTests(unittest.TestCase):
                         out,
                         {"name": src.name, "lang": 0, "mode": "auto", **settings},
                     )
-                md = (out / "document.md").read_text()
+                md = (out / "document.md").read_bytes().decode("utf-8")
                 self.assertEqual(md, expected + "(assets/1.png)\n\n" + text)
                 self.assertEqual(
                     json.loads((out / "report.json").read_text())["images"][0][

@@ -697,7 +697,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
     if not body:
         warnings.append(t("未提取到内容，请检查文件或开启图片提取"))
     report["status"] = "completed_with_warnings" if warnings else "completed"
-    (out / "document.md").write_text(body)
+    # Keep the normalized line endings used by the editor on every platform.
+    (out / "document.md").write_bytes(body.encode("utf-8"))
     (out / "report.json").write_text(
         json.dumps(report, ensure_ascii=False, default=str, indent=2)
     )

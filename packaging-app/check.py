@@ -73,6 +73,10 @@ try:
         assert "52347" in z.read("1/document.md").decode().replace(" ", "")
         with zipfile.ZipFile(io.BytesIO(c.get(url + "/1/note.zip").content)) as note:
             assert "文字.md" in note.namelist()
+            markdown = c.get(url + "/1/document.md").raise_for_status().content
+            assert b"\r" not in markdown
+            assert note.read("文字.md") == z.read("1/document.md") == markdown
+            print("Markdown bytes match across single, note and batch downloads.")
             assert "assets/1.png" in note.namelist()
             assert not any(n.endswith(".json") for n in note.namelist())
         edit = {"text": "已核对 52347", "revision": 0}

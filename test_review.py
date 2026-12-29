@@ -87,8 +87,8 @@ class ReviewTests(unittest.TestCase):
         (assets / "page-2.jpg").write_bytes(b"page")
         (assets / "3.png").write_bytes(b"removed")
         (self.out / "report.json").write_text("{}", encoding="utf-8")
-        body = "# 笔记\n![图](assets/page-2.jpg)\n![other](../report.json)"
-        (self.out / "document.md").write_text(body, encoding="utf-8")
+        body = "# 笔记\r\n![图](assets/page-2.jpg)\r\n![other](../report.json)"
+        (self.out / "document.md").write_bytes(body.encode("utf-8"))
         item = {"ok": True, "name": "笔记.pdf", "folder": "1"}
         job = {"done": True, "items": [item, {"ok": False, "folder": "2"}]}
         with (
@@ -104,6 +104,7 @@ class ReviewTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(note.content)) as z:
                 self.assertEqual(set(z.namelist()), {"笔记.md", "assets/page-2.jpg"})
                 self.assertEqual(z.read("笔记.md").decode(), body)
+                self.assertEqual(z.read("笔记.md"), c.get(base + "document.md").content)
             item["includeImages"] = False
             with zipfile.ZipFile(io.BytesIO(c.get(base + "note.zip").content)) as z:
                 self.assertEqual(z.namelist(), ["笔记.md"])
