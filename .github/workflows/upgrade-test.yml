@@ -10,6 +10,7 @@ on:
       - 'packaging-app/upgrade.cjs'
       - 'packaging-app/first-run.cjs'
       - 'smoke-reconnect.cjs'
+      - 'smoke-proofread.cjs'
 
 permissions:
   contents: read
@@ -35,11 +36,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v0.4.0-beta.1 --repo "$env:GITHUB_REPOSITORY" --pattern DocuMind-Windows-x64-Setup.exe --dir old
-      - name: Get the tested Beta 2 build 14 from 36f1167
+      - name: Get the tested RC1 build 15 from cdcd99b
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52558500623
+          run-id: 52565410417
           name: DocuMind-Windows
           path: new
       - name: Verify both exact installers
@@ -47,7 +48,7 @@ jobs:
           $old = (Get-FileHash old/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           $new = (Get-FileHash new/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           if ($old -ne '7b6efb6609c1becd00be3fdf4ee70fbf2a6b9a1b72170fa99fed5f0f3da6597d') { throw "Unexpected Beta 1 installer" }
-          if ($new -ne '5b51ebcc7be570a40097d1ab1fd48dfa66a0fa08aad83f410f0a7be0bd7744e4') { throw "Unexpected Beta 2 installer" }
+          if ($new -ne '7c6c3afa1ee0905a369632c6c94834bcbd398208528802e716cfaca977c75932') { throw "Unexpected RC1 installer" }
           Write-Host "Verified $old and $new"
       - run: python -m pip install httpx psutil pymupdf==1.26.7 openpyxl python-pptx Pillow langdetect==1.0.9
       - run: npm ci --ignore-scripts

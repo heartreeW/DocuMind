@@ -45,12 +45,13 @@ def run_phase(exe, port, folder, phase):
                 check=True,
                 timeout=180,
             )
-            subprocess.run(
-                ["node", Path(__file__).resolve().parents[1] / "smoke-reconnect.cjs"],
-                env=dict(os.environ, DOCUMIND_PORT=str(port)),
-                check=True,
-                timeout=180,
-            )
+            for smoke in ("smoke-proofread.cjs", "smoke-reconnect.cjs"):
+                subprocess.run(
+                    ["node", Path(__file__).resolve().parents[1] / smoke],
+                    env=dict(os.environ, DOCUMIND_PORT=str(port)),
+                    check=True,
+                    timeout=180,
+                )
     finally:
         server.terminate()
         server.wait(timeout=20)
