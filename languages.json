@@ -2222,14 +2222,23 @@
     "Diese Notiz bleibt nur in diesem Tab. Vor dem Schließen herunterladen.",
     "筆記僅保留在此頁面，關閉前請下載。"
   ],
+  "mdOnly": [
+    "仅下载 MD",
+    "MD only",
+    "MD のみ",
+    "MD seul",
+    "Solo MD",
+    "Nur MD",
+    "僅下載 MD"
+  ],
   "assetsHint": [
-    "复制或下载 MD 只包含图片链接。下载图文包并解压，即可将本篇笔记与图片一起使用。",
-    "Copy and MD keep image links only. For this note and its images, download MD + images and unzip it.",
-    "コピーと MD は画像リンクのみです。画像付きで保存した ZIP を展開してください。",
-    "Le MD seul contient des liens vers les images. Décompressez le ZIP « MD + images » pour garder cette note avec ses images.",
-    "Il file MD contiene solo link. Per conservare questa nota con le immagini estrai lo ZIP «MD + immagini».",
-    "Kopie und MD enthalten nur Bildverweise. Für diese Notiz mit Bildern das Archiv „MD + Bilder“ entpacken.",
-    "複製或下載 MD 只包含圖片連結。下載圖文包並解壓縮，即可將這篇筆記與圖片一起使用。"
+    "要保留图片，请下载图文包。回到首页，选择这个 ZIP 就能继续编辑，无需解压。复制或仅下载 MD 只保留图片链接。",
+    "Choose MD + images to keep the pictures. Open the ZIP directly from the home page to edit again. Copy and MD only keep image links.",
+    "画像も残すには「画像付きで保存」を選びます。ZIP は展開せずにホームから開いて編集できます。コピーと MD のみの場合は画像のリンクだけが残ります。",
+    "Choisissez « MD + images » pour conserver les images. Ouvrez le ZIP directement depuis l’accueil pour continuer à modifier la note. La copie et le MD seul ne gardent que les liens.",
+    "Scegli «MD + immagini» per salvare le immagini. Riapri lo ZIP dalla pagina iniziale senza estrarlo. La copia e il solo MD conservano solo i link.",
+    "Mit „MD + Bilder“ bleiben die Bilder erhalten. Öffne die ZIP-Datei direkt auf der Startseite, um weiterzuarbeiten. Kopieren und „Nur MD“ übernehmen nur die Bildlinks.",
+    "要保留圖片，請下載圖文包。回到首頁，直接選擇這個 ZIP 就能繼續編輯，無需解壓縮。複製或僅下載 MD 只保留圖片連結。"
   ],
   "portable": [
     "下载图文包",

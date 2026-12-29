@@ -1,4 +1,5 @@
 import base64
+import io
 import ipaddress
 import json
 import re
@@ -136,6 +137,30 @@ def spaced_line(image, quad, text):
     return "".join(result)
 
 
+def reread_strip(image, bounds, expected):
+    """Confirm a disputed boundary twice without changing identifiers."""
+    left, top, right, bottom = bounds
+    height = bottom - top
+    if not 14 <= height <= 256 or right - left > 32 * height:
+        return None
+    for ratio in (0.13, 0.25):
+        pad = round(height * ratio)
+        if min(left, top, image.width - right, image.height - bottom) < pad:
+            return None
+        region = image.crop((left - pad, top - pad, right + pad, bottom + pad))
+        buf = io.BytesIO()
+        region.convert("RGB").save(buf, "PNG")
+        try:
+            predictions, _ = windows_ocr()(buf.getvalue(), use_det=False, use_cls=False)
+            ((result, score),) = predictions
+            if result != expected or not score >= 0.96:
+                return None
+        except Exception:  # noqa: BLE001
+            # An optional recognition-only pass must not lose the first result.
+            return None
+    return expected
+
+
 def single_line(image, rows):
     """Join adjacent Latin detections only when the whole image is one text strip."""
     if not 2 <= len(rows) <= 6 or image.width < 2 * image.height:
@@ -143,7 +168,9 @@ def single_line(image, rows):
     parts = []
     for quad, text in rows:
         word = text.strip()
-        if not re.fullmatch(r"[A-Za-z0-9]+(?:[.,][0-9]+%?)?(?: [A-Za-z0-9]+)*", word):
+        if not re.fullmatch(
+            r"(?:; )?[A-Za-z0-9]+(?:[.,][0-9]+%?)?(?: [A-Za-z0-9]+)*", word
+        ):
             return None
         xs, ys = zip(*quad)
         h = max(ys) - min(ys)
@@ -160,11 +187,30 @@ def single_line(image, rows):
     overlap = min(p[3] for p in parts) - max(p[2] for p in parts)
     if min(heights) < 0.48 * max(heights) or overlap < 0.8 * min(heights):
         return None
+    if parts[0][4].startswith(";"):
+        return None
+    words = [parts[0][4]]
+    retry = False
     for a, b in pairwise(parts):
-        if not -0.25 * height <= b[0] - a[1] <= 1.1 * height:
+        gap = b[0] - a[1]
+        if not -0.65 * height <= gap <= 1.1 * height:
             return None
         if a[4][-1].isdigit() and b[4][0].isdigit():
             return None
+        word = b[4]
+        if gap < -0.25 * height:
+            retry = True
+            # A wide overlap can duplicate the last glyph of the left word.
+            # Only propose a change at this seam, never within a code or number.
+            if (
+                re.fullmatch(r"[A-Za-z]+", a[4])
+                and re.match(r"[A-Za-z;] [A-Za-z]{2}", word)
+                and (word[0] == ";" or word[0].lower() == a[4][-1].lower())
+            ):
+                word = word[2:]
+        if word.startswith(";"):
+            return None
+        words.append(word)
     # Decline multi-line images, rules, drawings and large column gutters,
     # even if the detector did not return boxes for them.
     ink = image.convert("L").point([255] * 150 + [0] * 106)
@@ -182,6 +228,25 @@ def single_line(image, rows):
     columns, scanlines = ink.getprojection()
     if not all(scanlines[top:bottom]):
         return None
+    if retry:
+        # Every seam needs a separate, visible gap close to the box boundary.
+        gaps = re.compile(b"\x00+").finditer(bytes(columns), left, right)
+        for a, b in pairwise(parts):
+            center = (a[1] + b[0]) / 2
+            for gap in gaps:
+                if gap.end() - gap.start() < height * 0.22:
+                    continue
+                if (gap.start() + gap.end()) / 2 < center - height * 0.65:
+                    continue
+                if (
+                    (gap.start() + gap.end()) / 2 > center + height * 0.65
+                    or gap.end() - gap.start() > height * 1.6
+                ):
+                    return None
+                break
+            else:
+                return None
+        return reread_strip(image, bounds, " ".join(words))
     for a, b in pairwise(parts):
         center = round((a[1] + b[0]) / 2)
         if not left < center < right:
@@ -193,7 +258,7 @@ def single_line(image, rows):
             end += 1
         if not 0.16 * height <= end - start <= 1.6 * height:
             return None
-    return " ".join(p[4] for p in parts)
+    return " ".join(words)
 
 
 def recognize(cfg, path, prompt=None, *, layout=None):

@@ -1,8 +1,10 @@
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
 import httpx
-from provider import endpoint, recognize, BASES
+
+from provider import BASES, endpoint, recognize
 
 
 class ProviderTests(unittest.TestCase):
@@ -15,11 +17,11 @@ class ProviderTests(unittest.TestCase):
             "https://user@example.org",
         ]:
             with self.assertRaises(ValueError):
-                endpoint(dict(provider="custom", base=url))
+                endpoint({"provider": "custom", "base": url})
         with self.assertRaises(ValueError):
-            endpoint(dict(provider="loopback", base="http://localhost:8765"))
+            endpoint({"provider": "loopback", "base": "http://localhost:8765"})
         self.assertEqual(
-            endpoint(dict(provider="loopback", base="http://localhost:11434"))[0],
+            endpoint({"provider": "loopback", "base": "http://localhost:11434"})[0],
             "http://127.0.0.1:11434/v1",
         )
 
@@ -31,17 +33,17 @@ class ProviderTests(unittest.TestCase):
     def test_adapters(self, send, dns):
         for p in [*BASES, "loopback", "cloudflare", "custom"]:
             with self.subTest(p=p):
-                cfg = dict(
-                    provider=p,
-                    model="test-model",
-                    key="example",
-                    account="a" * 32,
-                    base="http://localhost:1234/v1"
+                cfg = {
+                    "provider": p,
+                    "model": "test-model",
+                    "key": "example",
+                    "account": "a" * 32,
+                    "base": "http://localhost:1234/v1"
                     if p == "loopback"
                     else "https://example.org/v1",
-                )
+                }
                 reply = (
-                    {"content": [dict(type="text", text="OK")]}
+                    {"content": [{"type": "text", "text": "OK"}]}
                     if p == "claude"
                     else {"choices": [{"message": {"content": "OK"}}]}
                 )

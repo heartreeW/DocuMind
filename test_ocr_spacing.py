@@ -48,6 +48,45 @@ class SpacingTests(unittest.TestCase):
         ImageDraw.Draw(image).line((15, 80, 260, 80), fill=0)
         self.assertIsNone(single_line(image, rows))
 
+    def overlapping(self):
+        image, rows = self.strip()
+        # Left and right detections each extend into the neighbouring word.
+        return image, [
+            ([(88, 30), (197, 30), (197, 60), (88, 60)], "H Station"),
+            ([(20, 30), (106, 30), (106, 60), (20, 60)], rows[1][1]),
+        ]
+
+    @patch("provider.windows_ocr")
+    def test_overlapping_words_require_two_agreeing_reads(self, factory):
+        image, rows = self.overlapping()
+        engine = factory.return_value
+        ok = ([["North Station", 0.99]], None)
+        engine.side_effect = [ok, ok]
+        self.assertEqual(single_line(image, rows), "North Station")
+        self.assertEqual(engine.call_count, 2)
+        first, second = engine.call_args_list
+        self.assertNotEqual(first.args[0], second.args[0])
+        self.assertEqual(first.kwargs, {"use_det": False, "use_cls": False})
+        for other in [
+            ([["North Station", 0.5]], None),
+            ([["North H Station", 0.99]], None),
+            (None, None),
+            RuntimeError("optional pass failed"),
+        ]:
+            engine.side_effect = [ok, other]
+            self.assertIsNone(single_line(image, rows))
+
+    @patch("provider.windows_ocr")
+    def test_overlap_keeps_identifiers_and_requires_clear_word_gap(self, factory):
+        image, rows = self.overlapping()
+        rows[0] = (rows[0][0], "Room302")
+        factory.return_value.return_value = ([["North Ro0m302", 0.999]], None)
+        self.assertIsNone(single_line(image, rows))
+        factory.return_value.reset_mock()
+        ImageDraw.Draw(image).rectangle((90, 36, 130, 50), fill=0)
+        self.assertIsNone(single_line(image, rows))
+        factory.return_value.assert_not_called()
+
     def setUp(self):
         self.quad = [[0, 0], [400, 0], [400, 56], [0, 56]]
 

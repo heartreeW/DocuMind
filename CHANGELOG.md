@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.4.0-rc.2 (build 16)
+
+- Highlight the ZIP download when a conversion includes pictures. Reopen a single-note ZIP directly on the home page. Plain Markdown remains available separately.
+- On Windows, recheck overlapping English detections on isolated lines using two crops. Keep the original reading if the checks disagree, including any change to digits.
+
 ### 0.4.0-rc.1 (build 15)
 
 - On Windows, read adjacent OCR boxes left to right on isolated horizontal English lines. Keep the original segmentation when the image shows additional ink, multiple rows or a wide gap.

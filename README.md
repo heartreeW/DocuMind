@@ -7,7 +7,7 @@
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-**Testing 0.4.0-rc.1 (build 15).** This branch contains a release candidate. The public download below still points to Beta 1. On Windows, short single-line English images can now retain word order across OCR boxes. Review mixed letters and digits against the image before changing them.
+**Testing 0.4.0-rc.2 (build 16).** The public download is still Beta 1. For results with images, choose **MD + images** and reopen the ZIP from the home page. On Windows, overlapping English words on a single line get two extra OCR checks. Please verify ambiguous letters and digits against the image.
 
 ## Install v0.4.0-beta.1
 

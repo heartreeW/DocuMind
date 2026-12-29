@@ -209,7 +209,7 @@ try:
         # Record strict matches independently of whether conversion succeeded.
         exact = check_english(c)
         if sys.platform == "win32":
-            assert exact >= 97, "Below the build 14 RapidOCR baseline"
+            assert exact >= 131, "Below the RC1 RapidOCR baseline"
         subprocess.run(
             [
                 sys.executable,

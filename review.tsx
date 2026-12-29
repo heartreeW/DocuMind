@@ -301,22 +301,22 @@ export default function Review({
           </button>
         ) : (
           <a
-            className="small"
+            className={hasAssets ? "small" : "primary"}
             href={url + "document.md"}
             download={name.replace(/\.[^.]+$/, "") + ".md"}
           >
             <Download />
-            {t("下载 MD")}
+            {t(hasAssets ? "mdOnly" : "下载 MD")}
           </a>
         )}
         {hasAssets && !dirty && (
-          <a className="small" href={url + "note.zip"}>
+          <a className="primary" href={url + "note.zip"}>
             <Download />
             {t("portable")}
           </a>
         )}
       </div>
-      {hasAssets && <p className="assetHint">{t("assetsHint")}</p>}
+      {hasAssets && !dirty && <p className="assetHint">{t("assetsHint")}</p>}
       {problem && <div role="alert">{t(problem)}</div>}
       {images.some((im) => im.localError === "localOcrFailed") && (
         <p className="warn" role="alert">
