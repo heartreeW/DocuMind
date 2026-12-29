@@ -1,7 +1,12 @@
+import { saveFolder, foldersAvailable } from "./folder";
 import {
   linkedPictures,
   missingPictures,
-  importNote,
+  readTextNote,
+  maxText,
+  maxImages,
+  noteLimit,
+  MiB,
   exportNote,
   type Pictures,
 } from "./pictures";
@@ -19,6 +24,7 @@ import {
 } from "react";
 import {
   ArrowRight,
+  FolderDown,
   Undo2,
   Redo2,
   Columns2,
@@ -41,23 +47,9 @@ import {
 } from "lucide-react";
 
 type Translate = (key: string) => string;
-const maxText = 1024 * 1024;
+export { readTextNote } from "./portable";
 const accept =
   ".pdf,.docx,.xlsx,.pptx,.jpeg,.png,.jpg,.webp,.md,.markdown,.txt,.zip";
-
-export async function readTextNote(file: File): Promise<Note> {
-  if (/\.zip$/i.test(file.name)) return importNote(file);
-  if (!/\.(md|markdown|txt)$/i.test(file.name) || file.size > maxText)
-    throw Error("textLimit");
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(
-    await file.arrayBuffer(),
-  );
-  if (text.includes("\0")) throw Error("textLimit");
-  return {
-    name: file.name.replace(/\.[^.]+$/, ""),
-    text: text.replace(/\r\n?/g, "\n"),
-  };
-}
 
 export function QuickStart({
   t,
@@ -381,7 +373,33 @@ export function Writer({
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures);
   const [visual, switchView] = useState(false);
+  const [forcePreview, enablePreview] = useState(false);
+  const paused =
+    !visual &&
+    !forcePreview &&
+    md.length > MiB / 3 &&
+    new Blob([md]).size > MiB;
   const [notice, announce] = useState("");
+  const [savedFolder, setSavedFolder] = useState("");
+  async function saveCopy() {
+    if (!md || exporting) return;
+    const reason = noteLimit(md, pictures);
+    if (reason || missing.length) return fail(reason || "backupMissing");
+    writing(true);
+    fail("");
+    setSavedFolder("");
+    announce("");
+    try {
+      const path = await saveFolder(file, md, pictures);
+      setSavedFolder(path);
+      setDirty(false);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError"))
+        fail("folderSaveFail");
+    } finally {
+      writing(false);
+    }
+  }
   const history = useRef<{ back: string[]; forward: string[]; group?: object }>(
     { back: [], forward: [] },
   ).current;
@@ -412,15 +430,13 @@ export function Writer({
       100 * 1024 * 1024
     )
       return fail("pictureLimit");
+    if (Object.keys(all).length > maxImages) return fail("bundleLimit");
     fail("");
     store(all);
     draft.save(name, md, all);
   }
   const file =
-    (name.trim() || md.match(/^#{1,6}[ \t]+(.+)$/m)?.[1] || "DocuMind")
-      .replace(/[\\/:*?"<>|\x00-\x1f]/g, "-")
-      .replace(/\.md$/i, "")
-      .slice(0, 110) || "DocuMind";
+    name.trim() || md.match(/^#{1,6}[ \t]+(.+)$/m)?.[1] || "DocuMind";
   // Limit the session history by both edit count and total source size.
   // Image blobs stay in the note until closed; exports only use current links.
   function change(v: string, group?: object, all = pictures) {
@@ -438,6 +454,7 @@ export function Writer({
     history.group = group;
     history.forward = [];
     announce("");
+    setSavedFolder("");
     set(v);
     draft.save(name, v, all);
   }
@@ -448,17 +465,22 @@ export function Writer({
     (redo ? history.back : history.forward).push(md);
     history.group = undefined;
     announce("");
+    setSavedFolder("");
     set(target);
     draft.save(name, target);
   }
   async function download() {
     if (!md || exporting) return;
     if (missing.length && !confirm(t("partialNote"))) return;
+    const reason = noteLimit(md, pictures);
+    if (reason && !confirm(t(reason) + " " + t("rawCopy"))) return;
     writing(true);
     fail("");
     try {
-      await exportNote(file, md, pictures);
-      setDirty(false);
+      await exportNote(file, md, pictures, !!reason);
+      // A browser download may still be cancelled in the Save dialog.
+      // Only a verified folder write can clear an unsaved draft warning.
+      announce("downloadStarted");
     } catch {
       fail("saveError");
     } finally {
@@ -506,6 +528,7 @@ export function Writer({
     const inserted =
       (before && !before.endsWith("\n") ? "\n\n" : "") + links + "\n\n";
     const result = before + inserted + after;
+    if (Object.keys(all).length > maxImages) return fail("bundleLimit");
     fail("");
     store(all);
     change(result, undefined, all);
@@ -528,11 +551,23 @@ export function Writer({
           placeholder={t("fileName")}
           value={name}
           onChange={(e) => {
+            setSavedFolder("");
+            announce("");
             rename(e.target.value);
             draft.save(e.target.value, md);
           }}
         />
         <CopyMarkdown text={md} t={t} />
+        {foldersAvailable && (
+          <button
+            className="small"
+            disabled={!md || exporting}
+            onClick={saveCopy}
+          >
+            <FolderDown />
+            {t("saveFolder")}
+          </button>
+        )}
         <button
           className="primary"
           disabled={!md || exporting}
@@ -543,6 +578,16 @@ export function Writer({
         </button>
       </div>
       {draft.controls(t, name, md)}
+      {notice && (
+        <small className="folderResult" role="status">
+          {t(notice)}
+        </small>
+      )}
+      {savedFolder && (
+        <small className="folderResult" role="status">
+          {t("folderSaved")} {savedFolder}
+        </small>
+      )}
       {!!missing.length && (
         <div className="repairPics" role="status">
           <div>
@@ -601,7 +646,7 @@ export function Writer({
           </button>
           <button
             type="button"
-            disabled={exporting}
+            disabled={exporting || paused}
             aria-pressed={visual}
             onClick={() => switchView(true)}
           >
@@ -633,7 +678,7 @@ export function Writer({
           </button>
         </div>
       </div>
-      {notice && <small role="status">{t(notice)}</small>}
+
       <div className={visual ? "writeGrid visualGrid" : "writeGrid"}>
         {!visual && (
           <div>
@@ -730,7 +775,14 @@ export function Writer({
               }
             }}
           >
-            {md || visual ? (
+            {paused ? (
+              <div className="previewNotice">
+                <p>{t("previewPaused")}</p>
+                <button className="small" onClick={() => enablePreview(true)}>
+                  {t("预览")}
+                </button>
+              </div>
+            ) : md || visual ? (
               <Preview
                 key={visual ? "visual" : "split"}
                 visual={visual}

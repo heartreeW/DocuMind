@@ -5,6 +5,7 @@ import {
   markEditable,
   VisualSpan,
   VisualTable,
+  focusAfterRender,
 } from "./visual";
 import {
   createContext,
@@ -165,7 +166,7 @@ export default function Preview({
           change,
           focus: (active: boolean) => freeze(active ? text : null),
           append: () =>
-            requestAnimationFrame(() =>
+            focusAfterRender(() =>
               root.current?.querySelector<HTMLElement>(".newBlock")?.focus(),
             ),
         }

@@ -1828,3 +1828,55 @@ nav {
     margin-left: auto;
   }
 }
+.shelfFiles,
+.backupRow,
+.previewNotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.shelfFiles {
+  margin-left: auto;
+}
+.shelfFiles button {
+  color: #4656b3;
+  font-size: 13px;
+}
+.shelfFiles svg {
+  width: 16px;
+  height: 16px;
+}
+.backupRow {
+  justify-content: space-between;
+}
+.backupRow button:last-child:not(:first-child) {
+  color: #a03939;
+}
+.transferResult,
+.folderResult,
+.previewNotice {
+  display: block;
+  flex-basis: 100%;
+  color: #326557;
+  padding: 10px 13px;
+  background: #f1f8f5;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.transferResult.warn {
+  color: #9e382a;
+  background: #fff4ef;
+}
+.previewNotice {
+  color: #45557e;
+  background: #f3f6ff;
+}
+@media (max-width: 600px) {
+  .shelfFiles {
+    margin-left: 0;
+  }
+  .quickActions .small {
+    white-space: normal;
+  }
+}

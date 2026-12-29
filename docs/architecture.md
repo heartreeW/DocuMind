@@ -8,7 +8,10 @@ FastAPI serves the Vite build and API on 127.0.0.1. The desktop app uses port 87
 | [quick.tsx](../quick.tsx) | Local quick start, shared Markdown editor controls and preview |
 | [preview.tsx](../preview.tsx) | Deferred Markdown preview, tasks and inline pictures |
 | [visual.tsx](../visual.tsx) | Visual note editing of literal text ranges and regular GFM tables |
-| [pictures.tsx](../pictures.tsx) | Browser-local pictures, portable ZIP export and on-demand local OCR |
+| [pictures.tsx](../pictures.tsx) | Browser-local pictures and on-demand local OCR |
+| [portable.ts](../portable.ts) | Shared text and single-note ZIP limits, validation and export |
+| [backup.ts](../backup.ts) | Checked draft archives and copy-only recovery |
+| [folder.ts](../folder.ts) | User-selected local folders and verified snapshots |
 | [clipboard.ts](../clipboard.ts) | Optional formatting for pasted selections using an inert HTML fragment |
 | [drafts.tsx](../drafts.tsx) | Browser-local note drafts with revision checks and recovery |
 | [notes.tsx](../notes.tsx) | Offline text editor bundled by `npm run notes` |

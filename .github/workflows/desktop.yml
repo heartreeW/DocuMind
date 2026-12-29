@@ -25,6 +25,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run check
+      - run: node test-portable.cjs
       - run: npm run build
       - if: runner.os == 'macOS'
         run: npm run notes

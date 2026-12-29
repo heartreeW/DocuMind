@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reopen UTF-8 notes up to 10 MiB and portable bundles with up to 1,000 images. Pause initial preview for long notes and warn before exporting beyond the supported limits.
+- Back up all or filtered drafts as a ZIP of standard Markdown folders. Verify the files and import as new drafts, preserving stars and pictures.
+- Save verified folder copies and reopen them in browsers with local folder access. Prevent delayed focus changes from interrupting the next visual edit.
+
 - Edit text, headings, tasks and table cells directly in notes. Append blocks or expand regular Markdown tables. Keep code and complex markup in split view.
 - Undo and redo recent note edits during the current session. Search local drafts by title and body, pin favorites and protect images during concurrent changes to a draft.
 

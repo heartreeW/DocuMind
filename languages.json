@@ -1989,13 +1989,13 @@
     "選好檔案後自動在本機轉換。也可以直接貼上文字或螢幕截圖。"
   ],
   "quickLimit": [
-    "每批最多 20 个文件，单个 30 MB。MD 或 TXT 每次一个，最大 1 MB。",
-    "Up to 20 files, 30 MB each. Open one MD or TXT at a time, up to 1 MB.",
-    "最大20件、各30 MB。MD・TXT は1件ずつ、最大1 MB。",
-    "20 fichiers de 30 Mo max. chacun. Un seul MD ou TXT de 1 Mo max.",
-    "Fino a 20 file da 30 MB ciascuno. Un MD o TXT alla volta, fino a 1 MB.",
-    "Bis zu 20 Dateien à 30 MB. MD oder TXT einzeln bis 1 MB.",
-    "每批最多 20 個檔案，單檔 30 MB。MD 或 TXT 每次一個，最大 1 MB。"
+    "每批最多 20 个文件，单个 30 MB。MD 或 TXT 每次一个，最大 10 MB。",
+    "Up to 20 files, 30 MB each. Open one MD or TXT at a time, up to 10 MB.",
+    "最大20件、各30 MB。MD・TXT は1件ずつ、最大10 MB。",
+    "20 fichiers de 30 Mo max. chacun. Un seul MD ou TXT de 10 Mo max.",
+    "Fino a 20 file da 30 MB ciascuno. Un MD o TXT alla volta, fino a 10 MB.",
+    "Bis zu 20 Dateien à 30 MB. MD oder TXT einzeln bis 10 MB.",
+    "每批最多 20 個檔案，單檔 30 MB。MD 或 TXT 每次一個，最大 10 MB。"
   ],
   "writeNow": [
     "写点东西",
@@ -2025,13 +2025,13 @@
     "貼上文字或表格。用按鈕加標題、粗體或清單，邊寫邊預覽。"
   ],
   "textLimit": [
-    "请使用不超过 1 MB 的 UTF-8 文本。",
-    "Use UTF-8 text up to 1 MB.",
-    "1 MB 以下の UTF-8 テキストを使用してください。",
-    "Le texte doit être en UTF-8 et limité à 1 Mo.",
-    "Usa testo UTF-8 fino a 1 MB.",
-    "UTF-8-Text bis 1 MB verwenden.",
-    "請使用不超過 1 MB 的 UTF-8 文字。"
+    "请使用不超过 10 MB 的 UTF-8 文本。",
+    "Use UTF-8 text up to 10 MB.",
+    "10 MB 以下の UTF-8 テキストを使用してください。",
+    "Le texte doit être en UTF-8 et limité à 10 Mo.",
+    "Usa testo UTF-8 fino a 10 MB.",
+    "UTF-8-Text bis 10 MB verwenden.",
+    "請使用不超過 10 MB 的 UTF-8 文字。"
   ],
   "oneText": [
     "一次只能打开一份笔记（MD、TXT 或图文包）。",
@@ -2403,13 +2403,13 @@
     "收起"
   ],
   "badBundle": [
-    "请选择 DocuMind 导出的单篇图文包。完整任务 ZIP 请先解压。",
-    "Open a single DocuMind note ZIP. Extract full task archives first.",
-    "DocuMind のノート単体の ZIP を選択してください。全体 ZIP は先に展開してください。",
-    "Choisissez le ZIP d’une seule note DocuMind. Décompressez d’abord les archives complètes.",
-    "Scegli lo ZIP di una singola nota DocuMind. Estrai prima gli archivi completi.",
-    "Einzelnes DocuMind-Notizarchiv auswählen. Vollständige Aufträge zuerst entpacken.",
-    "請選擇 DocuMind 匯出的單篇圖文包。完整任務 ZIP 請先解壓縮。"
+    "单篇图文包请选原始 ZIP。草稿备份请点“导入备份”，完整任务包请先解压。",
+    "Choose the original single-note ZIP. Use Import backup for drafts. Extract batch archives first.",
+    "単体ノートの ZIP を選択してください。下書きはバックアップから読み込み、一括 ZIP は先に展開してください。",
+    "Choisissez le ZIP original d’une note. Importez les sauvegardes séparément et décompressez les lots.",
+    "Seleziona lo ZIP originale di una nota. Importa i backup separatamente ed estrai prima gli archivi multipli.",
+    "Original-ZIP einer Notiz auswählen. Sicherungen separat importieren und Sammlungen zuerst entpacken.",
+    "請選單篇筆記的原始 ZIP。草稿備份請點「匯入備份」，批次檔案請先解壓縮。"
   ],
   "makeNote": [
     "转为笔记",
@@ -2653,5 +2653,176 @@
     "Paragrafo",
     "Absatz",
     "段落"
+  ],
+  "bundleLimit": [
+    "单篇最多 1000 张图片，图文合计 110 MB。",
+    "Up to 1,000 images and 110 MB per note including text.",
+    "1件につき画像1000枚、本文を含め110 MBまで。",
+    "1 000 images et 110 Mo par note, texte compris.",
+    "Fino a 1000 immagini e 110 MB per nota, testo incluso.",
+    "Maximal 1.000 Bilder und 110 MB je Notiz inklusive Text.",
+    "單篇最多 1000 張圖片，圖文合計 110 MB。"
+  ],
+  "rawCopy": [
+    "仍可下载原始副本，但本应用无法重新打开。继续吗？",
+    "You can download a copy, but DocuMind cannot reopen it. Continue?",
+    "保存できますが、DocuMind で再度開けません。続けますか？",
+    "La copie ne pourra pas être rouverte dans DocuMind. Continuer ?",
+    "DocuMind non potrà riaprire questa copia. Continuare?",
+    "DocuMind kann die Kopie nicht wieder öffnen. Trotzdem speichern?",
+    "仍可下載原始副本，但本程式無法重新開啟。繼續嗎？"
+  ],
+  "previewPaused": [
+    "长文已暂停预览，仍可编辑和下载。",
+    "Preview paused for a long note. Editing and download are available.",
+    "長文のためプレビューを停止しました。編集と保存は可能です。",
+    "Aperçu suspendu pour cette longue note. Vous pouvez modifier et télécharger.",
+    "Anteprima sospesa per questa nota lunga. Modifica e download disponibili.",
+    "Vorschau für lange Notiz pausiert. Bearbeiten und Herunterladen sind möglich.",
+    "長文已暫停預覽，仍可編輯與下載。"
+  ],
+  "backupDrafts": [
+    "备份当前列表",
+    "Back up listed drafts",
+    "表示中の下書きを保存",
+    "Sauvegarder la liste",
+    "Salva elenco di bozze",
+    "Angezeigte Entwürfe sichern",
+    "備份目前清單"
+  ],
+  "importBackup": [
+    "导入备份",
+    "Import backup",
+    "バックアップを読み込む",
+    "Importer une sauvegarde",
+    "Importa backup",
+    "Sicherung importieren",
+    "匯入備份"
+  ],
+  "backupConfirm": [
+    "将 {n} 篇草稿和原图下载为未加密的 ZIP。请妥善保存。继续吗？",
+    "Download {n} drafts and their images as an unencrypted ZIP? Store it privately.",
+    "下書き {n} 件と画像を暗号化されていない ZIP に保存しますか？大切に保管してください。",
+    "Télécharger {n} brouillons et leurs images dans un ZIP non chiffré ? Gardez-le en lieu sûr.",
+    "Scaricare {n} bozze con immagini in uno ZIP non cifrato? Conservalo al sicuro.",
+    "{n} Entwürfe mit Bildern als unverschlüsselte ZIP herunterladen? Bitte sicher aufbewahren.",
+    "將 {n} 篇草稿與原圖下載為未加密的 ZIP。請妥善保存。繼續嗎？"
+  ],
+  "backupDone": [
+    "已请求下载 {n} 篇草稿，请检查浏览器下载记录。",
+    "Download requested for {n} drafts. Check your downloads.",
+    "下書き {n} 件のダウンロード履歴をご確認ください。",
+    "Vérifiez le téléchargement de {n} brouillons.",
+    "Controlla il download di {n} bozze.",
+    "Download für {n} Entwürfe angefordert. Downloads prüfen.",
+    "已要求下載 {n} 篇草稿，請檢查下載紀錄。"
+  ],
+  "restoreConfirm": [
+    "将 {n} 篇笔记作为新草稿保存在此浏览器中，保留已有草稿。继续吗？",
+    "Add {n} new drafts to this browser? Existing drafts will be kept.",
+    "このブラウザに {n} 件を新規保存しますか？既存の下書きは残ります。",
+    "Ajouter {n} brouillons dans ce navigateur en conservant les brouillons existants ?",
+    "Aggiungere {n} bozze in questo browser mantenendo quelle esistenti?",
+    "{n} neue Entwürfe in diesem Browser hinzufügen? Vorhandene bleiben erhalten.",
+    "將 {n} 篇筆記以新草稿儲存於此瀏覽器，保留現有草稿。繼續嗎？"
+  ],
+  "restoreDone": [
+    "已恢复 {n} 篇新草稿。",
+    "Restored {n} new drafts.",
+    "下書きを {n} 件復元しました。",
+    "{n} brouillons restaurés.",
+    "Ripristinate {n} bozze.",
+    "{n} Entwürfe wiederhergestellt.",
+    "已還原 {n} 篇新草稿。"
+  ],
+  "backupInvalid": [
+    "无法验证备份。请使用原始草稿备份 ZIP，单篇笔记请用“打开文件”。",
+    "Invalid backup. Choose an original draft backup ZIP. Open a single note with the file picker.",
+    "元のバックアップ ZIP を選択してください。単体ノートはファイルから開いてください。",
+    "Choisissez le ZIP de sauvegarde original. Ouvrez une note seule via le sélecteur de fichiers.",
+    "Seleziona lo ZIP di backup originale. Apri le singole note dal selettore file.",
+    "Originale Sicherungsdatei wählen. Einzelne Notizen über die Dateiauswahl öffnen.",
+    "無法驗證備份。請使用原始草稿備份 ZIP，單篇筆記請用檔案選擇器開啟。"
+  ],
+  "restoreFull": [
+    "恢复失败，请检查浏览器存储空间和权限。可解压备份读取原文与图片。",
+    "Restore failed. Check browser storage and permissions. Unzip to access the original notes and images.",
+    "復元失敗。容量と権限をご確認ください。ZIPを展開して本文と画像を読めます。",
+    "Vérifiez l’espace et les autorisations. Décompressez le ZIP pour lire les notes et les images.",
+    "Verifica lo spazio e i permessi. Estrai lo ZIP per leggere note e immagini.",
+    "Speicherplatz und Berechtigungen prüfen. ZIP für Text und Bilder entpacken.",
+    "還原失敗，請檢查瀏覽器儲存空間和權限。可解壓縮讀取原文與圖片。"
+  ],
+  "backupMissing": [
+    "有图片缺失，请先补回原图。",
+    "Relink missing images first.",
+    "先に不足画像を再リンクしてください。",
+    "Rétablissez les images manquantes.",
+    "Ricollega prima le immagini mancanti.",
+    "Fehlende Bilder zuerst neu verknüpfen.",
+    "有圖片遺失，請先補回原圖。"
+  ],
+  "backupLimit": [
+    "超过备份上限，请筛选后分批备份。每批最多 500 篇、4096 个文件、128 MB。",
+    "Filter and back up in batches of up to 500 drafts, 4,096 files and 128 MB.",
+    "絞り込んで分けて保存してください。上限は500件、4096ファイル、128 MBです。",
+    "Filtrez par lots de 500 brouillons, 4 096 fichiers et 128 Mo maximum.",
+    "Filtra per gruppi di massimo 500 bozze, 4096 file e 128 MB.",
+    "In Gruppen mit maximal 500 Entwürfen, 4096 Dateien und 128 MB sichern.",
+    "請篩選後分批備份。每批最多 500 篇、4096 個檔案、128 MB。"
+  ],
+  "saveFolder": [
+    "另存到文件夹",
+    "Save to folder",
+    "フォルダーに保存",
+    "Enregistrer dans un dossier",
+    "Salva in cartella",
+    "In Ordner speichern",
+    "另存至資料夾"
+  ],
+  "openFolder": [
+    "打开笔记文件夹",
+    "Open note folder",
+    "ノートフォルダーを開く",
+    "Ouvrir un dossier de note",
+    "Apri cartella nota",
+    "Notizordner öffnen",
+    "開啟筆記資料夾"
+  ],
+  "folderSaved": [
+    "已保存并核对副本",
+    "Copy saved and verified in",
+    "保存と確認が完了しました ",
+    "Copie enregistrée et vérifiée dans",
+    "Copia salvata e verificata in",
+    "Kopie gespeichert und geprüft in",
+    "已儲存並核對副本"
+  ],
+  "folderError": [
+    "请选择包含 note.md 的笔记文件夹并允许读取。",
+    "Choose a folder containing note.md and allow reading.",
+    "note.md を含むフォルダーを選び、読み取りを許可してください。",
+    "Sélectionnez un dossier contenant note.md et autorisez la lecture.",
+    "Seleziona una cartella con note.md e consenti la lettura.",
+    "Ordner mit note.md auswählen und Lesen erlauben.",
+    "請選擇含 note.md 的筆記資料夾並允許讀取。"
+  ],
+  "folderSaveFail": [
+    "未能核对完整副本，请下载备份并检查目标文件夹。",
+    "Could not verify the full copy. Download a backup and check the folder.",
+    "保存を確認できません。バックアップを取得し、フォルダーをご確認ください。",
+    "Copie non vérifiée. Téléchargez une sauvegarde et vérifiez le dossier.",
+    "Copia non verificata. Scarica un backup e controlla la cartella.",
+    "Kopie nicht bestätigt. Sicherung herunterladen und Ordner prüfen.",
+    "無法核對完整副本，請下載備份並檢查目標資料夾。"
+  ],
+  "downloadStarted": [
+    "已请求下载，请在关闭前确认文件已保存。",
+    "Download requested. Check the file before closing.",
+    "閉じる前にダウンロードしたファイルをご確認ください。",
+    "Vérifiez le téléchargement avant de fermer.",
+    "Verifica il download prima di chiudere.",
+    "Vor dem Schließen den Download prüfen.",
+    "已要求下載，關閉前請確認檔案已儲存。"
   ]
 }

@@ -1,6 +1,16 @@
 import { linkedPictures, pictureStore, type Pictures } from "./pictures";
 import { useEffect, useRef, useState } from "react";
-import { FolderClock, Trash2, Star, Search } from "lucide-react";
+import { backupDrafts, readBackup, restoreCopies, type Draft } from "./backup";
+import { foldersAvailable, openFolder } from "./folder";
+import {
+  FolderClock,
+  Trash2,
+  Star,
+  Search,
+  FolderOpen,
+  ArchiveRestore,
+  Archive,
+} from "lucide-react";
 
 type Translate = (key: string) => string;
 export type Note = {
@@ -10,14 +20,6 @@ export type Note = {
   fromResult?: boolean;
   pictures?: Pictures;
   draft?: { key: string; revision: string };
-};
-type Draft = {
-  starred?: boolean;
-  paths?: string[];
-  name: string;
-  text: string;
-  time: number;
-  revision: string;
 };
 const prefix = "documind.draft.v1.";
 const preference = "documind.autosave";
@@ -199,6 +201,63 @@ export function DraftShelf({
       fail(true);
     }
   }
+  const picker = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  const [result, status] = useState<{
+    key: string;
+    count?: number;
+    error?: boolean;
+  }>({ key: "" });
+  async function transfer(kind: "save" | "restore" | "folder", file?: File) {
+    if (working) return;
+    setWorking(true);
+    status({ key: "" });
+    try {
+      if (kind === "save") {
+        if (!confirm(t("backupConfirm").replace("{n}", String(visible.length))))
+          return;
+        await backupDrafts(visible, read);
+        status({ key: "backupDone", count: visible.length });
+      } else if (kind === "restore" && file) {
+        const copies = await readBackup(file);
+        if (!confirm(t("restoreConfirm").replace("{n}", String(copies.length))))
+          return;
+        await restoreCopies(copies, prefix).catch(() => {
+          throw Error("restoreFull");
+        });
+        reset();
+        notify();
+        status({ key: "restoreDone", count: copies.length });
+        requestAnimationFrame(() => {
+          if (details.current) details.current.open = true;
+        });
+      } else if (kind === "folder") {
+        open(await openFolder());
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      const msg = e instanceof Error ? e.message : "";
+      status({
+        error: true,
+        key: [
+          "draftChanged",
+          "backupMissing",
+          "backupLimit",
+          "restoreFull",
+          "bundleLimit",
+          "textLimit",
+        ].includes(msg)
+          ? msg
+          : kind === "folder"
+            ? "folderError"
+            : kind === "restore"
+              ? "backupInvalid"
+              : "saveError",
+      });
+    } finally {
+      setWorking(false);
+    }
+  }
   return (
     <div className="draftShelf">
       {showToggle && (
@@ -305,12 +364,56 @@ export function DraftShelf({
               </div>
             ))}
           </div>
-          {!filtered && list.length > 1 && (
-            <button className="small" onClick={() => remove(list)}>
-              {t("clearDrafts")}
+          <div className="backupRow">
+            <button
+              className="small"
+              disabled={working || !visible.length}
+              onClick={() => transfer("save")}
+            >
+              <Archive />
+              {t("backupDrafts")} ({visible.length})
             </button>
-          )}
+            {!filtered && list.length > 1 && (
+              <button className="small" onClick={() => remove(list)}>
+                {t("clearDrafts")}
+              </button>
+            )}
+          </div>
         </details>
+      )}
+      <div className="shelfFiles">
+        {foldersAvailable && (
+          <button disabled={working} onClick={() => transfer("folder")}>
+            <FolderOpen />
+            {t("openFolder")}
+          </button>
+        )}
+        <input
+          type="file"
+          hidden
+          className="backupInput"
+          accept=".zip"
+          ref={picker}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) transfer("restore", f);
+          }}
+        />
+        <button disabled={working} onClick={() => picker.current?.click()}>
+          <ArchiveRestore />
+          {t("importBackup")}
+        </button>
+      </div>
+      {(working || result.key) && (
+        <span
+          className={"transferResult" + (result.error ? " warn" : "")}
+          role="status"
+        >
+          {working
+            ? t("正在处理…")
+            : t(result.key).replace("{n}", String(result.count))}
+        </span>
       )}
     </div>
   );

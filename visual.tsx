@@ -18,6 +18,18 @@ import {
 } from "lucide-react";
 import type { Translate } from "./pictures";
 
+// Do not move the caret back if the user already entered another field.
+export function focusAfterRender(focus: () => void) {
+  const origin = document.activeElement;
+  requestAnimationFrame(() => {
+    if (
+      document.activeElement === origin ||
+      document.activeElement === document.body
+    )
+      focus();
+  });
+}
+
 type Session = {
   source: string;
   t: Translate;
@@ -242,7 +254,7 @@ export function AddBlock() {
             change(
               start + "|   |   |   |\n| --- | --- | --- |\n|   |   |   |\n",
             );
-            requestAnimationFrame(() => {
+            focusAfterRender(() => {
               const tables = root?.querySelectorAll("table");
               tables?.[tables.length - 1]
                 ?.querySelector<HTMLElement>("th .visualText")
@@ -317,7 +329,7 @@ export const VisualTable: NonNullable<Components["table"]> = ({
     change(
       source.slice(0, start.offset) + updated.join("\n") + source.slice(end),
     );
-    requestAnimationFrame(() => {
+    focusAfterRender(() => {
       ref.current
         ?.querySelector<HTMLElement>(
           row
