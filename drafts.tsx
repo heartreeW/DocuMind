@@ -1,6 +1,6 @@
 import { linkedPictures, pictureStore, type Pictures } from "./pictures";
 import { useEffect, useRef, useState } from "react";
-import { FolderClock, Trash2 } from "lucide-react";
+import { FolderClock, Trash2, Star, Search } from "lucide-react";
 
 type Translate = (key: string) => string;
 export type Note = {
@@ -12,6 +12,7 @@ export type Note = {
   draft?: { key: string; revision: string };
 };
 type Draft = {
+  starred?: boolean;
   paths?: string[];
   name: string;
   text: string;
@@ -44,11 +45,30 @@ function read(key: string): Draft | null {
     typeof d?.text !== "string" ||
     typeof d?.name !== "string" ||
     typeof d?.revision !== "string" ||
-    !Number.isFinite(d?.time)
+    !Number.isFinite(d?.time) ||
+    !Number.isFinite(new Date(d.time).getTime())
   )
     return null;
   return d;
 }
+async function erase(key: string, revision: string) {
+  const draft = read(key);
+  if (draft?.revision !== revision) return false;
+  function removeText() {
+    if (read(key)?.revision !== revision) return false;
+    localStorage.removeItem(key);
+    return true;
+  }
+  if (!draft.paths?.length) return removeText();
+  try {
+    await pictureStore(key, {}, removeText);
+    return true;
+  } catch (err) {
+    if (read(key)?.revision !== revision) return false;
+    throw err;
+  }
+}
+
 function notify() {
   window.dispatchEvent(new Event(updated));
 }
@@ -89,9 +109,40 @@ export function DraftShelf({
   open: (note: Note) => void;
   showToggle?: boolean;
 }) {
-  const [list, set] = useState<
-    { key: string; name: string; time: number; revision: string }[]
-  >([]);
+  const dateFormat = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const [list, set] = useState<(Draft & { key: string })[]>([]);
+  const [query, search] = useState("");
+  const [stars, filterStars] = useState(false);
+  const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
+  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const filtered = stars || terms.length > 0;
+  const visible = list.filter((item) => {
+    if (stars && !item.starred) return false;
+    if (!terms.length) return true;
+    const content = normalize(item.name + "\n" + item.text);
+    return terms.every((term) => content.includes(term));
+  });
+  function reset() {
+    search("");
+    filterStars(false);
+  }
+  function star(key: string) {
+    try {
+      const current = read(key);
+      // Metadata changes never invalidate a text revision in an open editor.
+      if (current)
+        localStorage.setItem(
+          key,
+          JSON.stringify({ ...current, starred: !current.starred }),
+        );
+      notify();
+    } catch {
+      fail(true);
+    }
+  }
   const [error, fail] = useState(false);
   const [changed, setChanged] = useState(false);
   const option = usePreference();
@@ -104,6 +155,7 @@ export function DraftShelf({
           return d
             ? [
                 {
+                  ...d,
                   key,
                   name:
                     d.name.trim() ||
@@ -113,13 +165,16 @@ export function DraftShelf({
                       .replace(/^#+\s*/, "")
                       .slice(0, 60) ||
                     "DocuMind",
-                  time: d.time,
-                  revision: d.revision,
                 },
               ]
             : [];
         });
-        set(all.sort((a, b) => b.time - a.time));
+        set(
+          all.sort(
+            (a, b) =>
+              Number(!!b.starred) - Number(!!a.starred) || b.time - a.time,
+          ),
+        );
         fail(false);
       } catch {
         fail(true);
@@ -137,11 +192,7 @@ export function DraftShelf({
     if (!confirm(t(items.length > 1 ? "deleteDrafts" : "deleteDraft"))) return;
     try {
       for (const d of items) {
-        const saved = read(d.key);
-        if (saved?.revision !== d.revision) continue;
-        if (saved.paths?.length) await pictureStore(d.key, {});
-        if (read(d.key)?.revision === d.revision)
-          localStorage.removeItem(d.key);
+        if (!(await erase(d.key, d.revision))) setChanged(true);
       }
       notify();
     } catch {
@@ -170,8 +221,31 @@ export function DraftShelf({
             <FolderClock />
             {t("restoreDraft")} ({list.length})
           </summary>
+          <div className="shelfFilters">
+            <label>
+              <Search />
+              <input
+                type="search"
+                value={query}
+                aria-label={t("findDraft")}
+                placeholder={t("findDraft")}
+                onChange={(e) => search(e.currentTarget.value)}
+              />
+            </label>
+            <button aria-pressed={stars} onClick={() => filterStars(!stars)}>
+              <Star />
+              {t("starOnly")}
+            </button>
+            {filtered && (
+              <button onClick={reset}>{t("resetDraftFilter")}</button>
+            )}
+            <small role="status">
+              {visible.length} / {list.length}
+            </small>
+          </div>
           <div className="draftList">
-            {list.map((item) => (
+            {!visible.length && <p>{t("noDraftMatch")}</p>}
+            {visible.map((item) => (
               <div key={item.key} className="draftRow">
                 <button
                   onClick={async () => {
@@ -207,7 +281,20 @@ export function DraftShelf({
                   }}
                 >
                   <strong>{item.name}</strong>
-                  <small>{new Date(item.time).toLocaleString()}</small>
+                  <small>{dateFormat.format(item.time)}</small>
+                </button>
+                <button
+                  className="favorite"
+                  aria-pressed={!!item.starred}
+                  title={t(item.starred ? "unstarNote" : "starNote")}
+                  aria-label={
+                    t(item.starred ? "unstarNote" : "starNote") +
+                    " " +
+                    item.name
+                  }
+                  onClick={() => star(item.key)}
+                >
+                  <Star />
                 </button>
                 <button
                   aria-label={t("clearDraft") + " " + item.name}
@@ -218,7 +305,7 @@ export function DraftShelf({
               </div>
             ))}
           </div>
-          {list.length > 1 && (
+          {!filtered && list.length > 1 && (
             <button className="small" onClick={() => remove(list)}>
               {t("clearDrafts")}
             </button>
@@ -267,7 +354,14 @@ export function useDraft(
       const paths = Object.keys(linked);
       localStorage.setItem(
         key,
-        JSON.stringify({ name, text, time: Date.now(), revision, paths }),
+        JSON.stringify({
+          name,
+          text,
+          time: Date.now(),
+          revision,
+          paths,
+          starred: existing?.starred || undefined,
+        }),
       );
       ref.current = { key, revision };
       if (
@@ -355,11 +449,11 @@ export function useDraft(
               const cur = ref.current;
               if (!cur || !confirm(t("deleteDraft"))) return;
               try {
-                const saved = read(cur.key);
-                if (saved?.revision !== cur.revision) return;
-                if (saved.paths?.length) await pictureStore(cur.key, {});
-                if (read(cur.key)?.revision !== cur.revision) return;
-                localStorage.removeItem(cur.key);
+                if (
+                  !(await erase(cur.key, cur.revision)) ||
+                  ref.current !== cur
+                )
+                  return;
                 pending.current++;
                 retry.current = false;
                 ref.current = undefined;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Edit text, headings, tasks and table cells directly in notes. Append blocks or expand regular Markdown tables. Keep code and complex markup in split view.
+- Undo and redo recent note edits during the current session. Search local drafts by title and body, pin favorites and protect images during concurrent changes to a draft.
+
 ## v0.4.0-beta.1
 
 - Remember workspace choice, start new users in Quick mode, and retain the full workspace for returning users. Save standalone notes as local drafts with restore and deletion controls.

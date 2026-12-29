@@ -19,6 +19,10 @@ import {
 } from "react";
 import {
   ArrowRight,
+  Undo2,
+  Redo2,
+  Columns2,
+  PenLine,
   Bold,
   Check,
   ClipboardPaste,
@@ -376,6 +380,12 @@ export function Writer({
   const [paste, setPaste] = useState(note);
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures);
+  const [visual, switchView] = useState(false);
+  const [notice, announce] = useState("");
+  const history = useRef<{ back: string[]; forward: string[]; group?: object }>(
+    { back: [], forward: [] },
+  ).current;
+  const typing = useRef({});
   const [issue, fail] = useState("");
   const [exporting, writing] = useState(false);
   const hasPictures = Object.keys(linkedPictures(pictures, md)).length > 0;
@@ -411,9 +421,35 @@ export function Writer({
       .replace(/[\\/:*?"<>|\x00-\x1f]/g, "-")
       .replace(/\.md$/i, "")
       .slice(0, 110) || "DocuMind";
-  function change(v: string) {
+  // Limit the session history by both edit count and total source size.
+  // Image blobs stay in the note until closed; exports only use current links.
+  function change(v: string, group?: object, all = pictures) {
+    if (v === md) return;
+    if (!group || history.group !== group) {
+      history.back.push(md);
+      let size = history.back.reduce((total, entry) => total + entry.length, 0);
+      while (
+        history.back.length > 1 &&
+        (size > 2000000 || history.back.length > 50)
+      ) {
+        size -= history.back.shift()!.length;
+      }
+    }
+    history.group = group;
+    history.forward = [];
+    announce("");
     set(v);
-    draft.save(name, v);
+    draft.save(name, v, all);
+  }
+  function step(redo: boolean) {
+    const from = redo ? history.forward : history.back;
+    const target = from.pop();
+    if (target === undefined) return;
+    (redo ? history.back : history.forward).push(md);
+    history.group = undefined;
+    announce("");
+    set(target);
+    draft.save(name, target);
   }
   async function download() {
     if (!md || exporting) return;
@@ -431,7 +467,7 @@ export function Writer({
   }
   function insertPictures(files: File[]) {
     const el = edit.current;
-    if (!el || exporting) return;
+    if ((!el && !visual) || exporting) return;
     const total = [...Object.values(pictures), ...files].reduce(
       (sum, f) => sum + f.size,
       0,
@@ -460,7 +496,11 @@ export function Writer({
         return "![](" + path + ")";
       })
       .join("\n\n");
-    const { selectionStart: start, selectionEnd: end, value } = el;
+    const {
+      selectionStart: start,
+      selectionEnd: end,
+      value,
+    } = el ?? { selectionStart: md.length, selectionEnd: md.length, value: md };
     const before = value.slice(0, start),
       after = value.slice(end);
     const inserted =
@@ -468,8 +508,11 @@ export function Writer({
     const result = before + inserted + after;
     fail("");
     store(all);
-    set(result);
-    draft.save(name, result, all);
+    change(result, undefined, all);
+    if (!el) {
+      announce("visualPaste");
+      return;
+    }
     requestAnimationFrame(() => {
       el.focus();
       el.setSelectionRange(start + inserted.length, start + inserted.length);
@@ -545,61 +588,152 @@ export function Writer({
             {t(md === paste.text ? "applyFormat" : "plainPaste")}
           </button>
         )}
-      <FormatBar t={t} edit={edit} change={change} />
-      <div className="writeGrid">
+      <div className="noteToolbar">
+        <div className="viewChoices">
+          <button
+            type="button"
+            disabled={exporting}
+            aria-pressed={!visual}
+            onClick={() => switchView(false)}
+          >
+            <Columns2 />
+            {t("viewSplit")}
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            aria-pressed={visual}
+            onClick={() => switchView(true)}
+          >
+            <PenLine />
+            {t("viewVisual")}
+          </button>
+        </div>
+        {visual ? (
+          <small>{t("inlineEditHint")}</small>
+        ) : (
+          <FormatBar t={t} edit={edit} change={change} disabled={exporting} />
+        )}
+        <div className="noteHistory">
+          <button
+            disabled={!history.back.length || exporting}
+            aria-label={t("noteUndo")}
+            title={t("noteUndo")}
+            onClick={() => step(false)}
+          >
+            <Undo2 />
+          </button>
+          <button
+            disabled={!history.forward.length || exporting}
+            aria-label={t("noteRedo")}
+            title={t("noteRedo")}
+            onClick={() => step(true)}
+          >
+            <Redo2 />
+          </button>
+        </div>
+      </div>
+      {notice && <small role="status">{t(notice)}</small>}
+      <div className={visual ? "writeGrid visualGrid" : "writeGrid"}>
+        {!visual && (
+          <div>
+            <h2>Markdown</h2>
+            <textarea
+              ref={edit}
+              autoFocus
+              aria-label="Markdown"
+              value={md}
+              placeholder={t("pasteText")}
+              readOnly={exporting}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                if (e.dataTransfer.files.length) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  insertPictures(Array.from(e.dataTransfer.files));
+                }
+              }}
+              onPaste={(e) => {
+                const files = Array.from(e.clipboardData.files);
+                if (
+                  files.length &&
+                  !e.clipboardData.getData("text/plain").includes("\t")
+                ) {
+                  e.preventDefault();
+                  insertPictures(files);
+                  return;
+                }
+                const plain = e.clipboardData
+                  .getData("text/plain")
+                  .replace(/\r\n?/g, "\n");
+                if (md || !plain) return;
+                const styled = clipboardMarkdown(
+                  e.clipboardData.getData("text/html"),
+                );
+                if (styled)
+                  setPaste({ name: "", text: plain, formatted: styled });
+              }}
+              onChange={(e) => change(e.target.value, typing.current)}
+              onBlur={() => {
+                typing.current = {};
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+                  e.preventDefault();
+                  download();
+                }
+              }}
+            />
+          </div>
+        )}
         <div>
-          <h2>Markdown</h2>
-          <textarea
-            ref={edit}
-            autoFocus
-            aria-label="Markdown"
-            value={md}
-            placeholder={t("pasteText")}
-            readOnly={exporting}
+          {!visual && <h2>{t("预览")}</h2>}
+          <div
+            className="read"
             onDragOver={(e) => {
-              if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+              if (visual && e.dataTransfer.types.includes("Files"))
+                e.preventDefault();
             }}
             onDrop={(e) => {
-              if (e.dataTransfer.files.length) {
-                e.preventDefault();
-                e.stopPropagation();
-                insertPictures(Array.from(e.dataTransfer.files));
-              }
+              const files = Array.from(e.dataTransfer.files);
+              if (
+                !visual ||
+                !files.length ||
+                !files.some((f) => f.type.startsWith("image/"))
+              )
+                return;
+              e.stopPropagation();
+              e.preventDefault();
+              if (document.activeElement instanceof HTMLElement)
+                document.activeElement.blur();
+              insertPictures(files);
             }}
             onPaste={(e) => {
-              const files = Array.from(e.clipboardData.files);
-              if (
-                files.length &&
-                !e.clipboardData.getData("text/plain").includes("\t")
-              ) {
-                e.preventDefault();
-                insertPictures(files);
-                return;
-              }
-              const plain = e.clipboardData
-                .getData("text/plain")
-                .replace(/\r\n?/g, "\n");
-              if (md || !plain) return;
-              const styled = clipboardMarkdown(
-                e.clipboardData.getData("text/html"),
-              );
-              if (styled)
-                setPaste({ name: "", text: plain, formatted: styled });
+              if (!visual || !e.clipboardData.files.length) return;
+              e.preventDefault();
+              (e.target as HTMLElement).blur();
+              insertPictures(Array.from(e.clipboardData.files));
             }}
-            onChange={(e) => change(e.target.value)}
             onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+              if (
+                !visual ||
+                e.nativeEvent.isComposing ||
+                !(e.metaKey || e.ctrlKey)
+              )
+                return;
+              if (e.key.toLowerCase() === "s") {
                 e.preventDefault();
+                (e.target as HTMLElement).blur();
                 download();
               }
             }}
-          />
-        </div>
-        <div>
-          <h2>{t("预览")}</h2>
-          <div className="read">
-            {md ? (
+          >
+            {md || visual ? (
               <Preview
+                key={visual ? "visual" : "split"}
+                visual={visual}
                 text={md}
                 change={exporting ? undefined : change}
                 pictures={pictures}

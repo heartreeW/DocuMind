@@ -2473,5 +2473,185 @@
     "La copia include solo i link. Scarica lo ZIP con immagini per modificarlo in seguito.",
     "Kopien enthalten nur Bildverweise. ZIP mit Bildern herunterladen und zum Bearbeiten wieder öffnen.",
     "複製只包含圖片連結。下載圖文包可保留原圖，之後直接開啟 ZIP 即可繼續編輯。"
+  ],
+  "findDraft": [
+    "搜索标题或正文",
+    "Search titles and text",
+    "タイトルや本文を検索",
+    "Rechercher dans les titres et le texte",
+    "Cerca nei titoli e nel testo",
+    "Titel und Text durchsuchen",
+    "搜尋標題或內文"
+  ],
+  "starOnly": [
+    "只看星标",
+    "Starred only",
+    "スター付きのみ",
+    "Favoris uniquement",
+    "Solo preferiti",
+    "Nur Favoriten",
+    "只看星號"
+  ],
+  "starNote": [
+    "添加星标",
+    "Star draft",
+    "スターを付ける",
+    "Ajouter aux favoris",
+    "Aggiungi ai preferiti",
+    "Als Favorit markieren",
+    "加上星號"
+  ],
+  "unstarNote": [
+    "取消星标",
+    "Unstar draft",
+    "スターを外す",
+    "Retirer des favoris",
+    "Rimuovi dai preferiti",
+    "Aus Favoriten entfernen",
+    "移除星號"
+  ],
+  "noDraftMatch": [
+    "没有匹配的草稿",
+    "No matching drafts",
+    "該当する下書きはありません",
+    "Aucun brouillon trouvé",
+    "Nessuna bozza trovata",
+    "Keine passenden Entwürfe",
+    "找不到符合的草稿"
+  ],
+  "resetDraftFilter": [
+    "清除筛选",
+    "Clear filters",
+    "絞り込みを解除",
+    "Effacer les filtres",
+    "Azzera filtri",
+    "Filter löschen",
+    "清除篩選"
+  ],
+  "viewSplit": [
+    "双栏编辑",
+    "Split view",
+    "分割表示",
+    "Vue partagée",
+    "Vista affiancata",
+    "Geteilte Ansicht",
+    "雙欄編輯"
+  ],
+  "viewVisual": [
+    "直接编辑",
+    "Visual editor",
+    "ビジュアル編集",
+    "Édition visuelle",
+    "Editor visuale",
+    "Visuell bearbeiten",
+    "直接編輯"
+  ],
+  "inlineEditHint": [
+    "点击文字或表格直接修改。遇到复杂格式可切回双栏。",
+    "Click text or cells to edit. Use split view for complex formatting.",
+    "文字やセルをクリックして編集。複雑な書式は分割表示で編集できます。",
+    "Cliquez sur le texte ou une cellule. Utilisez la vue partagée pour les formats complexes.",
+    "Fai clic sul testo o sulle celle. Usa la vista affiancata per formati complessi.",
+    "Text oder Zelle anklicken. Komplexe Formate in der geteilten Ansicht bearbeiten.",
+    "點選文字或表格直接修改。複雜格式可切回雙欄。"
+  ],
+  "appendBlock": [
+    "在末尾添加",
+    "Append",
+    "末尾に追加",
+    "Ajouter à la fin",
+    "Aggiungi in fondo",
+    "Am Ende einfügen",
+    "在末尾新增"
+  ],
+  "writeHere": [
+    "在这里继续写…",
+    "Continue writing here…",
+    "ここに続きを入力…",
+    "Continuez à écrire ici…",
+    "Continua a scrivere qui…",
+    "Hier weiterschreiben…",
+    "在這裡繼續寫…"
+  ],
+  "editCell": [
+    "编辑单元格",
+    "Edit cell",
+    "セルを編集",
+    "Modifier la cellule",
+    "Modifica cella",
+    "Zelle bearbeiten",
+    "編輯儲存格"
+  ],
+  "editText": [
+    "编辑文字",
+    "Edit text",
+    "テキストを編集",
+    "Modifier le texte",
+    "Modifica testo",
+    "Text bearbeiten",
+    "編輯文字"
+  ],
+  "noteUndo": [
+    "撤销",
+    "Undo",
+    "元に戻す",
+    "Annuler",
+    "Annulla",
+    "Rückgängig",
+    "復原"
+  ],
+  "noteRedo": [
+    "重做",
+    "Redo",
+    "やり直す",
+    "Rétablir",
+    "Ripeti",
+    "Wiederholen",
+    "重做"
+  ],
+  "visualPaste": [
+    "已将原图添加到笔记末尾",
+    "Original image added at the end of the note",
+    "元の画像を末尾に追加しました",
+    "Image originale ajoutée à la fin de la note",
+    "Immagine originale aggiunta in fondo alla nota",
+    "Originalbild am Ende der Notiz eingefügt",
+    "已將原圖加到筆記末尾"
+  ],
+  "addNoteTable": [
+    "添加表格",
+    "Insert table",
+    "表を挿入",
+    "Insérer un tableau",
+    "Inserisci tabella",
+    "Tabelle einfügen",
+    "新增表格"
+  ],
+  "addNoteRow": [
+    "添加行",
+    "Add row",
+    "行を追加",
+    "Ajouter une ligne",
+    "Aggiungi riga",
+    "Zeile hinzufügen",
+    "新增列"
+  ],
+  "addNoteCol": [
+    "添加列",
+    "Add column",
+    "列を追加",
+    "Ajouter une colonne",
+    "Aggiungi colonna",
+    "Spalte hinzufügen",
+    "新增欄"
+  ],
+  "visualParagraph": [
+    "段落",
+    "Paragraph",
+    "段落",
+    "Paragraphe",
+    "Paragrafo",
+    "Absatz",
+    "段落"
   ]
 }

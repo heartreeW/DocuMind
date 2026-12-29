@@ -28,3 +28,5 @@ The smoke test uses Apple Vision and removes the jobs it creates. Check the imag
 ## Note editor checks
 
 With a local service running, build the offline page using `npm run notes`. Run `node smoke-notes.cjs` in an environment with Playwright and Chrome. Set `DOCUMIND_PORT` if the service port differs from 8765. The test uses isolated browser contexts and synthetic notes to check first-run preferences, restoration, checklist and table edits, concurrent tabs, deletion, and unavailable storage.
+
+Run `node smoke-visual.cjs` in the same environment to cover direct text edits, table expansion, image preservation, undo and redo, draft search and starring, concurrent deletion and narrow screens in all seven languages.

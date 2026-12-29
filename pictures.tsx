@@ -87,7 +87,11 @@ function store() {
     });
   return database;
 }
-export async function pictureStore(key: string, pictures?: Pictures) {
+export async function pictureStore(
+  key: string,
+  pictures?: Pictures,
+  commit?: () => boolean,
+) {
   const db = await store();
   return new Promise<Pictures>((ok, fail) => {
     const tx = db.transaction("pictures", pictures ? "readwrite" : "readonly");
@@ -97,6 +101,17 @@ export async function pictureStore(key: string, pictures?: Pictures) {
         ? bin.put(pictures, key)
         : bin.delete(key)
       : bin.get(key);
+    // Deleting a draft can race another tab saving text with the same
+    // picture keys. Roll back deletion if its revision changed during I/O.
+    if (commit)
+      request.onsuccess = () => {
+        try {
+          if (!commit()) tx.abort();
+        } catch (err) {
+          tx.abort();
+          fail(err);
+        }
+      };
     tx.oncomplete = () => ok(pictures || request.result || {});
     tx.onabort = () => fail(tx.error);
     tx.onerror = () => fail(tx.error);

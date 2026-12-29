@@ -1,5 +1,19 @@
 import { InlinePicture, type Pictures, type Translate } from "./pictures";
-import { createContext, useContext, useDeferredValue } from "react";
+import {
+  AddBlock,
+  Editing,
+  markEditable,
+  VisualSpan,
+  VisualTable,
+} from "./visual";
+import {
+  createContext,
+  useContext,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Markdown, { type Components } from "react-markdown";
 import gfm from "remark-gfm";
 
@@ -70,67 +84,102 @@ const ImageNode: NonNullable<Components["img"]> = ({ src, alt, node }) => {
     <span>{alt}</span>
   );
 };
+const components: Components = {
+  li: ({ node, children, ...props }) => {
+    const { text, deferred, change } = useContext(ImageContext);
+    const editing = useContext(Editing);
+    const at = node?.position?.start.offset;
+    const line = at == null ? "" : deferred.slice(at, at + 200);
+    const prefix = /^(?:[-*+]|\d+[.)])[ \t]+\[([ xX])\](?=\s|$)/.exec(line);
+    let task: Task | null = null;
+    if (
+      change &&
+      (editing || text === deferred) &&
+      prefix &&
+      at !== undefined &&
+      props.className?.includes("task-list-item")
+    ) {
+      const position = at + prefix[0].length - 2;
+      task = {
+        label: line.slice(prefix[0].length).split("\n")[0].trim(),
+        toggle: () =>
+          text === deferred &&
+          change(
+            text.slice(0, position) +
+              (prefix[1] === " " ? "x" : " ") +
+              text.slice(position + 1),
+          ),
+      };
+    }
+    return (
+      <li {...props}>
+        <TaskContext.Provider value={task}>{children}</TaskContext.Provider>
+      </li>
+    );
+  },
+  input: ({ checked }) => <TaskBox checked={checked} />,
+  a: ({ children }) => <span>{children}</span>,
+
+  img: ImageNode,
+  span: VisualSpan,
+  table: VisualTable,
+};
+
 export default function Preview({
   text,
   url,
   change,
   pictures,
   t,
+  visual = false,
 }: {
   pictures?: Pictures;
   t?: Translate;
   text: string;
   url?: string;
-  change?: (value: string) => void;
+  change?: (value: string, group?: object) => void;
+  visual?: boolean;
 }) {
-  const deferred = useDeferredValue(text);
+  const delayed = useDeferredValue(text);
+  const [snapshot, freeze] = useState<string | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const editing = !!(visual && t && change);
+  const deferred = editing ? (snapshot ?? text) : delayed;
+  const rendered = useMemo(
+    () => (
+      <Markdown
+        remarkPlugins={[gfm]}
+        rehypePlugins={editing ? [[markEditable, deferred]] : []}
+        components={components}
+      >
+        {deferred}
+      </Markdown>
+    ),
+    [deferred, editing],
+  );
+  const session =
+    visual && t && change
+      ? {
+          source: deferred,
+          t,
+          change,
+          focus: (active: boolean) => freeze(active ? text : null),
+          append: () =>
+            requestAnimationFrame(() =>
+              root.current?.querySelector<HTMLElement>(".newBlock")?.focus(),
+            ),
+        }
+      : null;
   return (
-    <ImageContext.Provider value={{ pictures, t, text, url, change, deferred }}>
-      <article>
-        <Markdown
-          remarkPlugins={[gfm]}
-          components={{
-            li: ({ node, children, ...props }) => {
-              const at = node?.position?.start.offset;
-              const line = at == null ? "" : text.slice(at, at + 200);
-              const prefix = /^(?:[-*+]|\d+[.)])[ \t]+\[([ xX])\](?=\s|$)/.exec(
-                line,
-              );
-              let task: Task | null = null;
-              if (
-                change &&
-                text === deferred &&
-                prefix &&
-                at !== undefined &&
-                props.className?.includes("task-list-item")
-              ) {
-                const position = at + prefix[0].length - 2;
-                task = {
-                  label: line.slice(prefix[0].length).split("\n")[0].trim(),
-                  toggle: () =>
-                    change(
-                      text.slice(0, position) +
-                        (prefix[1] === " " ? "x" : " ") +
-                        text.slice(position + 1),
-                    ),
-                };
-              }
-              return (
-                <li {...props}>
-                  <TaskContext.Provider value={task}>
-                    {children}
-                  </TaskContext.Provider>
-                </li>
-              );
-            },
-            input: ({ checked }) => <TaskBox checked={checked} />,
-            a: ({ children }) => <span>{children}</span>,
-            img: ImageNode,
-          }}
-        >
-          {deferred}
-        </Markdown>
-      </article>
-    </ImageContext.Provider>
+    <Editing.Provider value={session}>
+      <ImageContext.Provider
+        value={{ pictures, t, text, url, change, deferred }}
+      >
+        <article ref={root}>
+          {rendered}
+          {session && <AddBlock />}
+        </article>
+      </ImageContext.Provider>
+    </Editing.Provider>
   );
 }

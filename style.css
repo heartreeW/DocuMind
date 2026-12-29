@@ -1573,3 +1573,258 @@ nav {
 .repairPics button {
   background: white;
 }
+
+/* Local drafts and editing controls */
+.shelfFilters,
+.shelfFilters label,
+.noteToolbar,
+.viewChoices,
+.noteHistory,
+.appendTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shelfFilters,
+.noteToolbar,
+.appendTools {
+  flex-wrap: wrap;
+}
+.shelfFilters {
+  margin-top: 12px;
+}
+.shelfFilters label {
+  flex: 1 1 200px;
+  padding: 0 12px;
+  background: white;
+  border: 1px solid #dbe1f0;
+  border-radius: 10px;
+}
+.shelfFilters label:focus-within {
+  border-color: var(--blue);
+}
+.shelfFilters input[type="search"] {
+  color: #273250;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  background: transparent;
+  border: 0;
+  padding: 9px 0;
+  outline: none;
+}
+.shelfFilters small {
+  color: #64748b;
+}
+.shelfFilters button,
+.noteToolbar button,
+.appendTools button {
+  font-size: 13px;
+  padding: 7px 9px;
+  border-radius: 7px;
+}
+.shelfFilters button[aria-pressed="true"],
+.appendTools button[aria-pressed="true"],
+.appendTools button:hover,
+.noteHistory button:enabled:hover {
+  color: #4149c4;
+  background: #ecefff;
+}
+.draftRow .favorite[aria-pressed="true"] svg,
+.shelfFilters [aria-pressed="true"] svg {
+  fill: #ffcd67;
+  color: #a56605;
+}
+.draftRow .favorite:hover {
+  color: #a56605;
+}
+.draftRow button:first-child strong {
+  white-space: nowrap;
+}
+.draftList > p {
+  padding: 18px;
+  text-align: center;
+  color: #5a6882;
+}
+.noteToolbar {
+  gap: 8px 14px;
+  padding: 10px 0;
+  margin: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.noteToolbar .formatBar {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  gap: 2px;
+}
+.noteToolbar small,
+.appendTools > span {
+  color: #64718c;
+  font-size: 13px;
+}
+.viewChoices {
+  background: #eef1f9;
+  border-radius: 10px;
+  gap: 0;
+  padding: 3px;
+}
+.viewChoices button[aria-pressed="true"] {
+  color: #404ac8;
+  background: white;
+  font-weight: 600;
+  box-shadow: 0 1px 3px #33487724;
+}
+.noteHistory {
+  margin-left: auto;
+  gap: 2px;
+}
+.noteHistory button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.writeGrid.visualGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.visualGrid .read {
+  padding: clamp(14px, 3vw, 36px);
+  height: auto;
+  min-height: 42vh;
+}
+.visualGrid article {
+  max-width: 780px;
+  margin: auto;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.visualGrid article :is(td, th) {
+  min-width: 58px;
+}
+.visualText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  cursor: text;
+  outline: none;
+  caret-color: #404ac8;
+}
+.visualText:hover {
+  background: #eef1ff;
+}
+.visualText:focus {
+  background: #f2f4ff;
+  box-shadow: 0 0 0 2px #d4d9ff;
+}
+.visualText:empty,
+.visualText.newBlock,
+.visualGrid :is(td, th) > .visualText:only-child {
+  display: inline-block;
+  min-width: 1.2em;
+  min-height: 1.4em;
+  vertical-align: middle;
+}
+.visualGrid :is(td, th) > .visualText:only-child {
+  width: 100%;
+}
+.appendArea {
+  border-top: 1px dashed #d7ddf0;
+  margin-top: 24px;
+  padding-top: 12px;
+}
+.appendTools {
+  gap: 3px;
+  margin: 0 0 10px;
+}
+.appendTools > span {
+  margin-right: 8px;
+}
+.newBlock {
+  width: calc(100% - 2em);
+  padding: 6px;
+}
+.newBlock:empty:before {
+  content: attr(data-placeholder);
+  color: #747e92;
+  font-weight: 400;
+  pointer-events: none;
+}
+.newHeading {
+  font-size: 1.4em;
+  font-weight: 650;
+}
+@media (max-width: 780px) {
+  .noteToolbar {
+    gap: 8px;
+  }
+  .noteToolbar .formatBar,
+  .noteToolbar > small {
+    order: 3;
+    width: 100%;
+  }
+  .noteToolbar button {
+    padding: 7px;
+  }
+  .visualGrid article {
+    font-size: 16px;
+  }
+  .viewChoices {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .draftRow button {
+    padding: 9px 6px;
+  }
+}
+.noteTable {
+  margin: 18px 0;
+}
+.noteTable > div:first-child {
+  overflow-x: auto;
+}
+.noteTable table {
+  margin: 0;
+  font-size: 15px;
+}
+.visualGrid .noteTable table {
+  min-width: 100%;
+  width: max-content;
+}
+.visualGrid .noteTable :is(th, td) {
+  padding: 8px 12px;
+  border-color: #dfe4ef;
+  min-width: 84px;
+}
+.visualGrid .noteTable :is(th, td):focus-within {
+  background: #f2f4ff;
+  box-shadow: inset 0 0 0 1px #9faeff;
+}
+.expandTable {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+.expandTable button {
+  color: #5263af;
+  font-size: 13px;
+  gap: 3px;
+  padding: 5px;
+}
+.expandTable svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 520px) {
+  .appendTools > span {
+    flex-basis: 100%;
+  }
+  .appendTools button {
+    min-width: 35px;
+    min-height: 36px;
+  }
+  .shelfFilters label {
+    flex-basis: 100%;
+  }
+  .shelfFilters small {
+    margin-left: auto;
+  }
+}
