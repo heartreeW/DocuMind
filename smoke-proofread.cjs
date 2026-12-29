@@ -1,5 +1,5 @@
 // Fixture responses keep ambiguous characters reproducible across OCR engines.
-const { chromium } = require("playwright");
+const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 (async () => {
   const b = await chromium.launch({ channel: "chrome" });
@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
     const $ = (s) => p.locator(s);
     const btn = (name) => p.getByRole("button", { name, exact: true });
     const native = "🎯 Al is a name.\n\n";
-    const body = native + "Al 1O0.5%\n\nAl";
+    const body = native + "Al 1O0.5%\n\nAl Ro0m302";
     const file = "example.pdf";
     const job = {
       done: true,
@@ -43,7 +43,14 @@ const assert = require("node:assert/strict");
         path: "assets/2.png",
         status: "needs_review",
         source: "Page 2",
-        checks: [occurrence(body.lastIndexOf("Al"))],
+        checks: [
+          occurrence(body.lastIndexOf("Al")),
+          {
+            text: "Ro0m302",
+            reason: "ambiguousCode",
+            offsets: [body.indexOf("Ro0m302")],
+          },
+        ],
       },
     ];
     const report = {
@@ -95,7 +102,7 @@ const assert = require("node:assert/strict");
     assert.equal(await area.inputValue(), body);
     await input.fill("Custom");
     await btn("仅修改此处").click();
-    assert.equal(await area.inputValue(), native + "Custom 1O0.5%\n\nAl");
+    assert.equal(await area.inputValue(), native + "Custom 1O0.5%\n\nAl Ro0m302");
     await btn("上一处").click();
     await btn("撤销此处修改").click();
     assert.equal(await area.inputValue(), body);
@@ -107,8 +114,12 @@ const assert = require("node:assert/strict");
     await btn("仅修改此处").click();
     assert.match(await $(".proofPanel img").getAttribute("src"), /2\.png$/);
     await btn("仅修改此处").click();
+    assert.equal(await input.inputValue(), "Ro0m302");
+    assert.equal(await btn("仅修改此处").isDisabled(), true);
+    await input.fill("Room302");
+    await btn("仅修改此处").click();
     await $(".proofSummary").filter({ hasText: "已核对全部疑点" }).waitFor();
-    const expected = native + "Al 100.5%\n\nAI";
+    const expected = native + "Al 100.5%\n\nAI Room302";
     assert.equal(await area.inputValue(), expected);
     await area.fill(expected + "\nchanged");
     assert.equal(await $(".proof").count(), 0);

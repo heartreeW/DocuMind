@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.4.0-rc.1 (build 15)
+
+- On Windows, read adjacent OCR boxes left to right on isolated horizontal English lines. Keep the original segmentation when the image shows additional ink, multiple rows or a wide gap.
+- Flag potential letter and digit mix-ups in OCR text for manual comparison with the source image. Preserve identifiers until the user edits them.
+- Measure exact matches on 144 generated English line images in packaged application checks.
+
+### Earlier beta changes
+
 - Recover missing spaces on clear horizontal English OCR lines on Windows when both contrast checks agree on character positions. Keep digit sequences intact.
 - Keep Markdown bytes identical across direct downloads, single-note ZIPs and batch archives on Windows and macOS.
 - Show restored drafts immediately when importing a backup into an empty browser profile, including in the offline editor.

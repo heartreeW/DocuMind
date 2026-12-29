@@ -1979,6 +1979,15 @@
     "Passende PDF-Tabellen über Seiten verbinden",
     "合併相符的 PDF 跨頁表格"
   ],
+  "ambiguousCode": [
+    "请对照原图核对 O、o 和 0，或 I、l 和 1。原文已保留。",
+    "Check O, o and 0 or I, l and 1 against the image. The original text is unchanged.",
+    "原画像で O・o・0 または I・l・1 を確認してください。原文は変更していません。",
+    "Comparez O, o et 0 ou I, l et 1 avec l’image. Le texte original est conservé.",
+    "Controlla O, o e 0 oppure I, l e 1 nell’immagine. Il testo originale è invariato.",
+    "O, o und 0 oder I, l und 1 mit dem Bild abgleichen. Der Originaltext bleibt erhalten.",
+    "請對照原圖核對 O、o 和 0，或 I、l 和 1。原文已保留。"
+  ],
   "ambiguousNumber": [
     "核对数字中疑似字母的字符",
     "Check letters in a possible number",

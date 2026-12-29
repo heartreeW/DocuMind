@@ -136,20 +136,90 @@ def spaced_line(image, quad, text):
     return "".join(result)
 
 
+def single_line(image, rows):
+    """Join adjacent Latin detections only when the whole image is one text strip."""
+    if not 2 <= len(rows) <= 6 or image.width < 2 * image.height:
+        return None
+    parts = []
+    for quad, text in rows:
+        word = text.strip()
+        if not re.fullmatch(r"[A-Za-z0-9]+(?:[.,][0-9]+%?)?(?: [A-Za-z0-9]+)*", word):
+            return None
+        xs, ys = zip(*quad)
+        h = max(ys) - min(ys)
+        # RapidOCR can tilt a box slightly around descenders on a level line.
+        tilt = min(h * 0.4, (max(xs) - min(xs)) * 0.1)
+        if h < 12 or any(abs(ys[i] - ys[i + 1]) > tilt for i in (0, 2)):
+            return None
+        parts.append((min(xs), max(xs), min(ys), max(ys), word))
+    parts.sort()
+    if not any(re.search(r"[a-z]{2}", p[4]) for p in parts):
+        return None
+    heights = [p[3] - p[2] for p in parts]
+    height = median(heights)
+    overlap = min(p[3] for p in parts) - max(p[2] for p in parts)
+    if min(heights) < 0.48 * max(heights) or overlap < 0.8 * min(heights):
+        return None
+    for a, b in pairwise(parts):
+        if not -0.25 * height <= b[0] - a[1] <= 1.1 * height:
+            return None
+        if a[4][-1].isdigit() and b[4][0].isdigit():
+            return None
+    # Decline multi-line images, rules, drawings and large column gutters,
+    # even if the detector did not return boxes for them.
+    ink = image.convert("L").point([255] * 150 + [0] * 106)
+    bounds = ink.getbbox()
+    if not bounds:
+        return None
+    left, top, right, bottom = bounds
+    if (
+        top < min(p[2] for p in parts) - height * 0.1
+        or bottom > max(p[3] for p in parts) + height * 0.1
+        or left < parts[0][0] - height * 0.1
+        or right > parts[-1][1] + height * 0.1
+    ):
+        return None
+    columns, scanlines = ink.getprojection()
+    if not all(scanlines[top:bottom]):
+        return None
+    for a, b in pairwise(parts):
+        center = round((a[1] + b[0]) / 2)
+        if not left < center < right:
+            return None
+        start, end = center, center
+        while start > left and not columns[start - 1]:
+            start -= 1
+        while end < right and not columns[end]:
+            end += 1
+        if not 0.16 * height <= end - start <= 1.6 * height:
+            return None
+    return " ".join(p[4] for p in parts)
+
+
 def recognize(cfg, path, prompt=None, *, layout=None):
     if cfg["provider"] == "local":
         if sys.platform == "win32":
             rows, _ = windows_ocr()(path.read_bytes())
             with Image.open(path) as im:
                 w, h = im.size
+                rows = [(row[0], spaced_line(im, row[0], row[1])) for row in rows or []]
+                line = single_line(im, rows)
                 boxes = [
                     {
-                        "text": spaced_line(im, row[0], row[1]),
+                        "text": row[1],
                         "x": sum(pt[0] for pt in row[0]) / 4 / w,
                         "y": sum(pt[1] for pt in row[0]) / 4 / h,
                     }
-                    for row in rows or []
+                    for row in rows
                 ]
+                if line:
+                    boxes = [
+                        {
+                            "text": line,
+                            "x": sum(b["x"] for b in boxes) / len(boxes),
+                            "y": sum(b["y"] for b in boxes) / len(boxes),
+                        }
+                    ]
             if layout is not None:
                 layout.extend(boxes)
             return reading_order(boxes)

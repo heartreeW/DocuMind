@@ -16,6 +16,20 @@ from provider import diagnose
 
 
 class Corrections(unittest.TestCase):
+    def test_mixed_code_review_is_opt_in(self):
+        text = "✈️ Ro0m302, ro0m and DataCenterl01. Ro0m302"
+        checks = review_fragments(text)
+        marks = OcrMarks()
+        self.assertEqual(marks.resolve(marks.mark(text, checks)), text)
+        self.assertEqual(
+            [c["text"] for c in checks], ["Ro0m302", "ro0m", "DataCenterl01"]
+        )
+        self.assertEqual(len(checks[0]["offsets"]), 2)
+        for check in checks:
+            self.assertEqual(check["reason"], "ambiguousCode")
+            self.assertNotIn("suggestion", check)
+        self.assertFalse(review_fragments("Room302 DataCenter101 0101 File2026 A-123"))
+
     def test_ocr_occurrences_ignore_native_and_surrogates(self):
         text = (
             "🎯 Al and Al\n图文分析报告\nL\nL item\nRate -1O0.5% and 3.O%\nMarkltDown"

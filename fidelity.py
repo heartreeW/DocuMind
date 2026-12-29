@@ -125,6 +125,9 @@ _SUSPECT = re.compile(
 )
 _ISOLATED = re.compile(r"^[^\S\r\n]*([A-Za-zΑ-ωА-я])[^\S\r\n]*$", re.MULTILINE)
 _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
+# An embedded zero in a lowercase word or a letter before a zero-led
+# numeric suffix can be intentional. Flag the whole token without guessing.
+_MIXED_CODE = re.compile(r"[a-z]0[a-z]|[a-z][lI]0[0-9]{1,5}$")
 
 
 def amounts(text):
@@ -162,6 +165,8 @@ def review_fragments(text):
         for word in _TERM.findall(line):
             if word in {"Al", "A1"} or re.search(r"[a-z][l1]t[A-Z]", word):
                 fragments[word] = "ambiguousLetter"
+            elif word.isalnum() and _MIXED_CODE.search(word) and word not in fragments:
+                fragments[word] = "ambiguousCode"
     return [{"text": word, "reason": reason} for word, reason in fragments.items()]
 
 
@@ -228,6 +233,7 @@ class OcrMarks:
         for matcher, reason in (
             (_SUSPECT, "ambiguousNumber"),
             (_TERM, "ambiguousLetter"),
+            (_TERM, "ambiguousCode"),
             (_ISOLATED, "isolatedLetter"),
         ):
             for match in matcher.finditer(text):

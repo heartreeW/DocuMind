@@ -7,6 +7,8 @@
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
+**Testing 0.4.0-rc.1 (build 15).** This branch contains a release candidate. The public download below still points to Beta 1. On Windows, short single-line English images can now retain word order across OCR boxes. Review mixed letters and digits against the image before changing them.
+
 ## Install v0.4.0-beta.1
 
 [Download the prerelease](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-beta.1). Run Setup on Windows x64 or drag DocuMind into Applications on Apple Silicon. Screenshots below show Beta 2 of v0.2.0.

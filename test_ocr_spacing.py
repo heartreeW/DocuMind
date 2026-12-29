@@ -8,10 +8,46 @@ from unittest.mock import patch
 import pymupdf as pdf
 from PIL import Image, ImageDraw
 
-from provider import recognize, spaced_line
+from provider import recognize, single_line, spaced_line
 
 
 class SpacingTests(unittest.TestCase):
+    def strip(self, second=120, down=0):
+        image = Image.new("L", (340, 120), 255)
+        draw = ImageDraw.Draw(image)
+        boxes = []
+        for x, y, word in [(second, 30 + down, "Station"), (20, 30, "North")]:
+            draw.rectangle((x, y, x + 74, y + 30), fill=0)
+            boxes.append(([(x, y), (x + 74, y), (x + 74, y + 30), (x, y + 30)], word))
+        return image, boxes
+
+    def test_single_line_sorted_once_in_text_and_layout(self):
+        image, rows = self.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "station.png"
+            image.save(path)
+            layout = []
+            with (
+                patch("provider.sys.platform", "win32"),
+                patch("provider.windows_ocr") as engine,
+            ):
+                engine.return_value.return_value = (rows, None)
+                result = recognize({"provider": "local"}, path, layout=layout)
+        self.assertEqual(result, "North Station")
+        self.assertEqual([b["text"] for b in layout], [result])
+
+    def test_do_not_join_columns_rows_or_diagrams(self):
+        for x, dy in [(230, 0), (120, 35), (120, 15), (97, 0)]:
+            self.assertIsNone(single_line(*self.strip(x, dy)))
+        image, rows = self.strip()
+        for s in ["東京", "A-001", "→"]:
+            self.assertIsNone(single_line(image, [(rows[0][0], s), rows[1]]))
+        self.assertIsNone(
+            single_line(image, [(rows[0][0], "123"), (rows[1][0], "Unit4")])
+        )
+        ImageDraw.Draw(image).line((15, 80, 260, 80), fill=0)
+        self.assertIsNone(single_line(image, rows))
+
     def setUp(self):
         self.quad = [[0, 0], [400, 0], [400, 56], [0, 56]]
 

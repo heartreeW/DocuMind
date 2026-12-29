@@ -7,6 +7,8 @@
 
 **在本機將文件與圖片轉為 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，皆不需金鑰。
 
+**測試分支正在驗證 0.4.0-rc.1（組建 15）。** 下方公開下載仍指向 Beta 1。Windows 版改善了單行英文圖片的閱讀順序。若字母與數字可能混淆，請對照原圖確認後再修改。
+
 ## 安裝 v0.4.0-beta.1
 
 [下載預發佈版](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-beta.1)。Windows x64 使用者執行 Setup，Apple Silicon 使用者開啟 DMG 後將 DocuMind 拖入 Applications。下方截圖來自 v0.2.0 Beta 2。
