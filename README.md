@@ -1,17 +1,19 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.4.0-beta.1 · Windows x64 / macOS arm64 · 7 interface languages</p>
+<p align="center">v0.4.0 · Windows x64 / macOS arm64 · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-**Testing 0.4.0-rc.3 (build 17).** Public downloads still point to Beta 1. Image titles and relative paths now survive single-note ZIP export. If a draft fails to save, keep the editor open and choose **Retry saving draft** or download a copy.
+**Before upgrading**, download your conversion results and back up your drafts. Download older note versions separately.
 
-## Install v0.4.0-beta.1
+## Install v0.4.0
 
-[Download the prerelease](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-beta.1). Run Setup on Windows x64 or drag DocuMind into Applications on Apple Silicon. Screenshots below show Beta 2 of v0.2.0.
+[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-macOS-arm64.dmg) · [Offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/SHA256SUMS.txt)
+
+Run Setup on Windows or open the DMG and drag DocuMind into Applications on Mac. The Windows installer is unsigned. The Mac app has a local signature and is not notarized.
 
 Switch to **Full workspace** to customize conversion settings.
 
@@ -20,17 +22,17 @@ Switch to **Full workspace** to customize conversion settings.
 3. Open **Quality report** and click a formula cell or flagged reading to compare it with the source. Check names, units and values. The checks can miss errors or flag valid text.
 4. Edit the Markdown and press Ctrl+S or ⌘S in the editor. Download the updated ZIP before quitting. Reports retain the initial readings even after edits.
 
-![DocuMind workspace](assets/screenshots/workspace-en.png)
+![Quick mode](assets/screenshots/quick-en.png)
 
-[Engine settings](assets/screenshots/engines.png) · [Markdown preview](assets/screenshots/preview.png) · [Quality report](assets/screenshots/report.png)
+Earlier workspace screenshots · [Engine settings](assets/screenshots/engines.png) · [Markdown preview](assets/screenshots/preview.png) · [Quality report](assets/screenshots/report.png)
 
 ## Quick mode
 
-**Source preview** · Open **Restore draft** to search titles and body text or star a draft. In a note, choose **Visual editor** to edit headings, text, tasks and individual cells. Use the controls below a regular pipe-delimited table to add rows or columns. Esc cancels the current field edit. Undo and redo apply to this editing session. Use **Split view** for code and complex Markdown. Pasted screenshots go at the end in visual mode. These features require the current source build or its generated offline HTML.
+**Visual editing** · Open **Restore draft** to search titles and body text or star a draft. In a note, choose **Visual editor** to edit headings, text, tasks and individual cells. Use the controls below a regular pipe-delimited table to add rows or columns. Esc cancels the current field edit. Undo and redo apply to this editing session. Use **Split view** for code and complex Markdown. Pasted screenshots go at the end in visual mode.
 
-**Categories and versions in the source preview** · Under **Restore draft**, use the folder menu beside a note to assign a category. You can search by category and sort by title or last edit. Before a major edit, wait for autosave and select **Version history → Save version**. Each draft can hold up to 10 manual versions with linked images. Preview, download or restore any version as a separate draft. Deleting a draft also deletes its versions. ZIP backups preserve categories and current content only. Download older versions separately.
+**Categories and versions** · Under **Restore draft**, use the folder menu beside a note to assign a category. You can search by category and sort by title or last edit. Before a major edit, wait for autosave and select **Version history → Save version**. Each draft can hold up to 10 manual versions with linked images. Preview, download or restore any version as a separate draft. Deleting a draft also deletes its versions. ZIP backups preserve categories and current content only. Download older versions separately.
 
-**Local copies in the source preview** · Under **Restore draft**, filter the list if needed and choose **Back up listed drafts**. The unencrypted ZIP contains a folder per note with `note.md` and any linked images. Use **Import backup** to add copies without replacing existing drafts. In supported browsers, **Save to folder** creates and verifies a new subfolder each time. Use **Open note folder** to select that subfolder. Other browsers can use MD or ZIP downloads. The preview accepts up to 10 MiB of UTF-8 text and 1,000 pictures per note, with a combined 110 MiB limit. Browser draft storage may be smaller.
+**Local copies** · Under **Restore draft**, filter the list if needed and choose **Back up listed drafts**. The unencrypted ZIP contains a folder per note with `note.md` and any linked images. Use **Import backup** to add copies without replacing existing drafts. In supported browsers, **Save to folder** creates and verifies a new subfolder each time. Use **Open note folder** to select that subfolder. Other browsers can use MD or ZIP downloads. DocuMind accepts up to 10 MiB of UTF-8 text and 1,000 pictures per note, with a combined 110 MiB limit. Browser draft storage may be smaller.
 
 After conversion, choose **Open as note** to keep editing a separate copy. Edits leave the conversion intact. If an image is missing, **Relink images** lets you select matching files from the original assets folder.
 
@@ -38,20 +40,20 @@ For a quick start, use **Quick mode** or run `简易转换.command` from the sou
 
 New visitors start in Quick mode. A browser with earlier DocuMind settings starts in the full workspace. Switching views remembers your choice. New and edited notes are saved as local drafts by default. Use **Restore draft** to resume or delete one, or clear the list. Turning autosave off keeps existing drafts. Drafts belong to this browser and address, and can be lost when browser data is cleared. Download important notes.
 
-- **New note** opens a Markdown editor with a live preview. Open one UTF-8 MD or TXT file up to 1 MB (v0.4.0-beta.1), or paste text into an empty note. For supported web selections, choose **Keep pasted formatting** to retain headings, lists and links. External images are never fetched.
+- **New note** opens a Markdown editor with a live preview. Open one UTF-8 MD or TXT file up to 10 MiB, or paste text into an empty note. For supported web selections, choose **Keep pasted formatting** to retain headings, lists and links. External images are never fetched.
 - In the Markdown pane, paste a screenshot at the cursor to keep the original image. In the local app, click **Read text**, check the transcription and insert it under the image if needed. The offline HTML editor keeps pictures and exports ZIP files without running OCR.
 - Paste a rectangular range from a spreadsheet, select its rows and click **Make table**. The first row becomes the header. Click a checkbox in the preview to update the task in Markdown.
 - **Download MD** saves the text. **MD + images** downloads the current document and its linked local pictures. Open this ZIP directly to keep editing in DocuMind. For other editors, unzip the file and keep the `assets` folder next to the Markdown. Use the full ZIP for reports and other files in the batch.
-- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0-beta.1/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
+- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
 
-## Your first conversion · v0.2.0 Beta 2
+## Your first conversion
 
 1. [Download an installer](https://github.com/heartreeW/DocuMind/releases). Run Setup on Windows or drag DocuMind to Applications from the Mac disk image.
-2. Open the [workspace](http://127.0.0.1:8765/), drop in a file and select **Convert files**. Leave Apple Vision / RapidOCR selected to process it locally.
+2. Open [DocuMind](http://127.0.0.1:8765/) and choose a file. Quick mode starts local conversion automatically. In the full workspace, select **Convert files**.
 3. Open **Compare original** to view the source and Markdown side by side. Check **Quality report** for warnings and formulas that need review.
-4. Select **Download ZIP** to keep images and reports. A standalone MD download contains only the text and relative links.
+4. Choose **MD + images** to keep a note with its pictures. Open that ZIP directly from the home page to edit it again. A plain MD contains only text and image links.
 
-The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. The v0.3 installers use the interface language for generated labels. Source text stays in its original language.
+The interface starts in English. The top-right menu also offers Simplified Chinese, Traditional Chinese, Japanese, French, Italian and German. The browser remembers your choice. Source text stays in its original language.
 
 ### PDF review
 
@@ -74,7 +76,7 @@ Images and structure are included by default. Simple horizontal flows with visib
 | XLSX | Worksheet tables with formula and cache records. Only direct division between two numeric cells in the same sheet is independently checked. |
 | PNG, JPG, JPEG, WEBP | Original image and optional OCR. Check names, digits and handwriting against the image. |
 
-**OCR review in the source preview** · If the result flags similar letters or digits, select **Review OCR text** before editing the Markdown. Compare each highlighted occurrence with the original. Keep it, enter your own reading or accept the proposed correction. Select **Save & update ZIP** to include your changes. The original image stays intact. Excel conversions also preserve common zero-padded identifiers, decimal places, percentages and numeric date formats.
+**OCR review** · If the result flags similar letters or digits, select **Review OCR text** before editing the Markdown. Compare each highlighted occurrence with the original. Keep it, enter your own reading or accept the proposed correction. Select **Save & update ZIP** to include your changes. The original image stays intact. Excel conversions also preserve common zero-padded identifiers, decimal places, percentages and numeric date formats.
 
 In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 seedlings survived. With no cached value for `=E2/D2`, DocuMind calculated 86.0% at the sheet’s display precision. The [report](assets/screenshots/report.png) keeps the formula, inputs and result. The source stays unchanged.
 
@@ -92,7 +94,7 @@ See [provider setup](docs/providers.md) before sending images to another service
 
 The ZIP maps files through `manifest.json`. Each successful numbered folder contains `document.md`, `report.json` and any images in `assets/`. Keep these paths together. Download before stopping the service. Delete individual jobs in **History**. A normal shutdown with Control+C clears the session. A crash may leave temporary files.
 
-## Desktop beta
+## Desktop app
 
 Windows users should keep the console open and quit with Ctrl+C. On Mac use the menu bar. The Windows installer is unsigned and the Mac app is ad hoc signed without notarization.
 

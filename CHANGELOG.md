@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
+
+DocuMind starts new users in Quick mode. Convert a file locally or start a Markdown note. Open a conversion as a note, edit it visually, then save the Markdown and original pictures together. Existing users keep their workspace preference.
+
+Before upgrading, download any conversion results you need and back up your drafts. Draft backups include current notes and linked images. Download historical versions separately. Windows installers are unsigned. The Mac app has a local signature and is not notarized.
+
+### Changes since Beta 1
 
 ### 0.4.0-rc.3 (build 17)
 
@@ -18,7 +24,7 @@
 - Flag potential letter and digit mix-ups in OCR text for manual comparison with the source image. Preserve identifiers until the user edits them.
 - Measure exact matches on 144 generated English line images in packaged application checks.
 
-### Earlier beta changes
+### PDF conversion and local notes
 
 - Recover missing spaces on clear horizontal English OCR lines on Windows when both contrast checks agree on character positions. Keep digit sequences intact.
 - Keep Markdown bytes identical across direct downloads, single-note ZIPs and batch archives on Windows and macOS.

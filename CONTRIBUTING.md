@@ -26,7 +26,7 @@ For Windows-only checks, a push to a `test/windows-*` branch runs the x64 instal
 
 ## Release checklist
 
-1. Update the prerelease version in package.json and package-lock.json together. The Help panel reads the package version.
+1. Update the release version in package.json and package-lock.json together. The Help panel reads the package version. Match AppVersion in packaging-app/windows.iss and the short version in bundle.sh. Increment CFBundleVersion.
 2. Update [the changelog](CHANGELOG.md), all three README editions and relevant guides. Refresh screenshots with fictional content. Use [the SVG mark](public/logo.svg) for the web and [the icon](assets/DocuMind.icns) for macOS packaging.
 3. Run the checks above and inspect the staged diff for secrets and personal files.
 4. Create a local annotated tag matching the package version with a leading v. Publishing and licensing are separate decisions.

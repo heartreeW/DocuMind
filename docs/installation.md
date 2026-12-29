@@ -32,16 +32,16 @@ clang -fobjc-arc vision.m -framework Foundation -framework Vision -o vision
 npm ci
 npm run check
 npm run build
-./run.sh
+DOCUMIND_PORT=8766 ./run.sh
 ```
 
-After startup, open [health](http://127.0.0.1:8765/api/health) in another tab. Check for `"online":true`. Stop the server with Control+C when finished. For the bundled app, see [Apple Silicon desktop beta](#apple-silicon-desktop-beta). The repository contains the build scripts and [app icon](../assets/DocuMind.icns). The compiled app is excluded from Git.
+After startup, open [health](http://127.0.0.1:8766/api/health) in another tab. Check for `"online":true`. Stop the server with Control+C when finished. For the bundled app, see [Apple Silicon desktop](#apple-silicon-desktop). The repository contains the build scripts and [app icon](../assets/DocuMind.icns). The compiled app is excluded from Git.
 
 ## 中文快速指南
 
 请在项目目录运行上面的环境检查命令。首次安装需要联网下载依赖。双击启动脚本后保留终端窗口。更新源码后若仍显示旧版，请执行手动构建步骤。重启前先下载结果，正常退出会清理本次任务。
 
-## Apple Silicon desktop beta
+## Apple Silicon desktop
 
 For a prepared build, open DocuMind.app. Use the DocuMind menu bar item to reopen the browser or quit. Save results before quitting. This local build uses an ad hoc signature and has no Apple notarization. Only one server should use port 8765 at a time.
 
