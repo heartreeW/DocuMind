@@ -40,3 +40,9 @@ Run `node smoke-visual.cjs` in the same environment to cover direct text edits, 
 Run `node smoke-library.cjs` to verify categories, read-only version previews, copy restoration, image cleanup and concurrent edits in both editors. The suite simulates localStorage quota errors and late IndexedDB transaction aborts.
 
 Use Node 22 and run `node test-portable.cjs` for note export and reimport limits. Run `node smoke-storage.cjs` alongside the browser tests to exercise large notes, image bundles, backup verification and quota rollback. The directory test uses a temporary browser file system with an injected picker. Manually check the system picker and permissions on each target platform before release.
+
+### Verify upgrades
+
+Run `python packaging-app/check-upgrade.py OLD_SERVER NEW_SERVER` on macOS with the two packaged DocuMindServer paths, Chrome, httpx, playwright-core and the project's Node dependencies available. The test launches each server on the same temporary localhost port and uses isolated browser profiles. It verifies draft text, pasted image bytes, language, workspace, restart, export and backup restoration.
+
+On a Windows test branch, changes to these checks trigger the Windows upgrade workflow. The test installs both verified installers to the same temporary directory on a disposable GitHub runner. Before testing another pair, update the release tag, artifact run ID and both installer hashes in the workflow. A test artifact must still be available. The workflow has no release step.

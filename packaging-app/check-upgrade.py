@@ -1,0 +1,70 @@
+"""Check an upgrade with real application servers and isolated Chrome profiles."""
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+
+
+def run_phase(exe, port, folder, phase):
+    origin = f"http://127.0.0.1:{port}/"
+    server = subprocess.Popen(
+        [exe, "--test"], env=dict(os.environ, DOCUMIND_PORT=str(port))
+    )
+    try:
+        with httpx.Client(trust_env=False, timeout=3) as client:
+            for _ in range(120):
+                if server.poll() is not None:
+                    raise RuntimeError("The packaged server exited during startup")
+                try:
+                    if (
+                        client.get(origin + "api/health")
+                        .raise_for_status()
+                        .json()["online"]
+                    ):
+                        break
+                except httpx.ConnectError:
+                    pass
+                time.sleep(0.5)
+            else:
+                raise RuntimeError("Server did not start")
+        subprocess.run(
+            ["node", Path(__file__).with_name("upgrade.cjs"), phase, folder, origin],
+            check=True,
+            timeout=180,
+        )
+    finally:
+        server.terminate()
+        server.wait(timeout=20)
+
+
+def install(setup, folder):
+    # An Inno installation also writes per-user registration and shortcuts.
+    # Only use disposable Windows CI runners for the installation steps.
+    if sys.platform != "win32":
+        return setup
+    if os.environ.get("DOCUMIND_RUNNER") != "github-hosted":
+        raise RuntimeError("Use a disposable GitHub-hosted Windows runner")
+    dest = folder / "Installed"
+    subprocess.run(
+        [setup, "/VERYSILENT", "/NORESTART", f"/DIR={dest}"], check=True, timeout=180
+    )
+    return dest / "DocuMind.exe"
+
+
+if __name__ == "__main__":
+    old, new = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
+    with tempfile.TemporaryDirectory(prefix="documind-upgrade-") as tmp:
+        folder = Path(tmp)
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        run_phase(install(old, folder), port, folder, "seed")
+        installed = install(new, folder)
+        for step in ("upgrade", "restart", "restore"):
+            run_phase(installed, port, folder, step)
