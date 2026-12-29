@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Recover missing spaces on clear horizontal English OCR lines on Windows when both contrast checks agree on character positions. Keep digit sequences intact.
 - Keep Markdown bytes identical across direct downloads, single-note ZIPs and batch archives on Windows and macOS.
 - Show restored drafts immediately when importing a backup into an empty browser profile, including in the offline editor.
 

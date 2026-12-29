@@ -7,7 +7,9 @@ import socket
 import subprocess
 import sys
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
+from statistics import median
 from urllib.parse import urlsplit
 
 import httpx
@@ -81,22 +83,73 @@ def windows_ocr():
     return RapidOCR()
 
 
+def spaced_line(image, quad, text):
+    """Recover missing word spaces only on clean, horizontal Latin text lines."""
+    if not re.fullmatch(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*", text):
+        return text
+    letters = text.replace(" ", "")
+    if not 6 <= len(letters) <= 120 or not re.search("[a-z]{2}", text):
+        return text
+    if abs(quad[0][1] - quad[1][1]) > 3 or abs(quad[2][1] - quad[3][1]) > 3:
+        return text
+    x, y = zip(*quad)
+    bounds = (
+        max(0, int(min(x))),
+        max(0, int(min(y))),
+        min(image.width, int(max(x)) + 1),
+        min(image.height, int(max(y)) + 1),
+    )
+    left, top, right, bottom = bounds
+    if not 14 <= bottom - top <= 512 or right - left < 2 * (bottom - top):
+        return text
+    crop = image.crop(bounds).convert("L")
+    breaks = None
+    # Reject touching glyphs, ambiguous gaps and segmentation sensitive to contrast.
+    for threshold in (105, 165):
+        ink = crop.point([255] * threshold + [0] * (256 - threshold))
+        box = ink.getbbox()
+        if not box or box[3] - box[1] < 12:
+            return text
+        columns, _ = ink.getprojection()
+        runs = list(re.finditer(b"\x01+", bytes(columns)))
+        if len(runs) != len(letters):
+            return text
+        gaps = [b.start() - a.end() for a, b in pairwise(runs)]
+        minimum = max(5, 0.32 * (box[3] - box[1]), 2.6 * median(gaps))
+        found = {i for i, gap in enumerate(gaps, 1) if gap >= minimum}
+        if not found or (breaks is not None and found != breaks):
+            return text
+        breaks = found
+    # Keep all existing spaces and never split a run of digits.
+    result = []
+    index = 0
+    for char in text:
+        if char != " ":
+            if (
+                index in breaks
+                and result[-1] != " "
+                and not (result[-1].isdigit() and char.isdigit())
+            ):
+                result.append(" ")
+            index += 1
+        result.append(char)
+    return "".join(result)
+
+
 def recognize(cfg, path, prompt=None, *, layout=None):
     if cfg["provider"] == "local":
         if sys.platform == "win32":
             rows, _ = windows_ocr()(path.read_bytes())
-            from PIL import Image
-
             with Image.open(path) as im:
                 w, h = im.size
-            boxes = [
-                {
-                    "text": row[1],
-                    "x": sum(pt[0] for pt in row[0]) / 4 / w,
-                    "y": sum(pt[1] for pt in row[0]) / 4 / h,
-                }
-                for row in rows or []
-            ]
+                boxes = [
+                    {
+                        "text": spaced_line(im, row[0], row[1]),
+                        "x": sum(pt[0] for pt in row[0]) / 4 / w,
+                        "y": sum(pt[1] for pt in row[0]) / 4 / h,
+                    }
+                    for row in rows or []
+                ]
             if layout is not None:
                 layout.extend(boxes)
             return reading_order(boxes)
