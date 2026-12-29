@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from dataclasses import dataclass
+from itertools import pairwise
 
 import pymupdf as pdf
 
@@ -13,21 +14,65 @@ def block_text(block):
     )
 
 
+@dataclass
+class ScanBody:
+    rect: pdf.Rect
+    parts: tuple
+
+    def render(self, page):
+        # Render the page crop once so words cut by a strip seam stay together.
+        clip = self.rect * page.rotation_matrix
+        scale = min(3, 3000 / max(clip.width, clip.height))
+        return page.get_pixmap(
+            matrix=pdf.Matrix(scale, scale), clip=clip, annots=False
+        ).tobytes("png")
+
+
 def scan_body(page, images):
-    """Find a large raster body when the text layer only covers the margins."""
+    """Find large images or a contiguous stack of wide scan strips under a header."""
     bounds = page.rect * page.derotation_matrix
     if not images or not bounds.get_area():
         return None
-    largest = max(
-        (pdf.Rect(im["bbox"]) & bounds for im in images), key=lambda r: r.get_area()
-    )
-    if largest.get_area() < 0.55 * bounds.get_area():
+    rects = [pdf.Rect(im["bbox"]) & bounds for im in images]
+    largest = max(range(len(rects)), key=lambda k: rects[k].get_area())
+    threshold = 0.55 * bounds.get_area()
+    words = page.get_text("words")
+    if any(
+        0.13 < ((word[1] + word[3]) / 2 - bounds.y0) / bounds.height < 0.87
+        for word in words
+    ):
         return None
-    for _, y0, _, y1, *_ in page.get_text("words"):
-        y = (y0 + y1) / 2
-        if 0.13 < (y - bounds.y0) / bounds.height < 0.87:
-            return None
-    return largest
+
+    # Require matching edges, contiguous seams and a clean crop. Independent
+    # illustrations, overlaid text and overlapping backgrounds stay separate.
+    wide = sorted(
+        (
+            k
+            for k, r in enumerate(rects)
+            if r.width >= bounds.width * 0.7 and r.height > 0
+        ),
+        key=lambda k: rects[k].y0,
+    )
+    if len(wide) >= 2:
+        top = rects[wide[0]]
+        bottom = rects[wide[-1]]
+        area = top | bottom
+        if (
+            area.get_area() >= threshold
+            and all(
+                abs(rects[k].x0 - top.x0) <= 1 and abs(rects[k].x1 - top.x1) <= 1
+                for k in wide
+            )
+            and all(abs(rects[a].y1 - rects[b].y0) <= 0.75 for a, b in pairwise(wide))
+            and not any(area.intersects(pdf.Rect(w[:4])) for w in words)
+            and not any(
+                area.intersects(r) for r in rects if r.width < bounds.width * 0.7
+            )
+        ):
+            return ScanBody(area, tuple(wide))
+    if rects[largest].get_area() >= threshold:
+        return ScanBody(rects[largest], (largest,))
+    return None
 
 
 def column_order(blocks, width):
@@ -59,11 +104,16 @@ def column_order(blocks, width):
     def flush():
         nonlocal changed
         left, right = ([b for b in band if side(b) == s] for s in (0, 1))
+        # Count actual lines as some producers write one multi-line block
+        # per column. Use geometric extents independently of producer order.
+        sides = [[line for b in col for line in b["lines"]] for col in (left, right)]
+        for col in sides:
+            col.sort(key=lambda line: line["bbox"][1])
         if (
-            min(len(left), len(right)) >= 3
-            and abs(left[0]["bbox"][1] - right[0]["bbox"][1]) < 40
-            and min(left[-1]["bbox"][3], right[-1]["bbox"][3])
-            > max(left[1]["bbox"][1], right[1]["bbox"][1])
+            min(map(len, sides)) >= 3
+            and abs(sides[0][0]["bbox"][1] - sides[1][0]["bbox"][1]) < 40
+            and min(col[-1]["bbox"][3] for col in sides)
+            > max(col[1]["bbox"][1] for col in sides)
             and all(
                 sum(len(block_text(b).strip()) for b in col) >= 60
                 for col in (left, right)
@@ -94,6 +144,56 @@ def column_order(blocks, width):
                 originals.append(original)
     flush()
     return ordered, changed
+
+
+def layout_order(page, blocks, drawings, tables):
+    """Apply column ordering to independent prose bands, retaining grid indexes."""
+    original = list(enumerate(blocks))
+    if page.rotation or len(drawings) > 200:
+        return original, None
+    width = page.rect.width
+    obstacles, rules = [], []
+    for drawing in drawings:
+        rect = pdf.Rect(drawing["rect"])
+        # Thin page-wide rules and central dividers do not contain text.
+        if rect.height <= 1 and rect.width >= 0.65 * width:
+            rules.append(rect.y0)
+            continue
+        if rect.width <= 1 and abs(rect.x0 - width / 2) < width * 0.012:
+            continue
+        obstacles.append(rect + (-1, -1, 1, 1))
+    result, band = [], []
+    anchor = None
+
+    def flush():
+        nonlocal anchor
+        if not band:
+            return
+        ordered, changed = column_order([b for _, b in band], width)
+        if changed:
+            # A split prose block no longer has a one-to-one index. Only
+            # original table/image indexes are needed by the caller.
+            result.extend((None, b) for b in ordered)
+            if not anchor:
+                anchor = block_text(ordered[0])[:80]
+        else:
+            result.extend(band)
+        band.clear()
+
+    for index, block in original:
+        if band and any(band[-1][1]["bbox"][3] <= y <= block["bbox"][1] for y in rules):
+            flush()
+        if (
+            index in tables
+            or block["type"]
+            or any(pdf.Rect(block["bbox"]).intersects(r) for r in obstacles)
+        ):
+            flush()
+            result.append((index, block))
+        else:
+            band.append((index, block))
+    flush()
+    return result, anchor
 
 
 def row_md(row):

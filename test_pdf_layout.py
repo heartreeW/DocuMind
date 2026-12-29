@@ -163,6 +163,120 @@ class LayoutTests(unittest.TestCase):
         self.assertIn("Actual text in body", md)
         self.assertNotIn("pdfMixed", self.events)
 
+    def add_strips(self, *, gap=0):
+        page = self.page()
+        page.insert_text((40, 26), "Native header")
+        for j in range(3):
+            image = Image.new("RGB", (540, 220), "white")
+            ImageDraw.Draw(image).text((20, 30), f"Body {j}", fill="black")
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            y = 60 + j * (220 + gap)
+            page.insert_image((30, y, 570, y + 220), stream=buf.getvalue())
+        page.insert_text((40, 780), "Native footer")
+        return page
+
+    def test_scan_strips_are_one_body(self):
+        self.add_strips()
+        md = self.convert()
+        self.ocr.assert_called_once()
+        self.assertEqual(md.count("Total 1O0.5%"), 1)
+        self.assertLess(md.index("Native header"), md.index("Total"))
+        self.assertLess(md.index("Total"), md.index("Native footer"))
+        self.assertEqual(self.inventory["pdfMixed"], 1)
+        self.assertEqual(self.inventory["images"], 3)
+        self.assertEqual(self.events, ["pdfMixed"])
+        self.assertEqual(self.report["pdfDetails"][0]["strips"], 3)
+        with Image.open(self.root / "export/1/assets/1.png") as raster:
+            self.assertAlmostEqual(raster.width / raster.height, 540 / 660, places=2)
+
+    def test_rotated_strip_crop(self):
+        self.add_strips().set_rotation(90)
+        self.convert(mode="auto")
+        self.ocr.assert_called_once()
+        with Image.open(self.root / "export/1/assets/1.png") as raster:
+            self.assertAlmostEqual(raster.width / raster.height, 660 / 540, places=2)
+
+    def test_separate_illustrations_are_not_joined(self):
+        self.add_strips(gap=6)
+        self.convert()
+        self.ocr.assert_not_called()
+        self.assertEqual(len(self.report["images"]), 3)
+        self.assertEqual(self.inventory["pdfMixed"], 0)
+
+    def test_native_text_on_strips_stays_native(self):
+        self.add_strips().insert_text((60, 240), "Embedded text")
+        md = self.convert()
+        self.assertIn("Embedded text", md)
+        self.ocr.assert_not_called()
+        self.assertEqual(self.inventory["pdfMixed"], 0)
+
+    def test_custom_extract_keeps_individual_strips(self):
+        self.add_strips()
+        self.convert(mode="custom", provider="local", ocr=False, extract=True)
+        self.ocr.assert_not_called()
+        self.assertEqual(len(self.report["images"]), 3)
+
+    def prose(self, page, top, label):
+        for i in range(4):
+            for x, col in [(40, "Left"), (320, "Right")]:
+                page.insert_text(
+                    (x, top + i * 32),
+                    f"{label} {col} report paragraph {i}.",
+                    fontsize=10,
+                )
+
+    def test_columns_and_table_on_same_page(self):
+        p = self.page()
+        p.insert_text((40, 25), "Header")
+        p.draw_line((40, 50), (560, 50))
+        self.prose(p, 110, "First")
+        grid(p, [HEADER, A, B], 270)
+        self.prose(p, 440, "Second")
+        md = self.convert()
+        self.assertLess(
+            md.index("First Left report paragraph 3"),
+            md.index("First Right report paragraph 0"),
+        )
+        self.assertLess(
+            md.index("First Right report paragraph 3"), md.index("| Code |")
+        )
+        self.assertLess(md.index("| 02 | Beta |"), md.index("Second Left"))
+        self.assertLess(
+            md.index("Second Left report paragraph 3"),
+            md.index("Second Right report paragraph 0"),
+        )
+        self.assertEqual(md.count("report paragraph"), 16)
+        self.assertEqual(self.events, ["pdfColumns", "pdfTable"])
+        event = self.report["pdfDetails"][1]
+        self.assertEqual(md.splitlines()[event["line"] - 1], event["anchor"])
+
+    def test_rule_separates_independent_sections(self):
+        p = self.page()
+        self.prose(p, 68, "Top")
+        p.draw_line((25, 250), (575, 250))
+        self.prose(p, 350, "Bottom")
+        md = self.convert()
+        self.assertLess(
+            md.index("Top Right report paragraph 3"), md.index("Bottom Left")
+        )
+        self.assertLess(
+            md.index("Bottom Left report paragraph 3"), md.index("Bottom Right")
+        )
+
+    def test_banner_image_does_not_disable_columns(self):
+        p = self.page()
+        buf = io.BytesIO()
+        Image.new("RGB", (510, 52), "grey").save(buf, format="PNG")
+        p.insert_image((40, 35, 550, 87), stream=buf.getvalue())
+        self.prose(p, 115, "News")
+        md = self.convert()
+        self.assertLess(md.index("assets/1.png"), md.index("News Left"))
+        self.assertLess(
+            md.index("News Left report paragraph 3"), md.index("News Right")
+        )
+        self.ocr.assert_not_called()
+
     def test_aligned_columns(self):
         self.check_columns(0)
 

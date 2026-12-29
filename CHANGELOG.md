@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Read aligned two-column prose in separate sections around tables, headings, rules and images. Retain table navigation after reordering.
+- Recognize contiguous scan strips below a native header as one body in local presets. Keep separate images in custom extraction mode.
+
 - Review suspected OCR mistakes alongside the original image. Apply, keep or undo one occurrence at a time. Distinguish a local OCR engine failure from a successful read with no text.
 - Preserve common Excel display formats for IDs, dates, times, thousands, fixed decimals and percentages. Escape backslashes and pipes in Markdown tables.
 

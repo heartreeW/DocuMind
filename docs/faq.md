@@ -32,6 +32,12 @@ In the source preview, **Review OCR text** walks through each occurrence. An ima
 
 The guide uses positions from the initial conversion and covers up to 5,000 occurrences. Free-form edits or reopening a saved revision may hide the guide when those positions are no longer reliable. The quality report retains the initial readings. If local OCR fails, restart DocuMind and use the image recognition test. An empty reading means the engine ran but found no text.
 
+### Why do some PDF images appear together?
+
+A scanner may split a page into horizontal strips, even through a word. In the source preview, Automatic, Source fidelity and Local only can render adjacent wide strips as one image for local OCR. The header and footer remain selectable text. To extract the individual images, choose custom mode and enable image extraction. Separate illustrations with gaps stay separate. Always check the original if a page mixes text layers and scans.
+
+Two-column reading order is applied only to aligned paragraphs. Tables, images and wide separators divide a page into sections. Complex diagrams and rotated text can still need manual review.
+
 ### Why is the spreadsheet value different?
 
 Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text. The source preview supports common masks such as `000000`, `#,##0.00`, `0.0%`, `yyyy-mm-dd` and `hh:mm`. Complex custom and locale-specific formats can fall back to the stored value. Check the workbook before relying on displayed precision.

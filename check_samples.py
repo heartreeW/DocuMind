@@ -1,5 +1,6 @@
 """Run five batches of generated documents against an already running local server."""
 
+import argparse
 import io
 import json
 import os
@@ -28,8 +29,8 @@ LANGUAGES = (
 )
 
 
-def cases(folder, kind):
-    for i in range(20):
+def cases(folder, kind, count):
+    for i in range(count):
         title = f"{LANGUAGES[i % 7]} {i + 1:02d}"
         stem = folder / f"case-{i:02}"
         if kind == "docx":
@@ -90,9 +91,9 @@ def cases(folder, kind):
         yield path, expected
 
 
-def run_batch(client, kind):
+def run_batch(client, kind, count=20):
     with tempfile.TemporaryDirectory() as folder:
-        samples = list(cases(Path(folder), kind))
+        samples = list(cases(Path(folder), kind, count))
         files = [("files", (p.name, p.read_bytes())) for p, _ in samples]
         job = (
             client.post(
@@ -128,6 +129,13 @@ def run_batch(client, kind):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--installed",
+        action="store_true",
+        help="Check one Office and native PDF sample per format after packaged OCR checks.",
+    )
+    installed = parser.parse_args().installed
     port = int(os.environ.get("DOCUMIND_PORT", "8765"))
     with httpx.Client(
         base_url=f"http://127.0.0.1:{port}/api/",
@@ -137,7 +145,8 @@ if __name__ == "__main__":
     ) as client:
         failures = []
         for kind in ("xlsx", "table", "ocr", "docx", "pptx"):
-            failures.extend(run_batch(client, kind))
+            if not installed or kind != "ocr":
+                failures.extend(run_batch(client, kind, 1 if installed else 20))
     if failures:
         for failure in failures:
             print(failure)

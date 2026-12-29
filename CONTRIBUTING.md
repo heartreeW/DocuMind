@@ -22,6 +22,8 @@ For the extended local conversion suite, run `.venv/bin/python check_samples.py`
 
 Run `node smoke-proofread.cjs` in the browser test environment to verify single-occurrence corrections, undo, reset, save and stale positions. This test uses a synthetic conversion response so the ambiguous words are deterministic.
 
+For Windows-only checks, a push to a `test/windows-*` branch runs the x64 installer workflow without publishing a release. Installed checks include local OCR across a scan seam, two-column PDF reading order, Markdown saves and representative PDF, XLSX, DOCX and PPTX conversions. Keep samples synthetic. A hosted runner cannot verify desktop prompts or interaction on a user's machine.
+
 ## Release checklist
 
 1. Update the prerelease version in package.json and package-lock.json together. The Help panel reads the package version.

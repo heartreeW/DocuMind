@@ -426,8 +426,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
 
         from pdf_layout import (
             block_text,
-            column_order,
             index_table_rows,
+            layout_order,
             page_grids,
             scan_body,
             write_grid,
@@ -462,25 +462,19 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             grids = page_grids(page, blocks)
                         except Exception:  # noqa: BLE001 - retain native text when grid parsing fails
                             warnings.append(page_label(i) + " · " + t("gridFallback"))
-                    if (
-                        structure
-                        and native
-                        and not grids
-                        and not drawings
-                        and not page.rotation
-                    ):
-                        blocks, reordered = column_order(blocks, page.rect.width)
-                        if reordered:
-                            details.append(
-                                {
-                                    "page": i,
-                                    "kind": "pdfColumns",
-                                    "anchor": block_text(blocks[0])[:80],
-                                }
-                            )
                     tables = {index: grid for grid in grids for index in grid.indices}
-                    large = scan_body(page, [b for b in blocks if b["type"] == 1])
-                    for k, block in enumerate(blocks):
+                    ordered = enumerate(blocks)
+                    if structure and native:
+                        ordered, anchor = layout_order(page, blocks, drawings, tables)
+                        if anchor:
+                            details.append(
+                                {"page": i, "kind": "pdfColumns", "anchor": anchor}
+                            )
+                    raster = [idx for idx, b in enumerate(blocks) if b["type"] == 1]
+                    scan = scan_body(page, [blocks[idx] for idx in raster])
+                    parts = [raster[n] for n in scan.parts] if scan else []
+                    combine = len(parts) > 1 and mode in ("auto", "offline", "faithful")
+                    for k, block in ordered:
                         if k in tables:
                             grid = tables[k]
                             if k == grid.indices[0]:
@@ -499,23 +493,22 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                         elif native and block["type"] == 0:
                             lines.append(block_text(block))
                         elif block["type"] == 1 and cfg["extract"]:
-                            mixed = (
-                                large is not None
-                                and (
-                                    pdf.Rect(block["bbox"])
-                                    & (page.rect * page.derotation_matrix)
-                                )
-                                == large
+                            mixed = k in parts
+                            if mixed and combine and k != parts[0]:
+                                continue
+                            data = (
+                                scan.render(page)
+                                if mixed and combine
+                                else block["image"]
                             )
-                            first_line = image(
-                                block["image"], page_label(i), False, scan=mixed
-                            )
-                            if mixed and cfg["ocr"]:
+                            first_line = image(data, page_label(i), False, scan=mixed)
+                            if mixed and cfg["ocr"] and k == parts[0]:
                                 details.append(
                                     {
                                         "page": i,
                                         "kind": "pdfMixed",
                                         "anchor": first_line,
+                                        "strips": len(parts) if combine else 1,
                                     }
                                 )
                     # Keep vectors locally as a page reference, never submit the text layer for OCR.

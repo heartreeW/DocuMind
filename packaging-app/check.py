@@ -1,10 +1,12 @@
 import io
+import json
 import os
 import socket
 import subprocess
 import sys
 import time
 import zipfile
+from pathlib import Path
 
 import httpx
 import pymupdf
@@ -99,6 +101,58 @@ try:
             assert "pdfMixed" in archive.read("1/report.json").decode()
         c.delete(url).raise_for_status()
         print("Mixed PDF passed with native header and scanned digits.")
+        # A seam through the digits must not split the word into two OCR calls.
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=660, height=260)
+            page.insert_text((32, 20), "Invoice")
+            for y in (0, 90):
+                strip = io.BytesIO()
+                img.crop((0, y, 600, y + 90)).save(strip, format="PNG")
+                page.insert_image((30, 50 + y, 630, 140 + y), stream=strip.getvalue())
+            page = pdf.new_page(width=600, height=800)
+            page.draw_line((40, 50), (560, 50))
+            for n in range(4):
+                for x, col in ((40, "Left"), (320, "Right")):
+                    page.insert_text(
+                        (x, 100 + 50 * n), f"{col} report paragraph {n}.", fontsize=10
+                    )
+            mixed = pdf.tobytes()
+        r = c.post(
+            "jobs",
+            files={"files": ("split.pdf", mixed)},
+            data={"config": '{"mode":"faithful"}'},
+        )
+        url = "jobs/" + r.raise_for_status().json()["id"]
+        try:
+            c.get(url).raise_for_status()
+            with zipfile.ZipFile(
+                io.BytesIO(c.get(url + "/DocuMind.zip").raise_for_status().content)
+            ) as archive:
+                body = archive.read("1/document.md").decode()
+                info = json.loads(archive.read("1/report.json"))
+                assert (
+                    body.count("Invoice") == 1
+                    and body.replace(" ", "").count("52347") == 1
+                ), body
+                assert body.index("Left report paragraph 3") < body.index(
+                    "Right report paragraph 0"
+                ), body
+                assert any(e.get("strips") == 2 for e in info["pdfDetails"]), info[
+                    "pdfDetails"
+                ]
+        finally:
+            c.delete(url).raise_for_status()
+        print("Split scan and two-column reading order passed.")
+        subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parents[1] / "check_samples.py"),
+                "--installed",
+            ],
+            check=True,
+            env=dict(os.environ, DOCUMIND_PORT=str(port)),
+            timeout=300,
+        )
 finally:
     proc.terminate()
     proc.wait(timeout=20)
