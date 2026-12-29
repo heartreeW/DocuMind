@@ -45,7 +45,11 @@ def run_phase(exe, port, folder, phase):
                 check=True,
                 timeout=180,
             )
-            for smoke in ("smoke-proofread.cjs", "smoke-reconnect.cjs"):
+            for smoke in (
+                "smoke-proofread.cjs",
+                "smoke-reconnect.cjs",
+                "smoke-draft-save.cjs",
+            ):
                 subprocess.run(
                     ["node", Path(__file__).resolve().parents[1] / smoke],
                     env=dict(os.environ, DOCUMIND_PORT=str(port)),

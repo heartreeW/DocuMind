@@ -23,9 +23,9 @@ jobs:
       matrix:
         include:
           - os: windows-11-arm
-            previous: RC1
+            previous: RC2
             browser: chrome
-            sha: 7c6c3afa1ee0905a369632c6c94834bcbd398208528802e716cfaca977c75932
+            sha: 804c60ff00a8108acdc8121170e1eb92a9de99a8296e27d364d280c57d5e879b
           - os: windows-2025
             previous: Beta1
             browser: msedge
@@ -57,19 +57,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v0.4.0-beta.1 --repo "$env:GITHUB_REPOSITORY" --pattern DocuMind-Windows-x64-Setup.exe --dir old
-      - name: Get RC1 build 15
-        if: matrix.previous == 'RC1'
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52565410417
-          name: DocuMind-Windows
-          path: old
-      - name: Get RC2 build 16 from fcc2d1f
+      - name: Get RC2 build 16
+        if: matrix.previous == 'RC2'
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: 52570808393
+          name: DocuMind-Windows
+          path: old
+      - name: Get RC3 build 17 from 79266d9
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52617473652
           name: DocuMind-Windows
           path: new
       - name: Verify both exact installers
@@ -77,7 +77,7 @@ jobs:
           $old = (Get-FileHash old/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           $new = (Get-FileHash new/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           if ($old -ne '${{ matrix.sha }}') { throw "Unexpected previous installer" }
-          if ($new -ne '804c60ff00a8108acdc8121170e1eb92a9de99a8296e27d364d280c57d5e879b') { throw "Unexpected RC2 installer" }
+          if ($new -ne 'c3f6ab59389f74df05a8db5b928042ff84b1b13dccd0257114fd8ff60411885b') { throw "Unexpected RC3 installer" }
           Write-Host "Verified $old and $new"
       - run: python -m pip install httpx psutil pymupdf==1.26.7 openpyxl python-pptx Pillow langdetect==1.0.9
       - run: npm ci --ignore-scripts
