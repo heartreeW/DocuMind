@@ -115,6 +115,23 @@ class ReviewTests(unittest.TestCase):
             job["done"] = False
             self.assertEqual(c.get(base + "note.zip").status_code, 409)
 
+    def test_asset_links_with_titles_and_relative_paths(self):
+        for dest in [
+            './assets/1.png "ticket"',
+            "<./assets/1.png> '旅程'",
+            " assets/1.png (行程) ",
+            "<assets/1.png>",
+        ]:
+            matches = server.ASSET_LINK.findall(f"![图]({dest})")
+            self.assertEqual([a or b for a, b in matches], ["assets/1.png"])
+        for dest in [
+            "../assets/1.png",
+            "assets/../1.png",
+            "./assets/1.html",
+            "https://a/1.png",
+        ]:
+            self.assertFalse(server.ASSET_LINK.search(f"![图]({dest})"))
+
     def test_note_ocr_is_local_and_ephemeral(self):
         with (
             patch.object(server, "root", self.root),

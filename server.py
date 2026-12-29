@@ -397,6 +397,12 @@ async def delete(j: str):
 ASSET = r"assets/(?:page-)?\d+\.(?:png|jpe?g|webp|gif|bmp|tiff)"
 
 
+# Mirror portable.ts for inline destinations with optional titles.
+ASSET_LINK = re.compile(
+    rf"""\]\(\s*(?:<(?:\./)?({ASSET})>|(?:\./)?({ASSET}))(?=\s*\)|\s+["'(])"""
+)
+
+
 @app.get("/api/jobs/{j}/{number}/note.zip")
 def note_archive(j: str, number: int):
     """One portable note with linked local assets and no other batch data."""
@@ -414,7 +420,7 @@ def note_archive(j: str, number: int):
     if re.match(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", stem):
         stem = "_" + stem
     body = (out / "document.md").read_bytes()
-    links = set(re.findall(r"\]\((" + ASSET + r")\)", body.decode("utf-8")))
+    links = {a or b for a, b in ASSET_LINK.findall(body.decode("utf-8"))}
     stream = tempfile.SpooledTemporaryFile(max_size=4 * MB)  # noqa: SIM115 - owned by chunks until download completes
     try:
         with zipfile.ZipFile(stream, "w") as bundle:

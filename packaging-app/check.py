@@ -80,10 +80,17 @@ try:
             print("Markdown bytes match across single, note and batch downloads.")
             assert "assets/1.png" in note.namelist()
             assert not any(n.endswith(".json") for n in note.namelist())
-        edit = {"text": "已核对 52347", "revision": 0}
+        edit = {
+            "text": '已核对 52347\n\n![原图](<./assets/1.png> "票据")',
+            "revision": 0,
+        }
         doc = url + "/1/document.md"
         assert c.put(doc, json=edit).raise_for_status().json()["revision"] == 1
         assert c.put(doc, json=edit).status_code == 409
+        with zipfile.ZipFile(io.BytesIO(c.get(url + "/1/note.zip").content)) as note:
+            assert note.read("文字.md").decode() == edit["text"]
+            assert note.read("assets/1.png") == buf.getvalue()
+            print("Edited image link retained original bytes.")
         updated = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         assert updated.read("1/document.md").decode() == edit["text"]
         c.delete(url).raise_for_status()

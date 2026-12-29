@@ -56,7 +56,8 @@ function ReadOnlyPicture({ blob, alt }: { blob: Blob; alt: string }) {
   return url ? <img loading="lazy" src={url} alt={alt} /> : null;
 }
 
-const ImageNode: NonNullable<Components["img"]> = ({ src, alt, node }) => {
+const ImageNode: NonNullable<Components["img"]> = ({ src: raw, alt, node }) => {
+  const src = raw?.replace(/^\.\//, "");
   const { pictures, t, text, url, change, deferred } = useContext(ImageContext);
 
   if (!change && src && pictures && Object.hasOwn(pictures, src))

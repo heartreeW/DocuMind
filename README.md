@@ -7,7 +7,7 @@
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-**Testing 0.4.0-rc.2 (build 16).** The public download is still Beta 1. For results with images, choose **MD + images** and reopen the ZIP from the home page. On Windows, overlapping English words on a single line get two extra OCR checks. Please verify ambiguous letters and digits against the image.
+**Testing 0.4.0-rc.3 (build 17).** Public downloads still point to Beta 1. Image titles and relative paths now survive single-note ZIP export. If a draft fails to save, keep the editor open and choose **Retry saving draft** or download a copy.
 
 ## Install v0.4.0-beta.1
 

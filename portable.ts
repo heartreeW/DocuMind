@@ -7,9 +7,13 @@ export const maxPayload = 110 * MiB;
 export const imagePath =
   /^assets\/(?:paste-[0-9a-f]{12}|(?:page-)?\d+)\.(png|jpe?g|webp|gif|bmp|tiff)$/;
 
-function references(text: string) {
+// Use one canonical asset key for preview, drafts and portable exports.
+// Keep the Markdown (including the user's optional title) untouched.
+export function references(text: string) {
   const refs = new Set<string>();
-  for (const [, path] of text.matchAll(/\]\((assets\/[^)\s]+)\)/g)) {
+  const inline = /\]\(\s*(?:<((?:\.\/)?assets\/[^<>\s)]+)>|((?:\.\/)?assets\/[^<>\s)]+))(?=\s*\)|\s+["'(])/g;
+  for (const match of text.matchAll(inline)) {
+    const path = (match[1] || match[2]).replace(/^\.\//, "");
     if (imagePath.test(path)) refs.add(path);
   }
   return refs;

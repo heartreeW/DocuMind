@@ -2339,6 +2339,15 @@
     "Der Entwurf wurde in einem anderen Tab geändert. Öffne ihn erneut über die Liste.",
     "草稿已在其他頁面變更，請從清單重新開啟。"
   ],
+  "retryDraft": [
+    "重新保存草稿",
+    "Retry saving draft",
+    "下書きを再保存",
+    "Réessayer d’enregistrer le brouillon",
+    "Riprova a salvare la bozza",
+    "Entwurf erneut speichern",
+    "重新儲存草稿"
+  ],
   "draftFail": [
     "无法存取本机草稿，关闭前请下载笔记。",
     "Draft storage unavailable. Download your note before closing.",

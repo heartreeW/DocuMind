@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import Proofread, { type Finding } from "./proofread";
-import { importNote } from "./pictures";
+import { importNote, references } from "./pictures";
 import { CopyMarkdown, FormatBar, Preview, type Note } from "./quick";
 import {
   FilePenLine,
@@ -281,8 +281,7 @@ export default function Review({
     locate("", "", match.offset, match.length);
   }
   const hasAssets =
-    report.includeImages !== false &&
-    /\]\(assets\/(?:page-)?\d+\.\w+\)/.test(md);
+    report.includeImages !== false && references(md).size > 0;
   return (
     <section className="card min-w-0 review">
       <div className="quickActions">

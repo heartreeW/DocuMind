@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 0.4.0-rc.3 (build 17)
+
+- Preserve local pictures when inline Markdown links include a title, angle brackets or a leading `./`. Keep the edited Markdown unchanged in portable ZIPs.
+- Restore the previous draft index if the browser aborts an image write. Retry saving without retyping or closing the current note.
+
 ### 0.4.0-rc.2 (build 16)
 
 - Highlight the ZIP download when a conversion includes pictures. Reopen a single-note ZIP directly on the home page. Plain Markdown remains available separately.

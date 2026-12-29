@@ -591,20 +591,20 @@ export function useDraft(
       }
       const linked = linkedPictures(all, text);
       const paths = Object.keys(linked);
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          name,
-          text,
-          time: Date.now(),
-          revision,
-          paths,
-          starred: existing?.starred || undefined,
-          category: existing?.category,
-          versions: fork ? undefined : existing?.versions,
-        }),
-      );
-      ref.current = { key, revision };
+      const value = JSON.stringify({
+        name,
+        text,
+        time: Date.now(),
+        revision,
+        paths,
+        starred: existing?.starred || undefined,
+        category: existing?.category,
+        versions: fork ? undefined : existing?.versions,
+      });
+      function writeIndex() {
+        localStorage.setItem(key, value);
+        ref.current = { key, revision };
+      }
       if (
         retry.current ||
         (fork && paths.length) ||
@@ -614,8 +614,26 @@ export function useDraft(
         retry.current = true;
         setDirty(true);
         update("正在处理…");
-        pictureStore(key, linked)
+        // Publish changed links only when the corresponding blob write succeeds.
+        // Never roll back a newer save or a different tab's edit.
+        const before = localStorage.getItem(key);
+        pictureStore(key, linked, () => {
+          if (
+            pending.current !== seq ||
+            localStorage.getItem(key) !== before ||
+            !enabled()
+          )
+            return false;
+          writeIndex();
+          return () => {
+            if (localStorage.getItem(key) !== value) return;
+            if (before === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, before);
+            if (ref.current?.revision === revision) ref.current = current;
+          };
+        })
           .then(() => {
+            notify();
             if (pending.current !== seq) return;
             retry.current = false;
             setDirty(false);
@@ -628,10 +646,11 @@ export function useDraft(
             }
           });
       } else {
+        writeIndex();
         setDirty(false);
         update(fork ? "draftFork" : "draftSaved");
+        notify();
       }
-      notify();
     } catch {
       update("draftFail");
       setDirty(true);
@@ -669,7 +688,13 @@ export function useDraft(
             type="checkbox"
             checked={option.on}
             onChange={() => {
-              if (option.toggle() && (name || text)) save(name, text);
+              if (option.toggle()) {
+                if (name || text) save(name, text);
+              } else if (status === "正在处理…") {
+                pending.current++;
+                update("localDraft");
+                setDirty(true);
+              }
             }}
           />
           {t("autoDraft")}
@@ -684,6 +709,9 @@ export function useDraft(
               : status || (option.on ? "draftScope" : "localDraft"),
           )}
         </small>
+        {status === "draftFail" && option.on && (
+          <button onClick={() => save(name, text)}>{t("retryDraft")}</button>
+        )}
         {ref.current && (
           <button
             onClick={async () => {

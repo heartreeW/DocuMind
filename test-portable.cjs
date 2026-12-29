@@ -55,6 +55,22 @@ async function check(text, count) {
     );
 }
 (async () => {
+  for (const destination of [
+    './assets/1.png "ticket"',
+    "<./assets/1.png> '旅程'",
+    " assets/1.png (行程) ",
+    "<assets/1.png>",
+  ]) {
+    const text = "![图](" + destination + ")";
+    await exportNote("title", text, { "assets/1.png": png, "assets/2.png": png });
+    const note = await readTextNote(file);
+    assert.equal(note.text, text);
+    assert.deepEqual(Object.keys(note.pictures), ["assets/1.png"]);
+    assert.deepEqual(await note.pictures["assets/1.png"].arrayBuffer(), await png.arrayBuffer());
+  }
+  for (const path of ["../assets/1.png", "assets/../1.png", "https://a/1.png", "./assets/1.html"]) {
+    assert.equal(lib.exports.references("![](" + path + ")").size, 0);
+  }
   await check("A".repeat(MiB + 1), 0);
   await check("旅".repeat(Math.floor(maxText / 3)) + "a", 0);
   await check("test", 401);
