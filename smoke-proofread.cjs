@@ -1,0 +1,130 @@
+// Fixture responses keep ambiguous characters reproducible across OCR engines.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch({ channel: "chrome" });
+  try {
+    const p = await b.newPage();
+    p.setDefaultTimeout(6500);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("dialog", (d) => d.accept());
+    const $ = (s) => p.locator(s);
+    const btn = (name) => p.getByRole("button", { name, exact: true });
+    const native = "🎯 Al is a name.\n\n";
+    const body = native + "Al 1O0.5%\n\nAl";
+    const file = "example.pdf";
+    const job = {
+      done: true,
+      items: [{ folder: "1", ok: true, status: "已完成", name: file }],
+    };
+    const occurrence = (at) => ({
+      text: "Al",
+      reason: "ambiguousLetter",
+      suggestion: "AI",
+      offsets: [at],
+    });
+    const images = [
+      {
+        path: "assets/1.png",
+        status: "needs_review",
+        source: "Page 1",
+        checks: [
+          occurrence(native.length),
+          {
+            text: "1O0.5%",
+            reason: "ambiguousNumber",
+            suggestion: "100.5%",
+            offsets: [body.indexOf("1O0")],
+          },
+        ],
+      },
+      {
+        path: "assets/2.png",
+        status: "needs_review",
+        source: "Page 2",
+        checks: [occurrence(body.lastIndexOf("Al"))],
+      },
+    ];
+    const report = {
+      images,
+      revision: 0,
+      pages: 2,
+      formulas: [],
+      analysis: [],
+      warnings: [],
+    };
+    let saved = null;
+    await p.goto(
+      "http://127.0.0.1:" + (process.env.DOCUMIND_PORT || 8765) + "/",
+    );
+    await $(".language").selectOption("0");
+    const pic = await $(".quickWrite").screenshot();
+    await p.route("**/api/jobs**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/jobs") return route.fulfill({ json: { id: "proof" } });
+      if (path.endsWith("/proof"))
+        return route.fulfill({
+          contentType: "text/event-stream",
+          body: "data: " + JSON.stringify(job) + "\n\n",
+        });
+      if (path.endsWith("report.json")) return route.fulfill({ json: report });
+      if (path.endsWith("document.md")) {
+        if (route.request().method() === "PUT") {
+          saved = route.request().postDataJSON();
+          return route.fulfill({ json: { revision: 1 } });
+        }
+        return route.fulfill({ body });
+      }
+      if (path.endsWith(".png"))
+        return route.fulfill({ body: pic, contentType: "image/png" });
+      if (path.endsWith("text.txt")) return route.fulfill({ body: native });
+      return route.abort();
+    });
+    await $(".quickStart input[type=file]")
+      .first()
+      .setInputFiles({
+        name: file,
+        mimeType: "application/pdf",
+        buffer: Buffer.from("fixture"),
+      });
+    await btn("校对图片文字").click();
+    await btn("编辑").click();
+    const area = $(".review textarea"),
+      input = $(".proofPanel input");
+    assert.equal(await area.inputValue(), body);
+    await input.fill("Custom");
+    await btn("仅修改此处").click();
+    assert.equal(await area.inputValue(), native + "Custom 1O0.5%\n\nAl");
+    await btn("上一处").click();
+    await btn("撤销此处修改").click();
+    assert.equal(await area.inputValue(), body);
+    await btn("仅修改此处").click();
+    await p.getByTitle("还原到上次保存").click();
+    assert.equal(await area.inputValue(), body);
+    await btn("保留原文").click();
+    assert.equal(await input.inputValue(), "100.5%");
+    await btn("仅修改此处").click();
+    assert.match(await $(".proofPanel img").getAttribute("src"), /2\.png$/);
+    await btn("仅修改此处").click();
+    await $(".proofSummary").filter({ hasText: "已核对全部疑点" }).waitFor();
+    const expected = native + "Al 100.5%\n\nAI";
+    assert.equal(await area.inputValue(), expected);
+    await area.fill(expected + "\nchanged");
+    assert.equal(await $(".proof").count(), 0);
+    await area.fill(expected);
+    await $(".proof").waitFor();
+    await btn("保存并更新 ZIP").click();
+    await $(".review a[download]").first().waitFor();
+    assert.deepEqual(saved, { text: expected, revision: 0 });
+    assert.deepEqual(errors, []);
+    console.log(
+      "OCR review passed: native text, repeated words, custom correction, undo, keep, reset, edit and save.",
+    );
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

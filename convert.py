@@ -5,11 +5,20 @@ import math
 import re
 import sys
 import zipfile
+from datetime import date, datetime, time
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from fidelity import amounts, differences, review_fragments, script, wrong_language
+from fidelity import (
+    OcrMarks,
+    amounts,
+    differences,
+    review_fragments,
+    script,
+    wrong_language,
+)
 from markdown_output import Labels, simple_flow
 from markdown_output import page_label as format_page
 from provider import diagnose, recognize
@@ -24,6 +33,45 @@ def number(v):
     if not math.isfinite(x):
         raise ValueError()
     return x
+
+
+def excel_value(value, fmt):
+    """Display common unambiguous Excel formats. Leave unsupported masks alone."""
+    if value is None:
+        return ""
+    if isinstance(value, (date, time)):
+        # Excel returns date-only cells as midnight datetimes. Avoid inventing a
+        # time, but never truncate an actual non-midnight value for unknown masks.
+        mask = fmt.lower()
+        if isinstance(value, date) and re.fullmatch(
+            r"(?:yyyy([-/.])mm\1dd|dd([-/.])mm\2yyyy|mm([-/.])dd\3yyyy)", mask
+        ):
+            return (
+                mask.replace("yyyy", f"{value.year:04}")
+                .replace("mm", f"{value.month:02}")
+                .replace("dd", f"{value.day:02}")
+            )
+        if isinstance(value, (datetime, time)) and mask in {"hh:mm", "hh:mm:ss"}:
+            return value.strftime("%H:%M" if mask == "hh:mm" else "%H:%M:%S")
+        return str(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return str(value)
+    if re.fullmatch(r"0{2,32}", fmt) and int(value) == value:
+        return ("-" if value < 0 else "") + str(abs(int(value))).zfill(len(fmt))
+    match = re.fullmatch(r"(#,##)?0(?:\.(0{1,15}))?(%)?", fmt)
+    if not match:
+        return str(value)
+    group, decimals, suffix = match.groups()
+    # Excel rounds decimal ties away from zero. Formatting binary floats directly
+    # can turn a displayed 8.7% into 8.6%.
+    with localcontext() as ctx:
+        ctx.rounding = ROUND_HALF_UP
+        number = Decimal(str(value))
+        if suffix:
+            number *= 100
+        return format(number, ("," if group else "") + f".{len(decimals or '')}f") + (
+            suffix or ""
+        )
 
 
 def excel(path, report, t, source, embed, labels, structure):
@@ -94,14 +142,15 @@ def excel(path, report, t, source, embed, labels, structure):
                     report["formulas"].append(rec)
                     if v is None:
                         v = c.value
-                if isinstance(v, (int, float)) and re.fullmatch(
-                    r"0(\.0+)?%", c.number_format
-                ):
-                    digits = c.number_format.count("0") - 1
-                    v = f"{v:.{digits}%}"
-                cells.append(
-                    "" if v is None else str(v).replace("|", r"\|").replace("\n", " ")
+                value = (
+                    excel_value(v, c.number_format)
+                    .replace("\r\n", "\n")
+                    .replace("\r", "\n")
+                    .replace("\n", " ")
                 )
+                if structure:
+                    value = value.replace("\\", r"\\").replace("|", r"\|")
+                cells.append(value)
                 for pic in pictures.get((i, c.column), []):
                     blocks = embed(pic._data(), s.title + "!" + c.coordinate)
                     if blocks:
@@ -112,7 +161,7 @@ def excel(path, report, t, source, embed, labels, structure):
             )
             if i == 1 and structure:
                 lines.append("|" + "---|" * len(row))
-        lines.extend(["", "\n\n".join(notes)])
+        lines.extend(["", "\n\n".join(notes), ""] if notes else [""])
     return "\n".join(lines)
 
 
@@ -149,6 +198,7 @@ def convert(path, out, cfg):
         return format_page(words, lang, i)
 
     labels = Labels(words, cfg)
+    marks = OcrMarks()
     structure = cfg.get("structure", True)
     include_images = cfg.get("includeImages", True)
     quality = cfg.get("qualityNotes", False)
@@ -200,7 +250,7 @@ def convert(path, out, cfg):
         try:
             return recognize({"provider": "local"}, tmp, layout=layout)
         except Exception:  # noqa: BLE001 - platform OCR engines raise native exceptions
-            return ""
+            return None
 
     def analyze(im, src, ref, original=""):
         entry = {"source": src, "path": ref, "status": "needs_review"}
@@ -295,7 +345,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         if not (transcribe or (vision and interpret)):
             return
         layout = []
-        local_text = reference(im, layout)
+        reading = reference(im, layout)
+        local_text = reading or ""
+        if reading is None:
+            item["localError"] = "localOcrFailed"
+            warnings.append(src + " · " + t("localOcrFailed"))
         if not transcribe:
             labels.sample(local_text)
         if transcribe:
@@ -348,12 +402,16 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     item["layout"] = "flow"
                     if title and include_images and labels.choice == "auto":
                         alt = re.sub(r"([\\\[\]])", r"\\\1", title)
+                        alt = marks.mark(alt, item["checks"])
                         lines[image_index] = f"![{alt}]({rel})"
                 elif structure:
                     text = "  \n".join(text.splitlines())
+                text = marks.mark(text, item["checks"])
                 if cfg.get("ocrLabel"):
                     text = "**" + labels.token("ocrHeading") + "**\n\n" + text
                 lines.append(text)
+            elif reading is None:
+                item.update(status="failed")
             else:
                 item.update(status="unreadable")
                 warnings.append(src + " · " + t("未识别出文字，请查看原图"))
@@ -598,6 +656,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
     report["pages"] = len(list(preview.glob("*.jpg")))
     (preview / "text.txt").write_text("\n".join(source))
     body = labels.render("\n\n".join(filter(None, lines)).strip(), report)
+    body = marks.resolve(body.replace("\r\n", "\n").replace("\r", "\n"))
     if not body:
         warnings.append(t("未提取到内容，请检查文件或开启图片提取"))
     report["status"] = "completed_with_warnings" if warnings else "completed"

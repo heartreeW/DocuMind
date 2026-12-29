@@ -3013,5 +3013,104 @@
     "Controlla la bozza, le immagini e lo spazio nel browser.",
     "Entwurf, Bilder und Browserspeicher prüfen.",
     "版本操作失敗，請檢查草稿、圖片與瀏覽器儲存空間。"
+  ],
+  "localOcrFailed": [
+    "本机文字识别运行失败。请重启 DocuMind，在完整工作台测试图片识别后重试。",
+    "Local OCR failed. Restart DocuMind and test image recognition in the full workspace before retrying.",
+    "ローカル文字認識に失敗しました。DocuMind を再起動し、通常画面で画像認識をテストしてください。",
+    "Échec de l’OCR local. Relancez DocuMind et testez la reconnaissance dans l’espace complet avant de réessayer.",
+    "OCR locale non riuscito. Riavvia DocuMind e verifica il riconoscimento nell’area di lavoro completa prima di riprovare.",
+    "Lokale Texterkennung fehlgeschlagen. DocuMind neu starten und die Bilderkennung im vollständigen Arbeitsbereich testen.",
+    "本機文字辨識執行失敗。請重新啟動 DocuMind，在完整工作臺測試圖片辨識後再試。"
+  ],
+  "checkOcr": [
+    "校对图片文字",
+    "Review OCR text",
+    "画像の文字を確認",
+    "Vérifier le texte reconnu",
+    "Verifica testo OCR",
+    "Bildtext prüfen",
+    "校對圖片文字"
+  ],
+  "proofCount": [
+    "有 {n} 处文字可能识别有误",
+    "{n} possible OCR errors",
+    "読み取りの確認箇所 {n} 件",
+    "{n} erreurs possibles de reconnaissance",
+    "Possibili errori di riconoscimento {n}",
+    "Mögliche Lesefehler ({n})",
+    "有 {n} 處文字可能辨識有誤"
+  ],
+  "proofChange": [
+    "仅修改此处",
+    "Change this occurrence",
+    "この箇所だけ修正",
+    "Modifier cette occurrence",
+    "Modifica qui",
+    "Nur hier ändern",
+    "僅修改此處"
+  ],
+  "proofKeep": [
+    "保留原文",
+    "Keep original",
+    "原文を保持",
+    "Conserver l’original",
+    "Mantieni originale",
+    "Original behalten",
+    "保留原文"
+  ],
+  "proofPrev": [
+    "上一处",
+    "Previous",
+    "前へ",
+    "Précédent",
+    "Precedente",
+    "Zurück",
+    "上一處"
+  ],
+  "proofNext": [
+    "下一处",
+    "Next",
+    "次へ",
+    "Suivant",
+    "Successivo",
+    "Weiter",
+    "下一處"
+  ],
+  "proofInput": [
+    "对照原图确认或输入正确文字",
+    "Check against the image or enter a correction",
+    "元画像を確認して正しい文字を入力",
+    "Vérifiez l’image ou saisissez une correction",
+    "Confronta con l’immagine o inserisci una correzione",
+    "Mit dem Bild vergleichen oder Korrektur eingeben",
+    "對照原圖確認或輸入正確文字"
+  ],
+  "proofFinish": [
+    "已核对全部疑点。",
+    "Review complete.",
+    "すべて確認しました。",
+    "Vérification terminée.",
+    "Verifica completata.",
+    "Prüfung abgeschlossen.",
+    "已核對全部疑點。"
+  ],
+  "proofUndo": [
+    "撤销此处修改",
+    "Undo this correction",
+    "この修正を取り消す",
+    "Annuler cette correction",
+    "Annulla questa correzione",
+    "Korrektur rückgängig machen",
+    "撤銷此處修改"
+  ],
+  "proofAlt": [
+    "图片替代文字",
+    "Image alt text",
+    "画像の代替テキスト",
+    "Texte alternatif",
+    "Testo alternativo",
+    "Alternativtext",
+    "圖片替代文字"
   ]
 }

@@ -72,6 +72,8 @@ Images and structure are included by default. Simple horizontal flows with visib
 | XLSX | Worksheet tables with formula and cache records. Only direct division between two numeric cells in the same sheet is independently checked. |
 | PNG, JPG, JPEG, WEBP | Original image and optional OCR. Check names, digits and handwriting against the image. |
 
+**OCR review in the source preview** · If the result flags similar letters or digits, select **Review OCR text** before editing the Markdown. Compare each highlighted occurrence with the original. Keep it, enter your own reading or accept the proposed correction. Select **Save & update ZIP** to include your changes. The original image stays intact. Excel conversions also preserve common zero-padded identifiers, decimal places, percentages and numeric date formats.
+
 In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 seedlings survived. With no cached value for `=E2/D2`, DocuMind calculated 86.0% at the sheet’s display precision. The [report](assets/screenshots/report.png) keeps the formula, inputs and result. The source stays unchanged.
 
 **Limits** · 20 files per batch, 30 MB each, 100 MB total, 300 pages per PDF and 100 images per document. Remove encryption first. Each file has a six-minute timeout.

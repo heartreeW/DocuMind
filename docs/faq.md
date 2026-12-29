@@ -26,9 +26,15 @@ Open the same draft, expand **Version history** and choose **Preview**. A note o
 
 Use the folder menu next to a draft to create or choose a category. Moving the last note out of a category removes that category from the menu. Search includes category names, titles and text.
 
+### Why does the result flag a word more than once?
+
+In the source preview, **Review OCR text** walks through each occurrence. An image description and a matching heading can have separate entries. Check the highlighted text against the picture. A name such as “Al” may be correct. **Keep original** leaves it alone. **Change this occurrence** uses the text in the box, which you can edit. Use the arrows to go back and undo an individual decision. Save your changes before downloading.
+
+The guide uses positions from the initial conversion and covers up to 5,000 occurrences. Free-form edits or reopening a saved revision may hide the guide when those positions are no longer reliable. The quality report retains the initial readings. If local OCR fails, restart DocuMind and use the image recognition test. An empty reading means the engine ran but found no text.
+
 ### Why is the spreadsheet value different?
 
-Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text.
+Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text. The source preview supports common masks such as `000000`, `#,##0.00`, `0.0%`, `yyyy-mm-dd` and `hh:mm`. Complex custom and locale-specific formats can fall back to the stored value. Check the workbook before relying on displayed precision.
 
 ### Why are the images missing from my Markdown viewer?
 

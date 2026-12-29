@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from unicodedata import normalize
+from uuid import uuid4
 
 
 def reading_order(rows):
@@ -94,6 +95,7 @@ _AMOUNT = re.compile(
 _SUSPECT = re.compile(
     r"(?<![A-Za-z0-9])[+-]?[\dOolI]+(?:[.,][\dOolI]+)*(?:[%‰]|(?![a-zA-Z0-9]))"
 )
+_ISOLATED = re.compile(r"^[^\S\r\n]*([A-Za-zΑ-ωА-я])[^\S\r\n]*$", re.MULTILINE)
 _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
 
 
@@ -116,7 +118,7 @@ def review_fragments(text):
     cjk = bool(script(text))
     for line in text.splitlines():
         line = line.strip()
-        if cjk and re.fullmatch("[A-Za-zΑ-ωА-я]", line):
+        if cjk and _ISOLATED.fullmatch(line):
             fragments[line] = "isolatedLetter"
         for match in _SUSPECT.finditer(line):
             value = match.group()
@@ -130,7 +132,7 @@ def review_fragments(text):
             ):
                 fragments[value] = "ambiguousNumber"
         for word in _TERM.findall(line):
-            if word in {"Al", "A1"} or re.search(r"[a-z][Il1][a-z]+[A-Z]", word):
+            if word in {"Al", "A1"} or re.search(r"[a-z][l1]t[A-Z]", word):
                 fragments[word] = "ambiguousLetter"
     return [{"text": word, "reason": reason} for word, reason in fragments.items()]
 
@@ -164,3 +166,75 @@ def differences(source, answer):
 
 def unfaithful(source, answer):
     return bool(differences(source, answer))
+
+
+def alternative(text, reason):
+    """Offer a candidate only. Names, IDs and even numbers can be intentional."""
+    if reason == "ambiguousNumber":
+        return text.translate(str.maketrans("OolI", "0011"))
+    if reason == "ambiguousLetter":
+        if text in {"Al", "A1"}:
+            return "AI"
+        return re.sub(r"(?<=[a-z])[l1](?=t[A-Z])", "I", text)
+    return ""
+
+
+class OcrMarks:
+    """Track OCR positions across page joins, translated labels and Office embeds.
+
+    Insert temporary unique tokens only within the generated OCR fragments.
+    Replacing them after assembly avoids finding a lookalike in native prose.
+    The UI uses UTF-16 offsets in the original, LF-normalized Markdown.
+    """
+
+    def __init__(self):
+        self.prefix = uuid4().hex
+        self.entries = []
+
+    def mark(self, text, checks):
+        if not checks:
+            return text
+        by_text = {check["text"]: check for check in checks}
+
+        matches = []
+        for matcher, reason in (
+            (_SUSPECT, "ambiguousNumber"),
+            (_TERM, "ambiguousLetter"),
+            (_ISOLATED, "isolatedLetter"),
+        ):
+            for match in matcher.finditer(text):
+                part = 1 if reason == "isolatedLetter" else 0
+                check = by_text.get(match[part])
+                if check and check["reason"] == reason:
+                    matches.append((*match.span(part), check))
+        result = []
+        cursor = 0
+        for start, end, check in sorted(matches, key=lambda m: m[0]):
+            if len(self.entries) >= 5000:
+                break
+            if start < cursor:
+                continue
+            result.extend((text[cursor:start], f"{self.prefix}{len(self.entries)};"))
+            self.entries.append(check)
+            cursor = end
+        result.append(text[cursor:])
+        return "".join(result)
+
+    def resolve(self, text):
+        if not self.entries:
+            return text
+        chunks = []
+        cursor = offset = 0
+        for match in re.finditer(self.prefix + r"(\d+);", text):
+            check = self.entries[int(match[1])]
+            part = text[cursor : match.start()]
+            chunks.extend((part, check["text"]))
+            offset += len(part.encode("utf-16-le")) // 2
+            check.setdefault("offsets", []).append(offset)
+            suggestion = alternative(check["text"], check["reason"])
+            if suggestion and suggestion != check["text"]:
+                check["suggestion"] = suggestion
+            offset += len(check["text"].encode("utf-16-le")) // 2
+            cursor = match.end()
+        chunks.append(text[cursor:])
+        return "".join(chunks)

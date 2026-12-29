@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import Proofread, { type Finding } from "./proofread";
 import { importNote } from "./pictures";
 import { CopyMarkdown, FormatBar, Preview, type Note } from "./quick";
 import {
@@ -28,8 +29,9 @@ type ImageRecord = {
   source: string;
   page?: number;
   status: string;
+  localError?: string;
   text?: string;
-  checks?: { text: string; reason: string }[];
+  checks?: Finding[];
 };
 type Conflict = {
   path: string;
@@ -237,6 +239,7 @@ export default function Review({
   const refs = images.filter(
     (im) =>
       im.status === "needs_review" ||
+      im.status === "failed" ||
       im.status === "unreadable" ||
       im.status === "probe_failed",
   );
@@ -314,6 +317,20 @@ export default function Review({
       </div>
       {hasAssets && <p className="assetHint">{t("assetsHint")}</p>}
       {problem && <div role="alert">{t(problem)}</div>}
+      {images.some((im) => im.localError === "localOcrFailed") && (
+        <p className="warn" role="alert">
+          {t("localOcrFailed")}
+        </p>
+      )}
+      <Proofread
+        t={t}
+        md={md}
+        images={images}
+        url={url}
+        change={change}
+        revision={report.revision}
+        saving={saving}
+      />
       <div className="tabs">
         {[
           "预览",
@@ -334,8 +351,8 @@ export default function Review({
             {t(key === "源码" ? "edit" : key)}
             {key === "图片"
               ? " " + images.length
-              : key === "质量报告" && warnings.length
-                ? " · " + warnings.length
+              : key === "质量报告" && (warnings.length || checkCount)
+                ? " · " + (warnings.length + checkCount)
                 : ""}
           </button>
         ))}
@@ -629,11 +646,24 @@ export default function Review({
                         {im.source} · {im.path}
                         <ArrowUpRight />
                       </button>
-                      {im.checks?.map(({ text, reason }) => (
+                      {im.checks?.map(({ text, reason, offsets }) => (
                         <button
                           key={text}
                           className="file warn"
                           onClick={() => {
+                            if (
+                              offsets?.length &&
+                              !dirty &&
+                              !report.revision &&
+                              md.startsWith(text, offsets[0])
+                            ) {
+                              locate(im.path, text, offsets[0]);
+                              return;
+                            }
+                            if (offsets?.length) {
+                              locate(im.path);
+                              return;
+                            }
                             const start = Math.max(0, md.indexOf(im.path));
                             const next = md.includes(im.path)
                               ? md.indexOf("![", start + im.path.length)

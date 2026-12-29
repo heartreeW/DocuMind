@@ -16,6 +16,7 @@ FastAPI serves the Vite build and API on 127.0.0.1. The desktop app uses port 87
 | [drafts.tsx](../drafts.tsx) | Browser-local note drafts with revision checks and recovery |
 | [versions.tsx](../versions.tsx) | Manual note history, read-only local previews and copy-only recovery |
 | [notes.tsx](../notes.tsx) | Offline text editor bundled by `npm run notes` |
+| [proofread.tsx](../proofread.tsx) | Per-occurrence OCR corrections against initial UTF-16 positions, before manual edits |
 | [review.tsx](../review.tsx) | Side-by-side comparison, editor and quality report |
 | [inspection.py](../inspection.py) | Local inventory and OCR recommendation |
 | [fidelity.py](../fidelity.py) | Reading order, language, terminology and number checks |

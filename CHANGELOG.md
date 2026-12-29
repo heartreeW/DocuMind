@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Review suspected OCR mistakes alongside the original image. Apply, keep or undo one occurrence at a time. Distinguish a local OCR engine failure from a successful read with no text.
+- Preserve common Excel display formats for IDs, dates, times, thousands, fixed decimals and percentages. Escape backslashes and pipes in Markdown tables.
+
 - Organize drafts by category, filter or sort the list and keep categories in portable backups.
 - Save up to 10 manual versions per local draft, preview linked pictures, download older versions or restore independent copies. Roll back draft index changes on interrupted browser transactions.
 

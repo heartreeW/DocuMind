@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+from sample_files import word_file
+
 
 def make_samples(folder):
     """Create five files with distinct markers, including a raster-only input."""
@@ -31,18 +33,7 @@ def make_samples(folder):
     slide.shapes.title.text = "Train timetable"
     slides.save(folder / "test.pptx")
 
-    # Minimal Word document using the existing standard library.
-    with zipfile.ZipFile(folder / "test.docx", "w") as docx:
-        docx.writestr("[Content_Types].xml", """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-          <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-          <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-        </Types>""")
-        docx.writestr("_rels/.rels", """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-        </Relationships>""")
-        docx.writestr("word/document.xml", """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-          <w:body><w:p><w:r><w:t>旅行清单 Packing list</w:t></w:r></w:p></w:body>
-        </w:document>""")
+    word_file(folder / "test.docx", "旅行清单 Packing list")
 
 
 expected = {}
@@ -67,15 +58,13 @@ c = httpx.Client(
     timeout=120,
     trust_env=False,
 )
-cfg = dict(ocr=True, extract=True, provider="local")
+cfg = {"ocr": True, "extract": True, "provider": "local"}
 probe = c.post("test", json=cfg).raise_for_status().json()
 print(probe)
 assert probe.get("ok"), probe
 r = c.post(
     "jobs",
-    files=[
-        ("files", (p.name, p.read_bytes())) for p in folder_path.glob("test.*")
-    ],
+    files=[("files", (p.name, p.read_bytes())) for p in folder_path.glob("test.*")],
     data={"config": json.dumps(cfg)},
 )
 print(r.text)
