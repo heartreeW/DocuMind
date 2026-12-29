@@ -195,7 +195,11 @@ def main():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     with tempfile.TemporaryDirectory(prefix="documind-stability-") as tmp:
-        env = dict(os.environ, DOCUMIND_PORT=str(port), TMPDIR=tmp, TEMP=tmp, TMP=tmp)
+        # Keep the Python server's temporary root isolated. The default browser
+        # inherits TEMP/TMP on Windows and may hold files open after app exit.
+        env = dict(os.environ, DOCUMIND_PORT=str(port), TMPDIR=tmp)
+        if not args.windows_startup:
+            env.update(TEMP=tmp, TMP=tmp)
         exe = args.executable.resolve(strict=True)
         command = [sys.executable, exe] if exe.name == "desktop.py" else [exe]
         if not args.windows_startup:

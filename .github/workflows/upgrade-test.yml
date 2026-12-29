@@ -35,11 +35,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v0.4.0-beta.1 --repo "$env:GITHUB_REPOSITORY" --pattern DocuMind-Windows-x64-Setup.exe --dir old
-      - name: Get the tested Beta 2 build 13 from f6ebed5
+      - name: Get the tested Beta 2 build 14 from 36f1167
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52551731824
+          run-id: 52558500623
           name: DocuMind-Windows
           path: new
       - name: Verify both exact installers
@@ -47,7 +47,7 @@ jobs:
           $old = (Get-FileHash old/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           $new = (Get-FileHash new/DocuMind-Windows-x64-Setup.exe -Algorithm SHA256).Hash
           if ($old -ne '7b6efb6609c1becd00be3fdf4ee70fbf2a6b9a1b72170fa99fed5f0f3da6597d') { throw "Unexpected Beta 1 installer" }
-          if ($new -ne '77bce03e62aed6eccc510cf192f521376d8a4152ad96399f4b2fd7c9751149d9') { throw "Unexpected Beta 2 installer" }
+          if ($new -ne '5b51ebcc7be570a40097d1ab1fd48dfa66a0fa08aad83f410f0a7be0bd7744e4') { throw "Unexpected Beta 2 installer" }
           Write-Host "Verified $old and $new"
       - run: python -m pip install httpx psutil pymupdf==1.26.7 openpyxl python-pptx Pillow langdetect==1.0.9
       - run: npm ci --ignore-scripts
