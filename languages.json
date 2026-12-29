@@ -1951,5 +1951,527 @@
     "Verifica le lettere nel numero",
     "Buchstaben in Zahlen prüfen",
     "核對數字中疑似字母的字元"
+  ],
+  "quickTitle": [
+    "简易转换",
+    "Quick conversion",
+    "かんたん変換",
+    "Conversion rapide",
+    "Conversione rapida",
+    "Schnellkonvertierung",
+    "簡易轉換"
+  ],
+  "quickMode": [
+    "简易模式",
+    "Quick mode",
+    "かんたんモード",
+    "Mode simple",
+    "Modalità semplice",
+    "Einfacher Modus",
+    "簡易模式"
+  ],
+  "fullMode": [
+    "完整工作台",
+    "Full workspace",
+    "通常モード",
+    "Espace complet",
+    "Area completa",
+    "Alle Funktionen",
+    "完整工作臺"
+  ],
+  "quickHint": [
+    "选好文件后自动在本机转换。也可以直接粘贴文字或截图。",
+    "Choose files to convert locally, or paste text or a screenshot here.",
+    "ファイルを選ぶと端末内で変換します。テキストやスクリーンショットも貼り付けられます。",
+    "Choisissez vos fichiers pour les convertir sur cet appareil, ou collez du texte ou une capture d’écran.",
+    "Scegli i file da convertire sul dispositivo o incolla testo o una schermata.",
+    "Dateien lokal umwandeln oder hier Text bzw. einen Screenshot einfügen.",
+    "選好檔案後自動在本機轉換。也可以直接貼上文字或螢幕截圖。"
+  ],
+  "quickLimit": [
+    "每批最多 20 个文件，单个 30 MB。MD 或 TXT 每次一个，最大 1 MB。",
+    "Up to 20 files, 30 MB each. Open one MD or TXT at a time, up to 1 MB.",
+    "最大20件、各30 MB。MD・TXT は1件ずつ、最大1 MB。",
+    "20 fichiers de 30 Mo max. chacun. Un seul MD ou TXT de 1 Mo max.",
+    "Fino a 20 file da 30 MB ciascuno. Un MD o TXT alla volta, fino a 1 MB.",
+    "Bis zu 20 Dateien à 30 MB. MD oder TXT einzeln bis 1 MB.",
+    "每批最多 20 個檔案，單檔 30 MB。MD 或 TXT 每次一個，最大 1 MB。"
+  ],
+  "writeNow": [
+    "写点东西",
+    "Write in Markdown",
+    "Markdown で書く",
+    "Écrire en Markdown",
+    "Scrivi in Markdown",
+    "In Markdown schreiben",
+    "寫點東西"
+  ],
+  "newNote": [
+    "新建笔记",
+    "New note",
+    "新規ノート",
+    "Nouvelle note",
+    "Nuova nota",
+    "Neue Notiz",
+    "新增筆記"
+  ],
+  "pasteHint": [
+    "粘贴一段文字或表格。用按钮加标题、加粗或列清单，边写边预览。",
+    "Paste text or a spreadsheet. Add headings, bold text and lists with a live preview.",
+    "文章や表を貼り付け、見出しや太字、リストを追加。すぐにプレビューできます。",
+    "Collez du texte ou un tableau. Ajoutez titres, gras et listes avec aperçu en direct.",
+    "Incolla testo o tabelle. Aggiungi titoli, grassetto ed elenchi con anteprima in tempo reale.",
+    "Text oder Tabellen einfügen. Überschriften, Fettdruck und Listen direkt in der Vorschau sehen.",
+    "貼上文字或表格。用按鈕加標題、粗體或清單，邊寫邊預覽。"
+  ],
+  "textLimit": [
+    "请使用不超过 1 MB 的 UTF-8 文本。",
+    "Use UTF-8 text up to 1 MB.",
+    "1 MB 以下の UTF-8 テキストを使用してください。",
+    "Le texte doit être en UTF-8 et limité à 1 Mo.",
+    "Usa testo UTF-8 fino a 1 MB.",
+    "UTF-8-Text bis 1 MB verwenden.",
+    "請使用不超過 1 MB 的 UTF-8 文字。"
+  ],
+  "oneText": [
+    "一次只能打开一份笔记（MD、TXT 或图文包）。",
+    "Open one note at a time (MD, TXT or note ZIP).",
+    "ノートは1件ずつ開いてください（MD、TXT、ZIP）。",
+    "Ouvrez une seule note à la fois (MD, TXT ou ZIP).",
+    "Apri una nota alla volta (MD, TXT o ZIP).",
+    "Notizen einzeln öffnen (MD, TXT oder ZIP).",
+    "一次只能開啟一篇筆記（MD、TXT 或圖文包）。"
+  ],
+  "copyMd": [
+    "复制 Markdown",
+    "Copy Markdown",
+    "Markdown をコピー",
+    "Copier le Markdown",
+    "Copia Markdown",
+    "Markdown kopieren",
+    "複製 Markdown"
+  ],
+  "copiedMd": [
+    "已复制",
+    "Copied",
+    "コピーしました",
+    "Copié",
+    "Copiato",
+    "Kopiert",
+    "已複製"
+  ],
+  "copyManual": [
+    "请在编辑区手动复制",
+    "Copy manually in the editor",
+    "編集欄でコピーしてください",
+    "Copiez dans l’éditeur",
+    "Copia dall’editor",
+    "Bitte im Editor kopieren",
+    "請在編輯區手動複製"
+  ],
+  "fileName": [
+    "文件名",
+    "File name",
+    "ファイル名",
+    "Nom du fichier",
+    "Nome file",
+    "Dateiname",
+    "檔案名稱"
+  ],
+  "placeholderText": [
+    "文字",
+    "Text",
+    "文字",
+    "Texte",
+    "Testo",
+    "Text",
+    "文字"
+  ],
+  "headingMd": [
+    "二级标题",
+    "Heading 2",
+    "見出し 2",
+    "Titre 2",
+    "Titolo 2",
+    "Überschrift 2",
+    "二級標題"
+  ],
+  "boldMd": [
+    "加粗",
+    "Bold",
+    "太字",
+    "Gras",
+    "Grassetto",
+    "Fett",
+    "粗體"
+  ],
+  "italicMd": [
+    "斜体",
+    "Italic",
+    "斜体",
+    "Italique",
+    "Corsivo",
+    "Kursiv",
+    "斜體"
+  ],
+  "listMd": [
+    "项目列表",
+    "Bullet list",
+    "箇条書き",
+    "Liste à puces",
+    "Elenco puntato",
+    "Aufzählung",
+    "項目清單"
+  ],
+  "checkMd": [
+    "待办清单",
+    "Checklist",
+    "チェックリスト",
+    "Liste de tâches",
+    "Attività",
+    "Checkliste",
+    "待辦清單"
+  ],
+  "quoteMd": [
+    "引用",
+    "Quote",
+    "引用",
+    "Citation",
+    "Citazione",
+    "Zitat",
+    "引用"
+  ],
+  "tableMd": [
+    "转成表格",
+    "Make table",
+    "表に変換",
+    "Créer un tableau",
+    "Crea tabella",
+    "Tabelle erstellen",
+    "轉成表格"
+  ],
+  "tableHelp": [
+    "从电子表格复制至少两行两列，粘贴后点击“转成表格”，首行将作为表头。",
+    "Paste at least two rows and columns from a spreadsheet, then choose Make table. The first row becomes the header.",
+    "表計算ソフトから2行2列以上を貼り付け、「表に変換」を選択。先頭行が見出しになります。",
+    "Collez au moins deux lignes et deux colonnes, puis cliquez sur « Créer un tableau ». La première ligne sert d’en-tête.",
+    "Incolla almeno due righe e due colonne e scegli Crea tabella. La prima riga diventa l’intestazione.",
+    "Mindestens zwei Zeilen und Spalten einfügen und „Tabelle erstellen“ wählen. Die erste Zeile wird zur Kopfzeile.",
+    "從試算表複製至少兩列兩欄，貼上後點選「轉成表格」，首列將作為標題。"
+  ],
+  "pasteText": [
+    "输入或粘贴文字，也可直接粘贴截图。",
+    "Type or paste text, or paste a screenshot.",
+    "文章を入力するか、テキストやスクリーンショットを貼り付けます。",
+    "Saisissez du texte ou collez du texte ou une capture d’écran.",
+    "Scrivi o incolla testo o una schermata.",
+    "Text schreiben oder Text bzw. Screenshot einfügen.",
+    "輸入或貼上文字，也可直接貼上螢幕截圖。"
+  ],
+  "localDraft": [
+    "笔记仅保留在此页面，关闭前请下载。",
+    "This note lives in this tab. Download it before closing.",
+    "ノートはこのタブ内のみ有効です。閉じる前に保存してください。",
+    "Cette note reste dans cet onglet. Téléchargez-la avant de fermer.",
+    "La nota resta in questa scheda. Scaricala prima di chiudere.",
+    "Diese Notiz bleibt nur in diesem Tab. Vor dem Schließen herunterladen.",
+    "筆記僅保留在此頁面，關閉前請下載。"
+  ],
+  "assetsHint": [
+    "复制或下载 MD 只包含图片链接。下载图文包并解压，即可将本篇笔记与图片一起使用。",
+    "Copy and MD keep image links only. For this note and its images, download MD + images and unzip it.",
+    "コピーと MD は画像リンクのみです。画像付きで保存した ZIP を展開してください。",
+    "Le MD seul contient des liens vers les images. Décompressez le ZIP « MD + images » pour garder cette note avec ses images.",
+    "Il file MD contiene solo link. Per conservare questa nota con le immagini estrai lo ZIP «MD + immagini».",
+    "Kopie und MD enthalten nur Bildverweise. Für diese Notiz mit Bildern das Archiv „MD + Bilder“ entpacken.",
+    "複製或下載 MD 只包含圖片連結。下載圖文包並解壓縮，即可將這篇筆記與圖片一起使用。"
+  ],
+  "portable": [
+    "下载图文包",
+    "MD + images",
+    "画像付きで保存",
+    "MD + images",
+    "MD + immagini",
+    "MD + Bilder",
+    "下載圖文包"
+  ],
+  "applyFormat": [
+    "保留粘贴内容的排版",
+    "Keep pasted formatting",
+    "貼り付け元の書式を使う",
+    "Conserver la mise en forme",
+    "Mantieni la formattazione",
+    "Formatierung übernehmen",
+    "保留貼上內容的排版"
+  ],
+  "plainPaste": [
+    "还原为纯文本",
+    "Restore plain text",
+    "プレーンテキストに戻す",
+    "Revenir au texte brut",
+    "Ripristina testo semplice",
+    "Nur Text wiederherstellen",
+    "還原為純文字"
+  ],
+  "openText": [
+    "打开笔记",
+    "Open note",
+    "ノートを開く",
+    "Ouvrir une note",
+    "Apri nota",
+    "Notiz öffnen",
+    "開啟筆記"
+  ],
+  "writerHint": [
+    "打开 MD、TXT 或图文包，也可以直接粘贴文字和截图。",
+    "Open an MD, TXT or note ZIP, or paste text and screenshots.",
+    "MD・TXT・ノート ZIP を開くか、テキストや画像を貼り付けます。",
+    "Ouvrez un MD, TXT ou ZIP de note, ou collez du texte et des captures.",
+    "Apri file MD, TXT o ZIP di note, oppure incolla testo e schermate.",
+    "MD, TXT oder Notiz-ZIP öffnen oder Text und Screenshots einfügen.",
+    "開啟 MD、TXT 或圖文包，也可以直接貼上文字及螢幕截圖。"
+  ],
+  "autoDraft": [
+    "自动保存本机草稿",
+    "Autosave local drafts",
+    "下書きを端末に自動保存",
+    "Sauvegarde locale automatique",
+    "Salva bozze in locale",
+    "Entwürfe lokal automatisch speichern",
+    "自動儲存本機草稿"
+  ],
+  "draftScope": [
+    "编辑后保存到此浏览器。",
+    "Edits are saved in this browser.",
+    "編集内容はこのブラウザに保存されます。",
+    "Les modifications restent dans ce navigateur.",
+    "Le modifiche restano in questo browser.",
+    "Änderungen werden in diesem Browser gespeichert.",
+    "編輯後儲存在此瀏覽器。"
+  ],
+  "restoreDraft": [
+    "恢复草稿",
+    "Restore draft",
+    "下書きを開く",
+    "Restaurer un brouillon",
+    "Ripristina bozza",
+    "Entwurf öffnen",
+    "還原草稿"
+  ],
+  "draftSaved": [
+    "草稿已保存在此浏览器",
+    "Draft saved in this browser",
+    "このブラウザに保存済み",
+    "Brouillon enregistré dans ce navigateur",
+    "Bozza salvata in questo browser",
+    "Entwurf in diesem Browser gespeichert",
+    "草稿已儲存在此瀏覽器"
+  ],
+  "draftFork": [
+    "另一页已修改，已另存新草稿。",
+    "Changed in another tab. Saved as a new draft.",
+    "別タブで更新されたため、新しい下書きに保存しました。",
+    "Modifié dans un autre onglet. Nouveau brouillon créé.",
+    "Modifica in un’altra scheda. Creata una nuova bozza.",
+    "In anderem Tab geändert. Als neuer Entwurf gespeichert.",
+    "其他分頁已修改，已另存新草稿。"
+  ],
+  "draftChanged": [
+    "草稿已在其他页面更改，请从列表重新打开。",
+    "The draft changed in another tab. Reopen it from the list.",
+    "別のタブで下書きが変更されました。一覧から開き直してください。",
+    "Le brouillon a changé dans un autre onglet. Rouvrez-le depuis la liste.",
+    "La bozza è cambiata in un’altra scheda. Riaprila dall’elenco.",
+    "Der Entwurf wurde in einem anderen Tab geändert. Öffne ihn erneut über die Liste.",
+    "草稿已在其他頁面變更，請從清單重新開啟。"
+  ],
+  "draftFail": [
+    "无法存取本机草稿，关闭前请下载笔记。",
+    "Draft storage unavailable. Download your note before closing.",
+    "下書きを保存できません。閉じる前にダウンロードしてください。",
+    "Stockage indisponible. Téléchargez la note avant de fermer.",
+    "Archivio non disponibile. Scarica la nota prima di chiudere.",
+    "Speicher nicht verfügbar. Notiz vor dem Schließen herunterladen.",
+    "無法存取本機草稿，關閉前請下載筆記。"
+  ],
+  "clearDraft": [
+    "删除草稿",
+    "Delete draft",
+    "下書きを削除",
+    "Supprimer le brouillon",
+    "Elimina bozza",
+    "Entwurf löschen",
+    "刪除草稿"
+  ],
+  "clearDrafts": [
+    "清空全部草稿",
+    "Clear all drafts",
+    "下書きをすべて削除",
+    "Effacer tous les brouillons",
+    "Elimina tutte le bozze",
+    "Alle Entwürfe löschen",
+    "清空所有草稿"
+  ],
+  "deleteDraft": [
+    "删除这份本机草稿？已下载的文件不受影响。",
+    "Delete this local draft? Downloaded files will be kept.",
+    "端末の下書きを削除しますか？ダウンロード済みのファイルは残ります。",
+    "Supprimer ce brouillon local ? Vos téléchargements seront conservés.",
+    "Eliminare la bozza locale? I file scaricati resteranno intatti.",
+    "Lokalen Entwurf löschen? Downloads bleiben erhalten.",
+    "刪除這份本機草稿？已下載的檔案不受影響。"
+  ],
+  "deleteDrafts": [
+    "清空此页面的所有本机草稿？此操作无法撤销。",
+    "Delete all drafts here? This cannot be undone.",
+    "すべての下書きを削除しますか？元に戻せません。",
+    "Supprimer tous les brouillons ? Cette action est définitive.",
+    "Eliminare tutte le bozze? Operazione irreversibile.",
+    "Alle lokalen Entwürfe unwiderruflich löschen?",
+    "清空此頁面的所有本機草稿？此操作無法復原。"
+  ],
+  "storageUnavailable": [
+    "浏览器存储不可用，未保存设置。",
+    "Browser storage unavailable. Settings were not saved.",
+    "ブラウザに設定を保存できません。",
+    "Stockage indisponible. Paramètres non enregistrés.",
+    "Spazio non disponibile. Impostazioni non salvate.",
+    "Speicher nicht verfügbar. Einstellungen nicht gespeichert.",
+    "瀏覽器儲存空間不可用，未儲存設定。"
+  ],
+  "readImage": [
+    "识别文字",
+    "Read text",
+    "文字認識",
+    "Extraire le texte",
+    "Estrai testo",
+    "Text erkennen",
+    "辨識文字"
+  ],
+  "appendText": [
+    "插入到图片下方",
+    "Insert below image",
+    "画像の下に挿入",
+    "Insérer sous l’image",
+    "Inserisci sotto l’immagine",
+    "Unter Bild einfügen",
+    "插入圖片下方"
+  ],
+  "ocrDesktop": [
+    "如需识别文字，请使用本机运行的 DocuMind。",
+    "Use the local DocuMind app for text recognition.",
+    "文字認識には端末の DocuMind を使用してください。",
+    "Utilisez l’application locale DocuMind pour extraire le texte.",
+    "Usa l’app locale DocuMind per il riconoscimento.",
+    "Zur Texterkennung die lokale DocuMind-App verwenden.",
+    "如需辨識文字，請使用本機執行的 DocuMind。"
+  ],
+  "ocrFailed": [
+    "未能识别，请检查图片和本机服务。",
+    "Could not read the image. Check the image and local service.",
+    "画像とローカルサービスを確認してください。",
+    "Vérifiez l’image et le service local.",
+    "Verifica l’immagine e il servizio locale.",
+    "Bild und lokalen Dienst überprüfen.",
+    "無法辨識，請檢查圖片和本機服務。"
+  ],
+  "pictureLimit": [
+    "支持 PNG、JPG、WebP，每张最多 30 MB，合计 100 MB。",
+    "PNG, JPG or WebP. Up to 30 MB each and 100 MB total.",
+    "PNG・JPG・WebP、各30 MB、合計100 MBまで。",
+    "PNG, JPG ou WebP. 30 Mo par image, 100 Mo au total.",
+    "PNG, JPG o WebP. 30 MB a immagine, 100 MB totali.",
+    "PNG, JPG oder WebP. Je 30 MB, insgesamt 100 MB.",
+    "支援 PNG、JPG、WebP，每張最多 30 MB，合計 100 MB。"
+  ],
+  "ocrEdit": [
+    "核对识别结果，插入后才会保存",
+    "Review the text. It is saved after insertion.",
+    "確認後、挿入すると保存されます",
+    "Vérifiez le texte. Il sera enregistré après insertion.",
+    "Controlla il testo. Verrà salvato dopo l’inserimento.",
+    "Text prüfen. Erst nach dem Einfügen wird er gespeichert.",
+    "核對辨識結果，插入後才會儲存"
+  ],
+  "dismiss": [
+    "收起",
+    "Dismiss",
+    "閉じる",
+    "Fermer",
+    "Chiudi",
+    "Schließen",
+    "收起"
+  ],
+  "badBundle": [
+    "请选择 DocuMind 导出的单篇图文包。完整任务 ZIP 请先解压。",
+    "Open a single DocuMind note ZIP. Extract full task archives first.",
+    "DocuMind のノート単体の ZIP を選択してください。全体 ZIP は先に展開してください。",
+    "Choisissez le ZIP d’une seule note DocuMind. Décompressez d’abord les archives complètes.",
+    "Scegli lo ZIP di una singola nota DocuMind. Estrai prima gli archivi completi.",
+    "Einzelnes DocuMind-Notizarchiv auswählen. Vollständige Aufträge zuerst entpacken.",
+    "請選擇 DocuMind 匯出的單篇圖文包。完整任務 ZIP 請先解壓縮。"
+  ],
+  "makeNote": [
+    "转为笔记",
+    "Open as note",
+    "ノートにする",
+    "Créer une note",
+    "Crea nota",
+    "Als Notiz öffnen",
+    "轉為筆記"
+  ],
+  "noteFailed": [
+    "无法打开笔记，原转换结果已保留。请下载图文包或完整 ZIP。",
+    "Could not open this note. The conversion is intact. Download the note or full ZIP.",
+    "ノートを開けません。変換結果は保持されています。ZIP を保存してください。",
+    "Ouverture impossible. La conversion est conservée. Téléchargez le ZIP.",
+    "Impossibile aprire la nota. La conversione è intatta. Scarica lo ZIP.",
+    "Notiz konnte nicht geöffnet werden. Die Konvertierung ist erhalten. Bitte ZIP herunterladen.",
+    "無法開啟筆記，已保留原轉換結果。請下載圖文包或完整 ZIP。"
+  ],
+  "missingPics": [
+    "缺少图片，请从原 assets 文件夹选择同名文件",
+    "Images missing. Select matching files from the original assets folder.",
+    "画像がありません。元の assets フォルダから同名の画像を選択してください。",
+    "Images manquantes. Sélectionnez les fichiers correspondants dans le dossier assets d’origine.",
+    "Immagini mancanti. Seleziona i file omonimi dalla cartella assets originale.",
+    "Bilder fehlen. Gleichnamige Dateien im ursprünglichen assets-Ordner auswählen.",
+    "缺少圖片，請從原 assets 資料夾選取同名檔案"
+  ],
+  "reconnect": [
+    "补回图片",
+    "Relink images",
+    "画像を再接続",
+    "Relier les images",
+    "Ricollega immagini",
+    "Bilder zuordnen",
+    "補回圖片"
+  ],
+  "pictureMismatch": [
+    "未匹配到同名图片，请检查文件名、类型和大小。",
+    "No matching pictures. Check names, file types and size.",
+    "画像の名前、種類、サイズを確認してください。",
+    "Vérifiez le nom, le type et la taille des images.",
+    "Verifica nome, tipo e dimensioni delle immagini.",
+    "Dateiname, Format und Größe der Bilder prüfen.",
+    "找不到同名圖片，請檢查檔名、類型和大小。"
+  ],
+  "partialNote": [
+    "仍有图片缺失，下载的笔记会保留这些空链接。继续下载吗？",
+    "Some images are missing. Download with broken links?",
+    "一部の画像がありません。リンク切れのまま保存しますか？",
+    "Certaines images manquent. Télécharger avec des liens rompus ?",
+    "Mancano alcune immagini. Scaricare con link non funzionanti?",
+    "Einige Bilder fehlen. Mit fehlenden Bildern herunterladen?",
+    "仍有圖片缺失，下載的筆記會保留這些空連結。繼續下載嗎？"
+  ],
+  "noteImages": [
+    "复制只带图片链接。下载图文包可保留原图，之后可直接打开这个 ZIP 继续编辑。",
+    "Copy includes image links only. Download MD + images to keep originals and reopen the ZIP to edit.",
+    "コピーにはリンクのみ含まれます。画像付きで保存した ZIP は再編集できます。",
+    "La copie ne contient que les liens. Téléchargez le ZIP avec images pour le rouvrir et le modifier.",
+    "La copia include solo i link. Scarica lo ZIP con immagini per modificarlo in seguito.",
+    "Kopien enthalten nur Bildverweise. ZIP mit Bildern herunterladen und zum Bearbeiten wieder öffnen.",
+    "複製只包含圖片連結。下載圖文包可保留原圖，之後直接開啟 ZIP 即可繼續編輯。"
   ]
 }

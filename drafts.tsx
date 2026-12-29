@@ -1,0 +1,382 @@
+import { linkedPictures, pictureStore, type Pictures } from "./pictures";
+import { useEffect, useRef, useState } from "react";
+import { FolderClock, Trash2 } from "lucide-react";
+
+type Translate = (key: string) => string;
+export type Note = {
+  name: string;
+  text: string;
+  formatted?: string;
+  fromResult?: boolean;
+  pictures?: Pictures;
+  draft?: { key: string; revision: string };
+};
+type Draft = {
+  paths?: string[];
+  name: string;
+  text: string;
+  time: number;
+  revision: string;
+};
+const prefix = "documind.draft.v1.";
+const preference = "documind.autosave";
+const updated = "documind:drafts";
+function enabled() {
+  try {
+    return localStorage.getItem(preference) !== "off";
+  } catch {
+    return false;
+  }
+}
+function keys() {
+  return Object.keys(localStorage).filter((k) => k.startsWith(prefix));
+}
+function read(key: string): Draft | null {
+  const value = localStorage.getItem(key);
+  if (!value) return null;
+  let d;
+  try {
+    d = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (
+    typeof d?.text !== "string" ||
+    typeof d?.name !== "string" ||
+    typeof d?.revision !== "string" ||
+    !Number.isFinite(d?.time)
+  )
+    return null;
+  return d;
+}
+function notify() {
+  window.dispatchEvent(new Event(updated));
+}
+function usePreference() {
+  const [on, set] = useState(enabled);
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    function sync() {
+      set(enabled());
+    }
+    window.addEventListener("storage", sync);
+    window.addEventListener(updated, sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(updated, sync);
+    };
+  }, []);
+  function toggle() {
+    try {
+      localStorage.setItem(preference, on ? "off" : "on");
+      fail(false);
+      notify();
+      return !on;
+    } catch {
+      fail(true);
+      return false;
+    }
+  }
+  return { on, toggle, error };
+}
+
+export function DraftShelf({
+  t,
+  open,
+  showToggle = false,
+}: {
+  t: Translate;
+  open: (note: Note) => void;
+  showToggle?: boolean;
+}) {
+  const [list, set] = useState<
+    { key: string; name: string; time: number; revision: string }[]
+  >([]);
+  const [error, fail] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const option = usePreference();
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function refresh() {
+      try {
+        const all = keys().flatMap((key) => {
+          const d = read(key);
+          return d
+            ? [
+                {
+                  key,
+                  name:
+                    d.name.trim() ||
+                    d.text
+                      .trim()
+                      .split("\n", 1)[0]
+                      .replace(/^#+\s*/, "")
+                      .slice(0, 60) ||
+                    "DocuMind",
+                  time: d.time,
+                  revision: d.revision,
+                },
+              ]
+            : [];
+        });
+        set(all.sort((a, b) => b.time - a.time));
+        fail(false);
+      } catch {
+        fail(true);
+      }
+    }
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener(updated, refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(updated, refresh);
+    };
+  }, []);
+  async function remove(items: typeof list) {
+    if (!confirm(t(items.length > 1 ? "deleteDrafts" : "deleteDraft"))) return;
+    try {
+      for (const d of items) {
+        const saved = read(d.key);
+        if (saved?.revision !== d.revision) continue;
+        if (saved.paths?.length) await pictureStore(d.key, {});
+        if (read(d.key)?.revision === d.revision)
+          localStorage.removeItem(d.key);
+      }
+      notify();
+    } catch {
+      fail(true);
+    }
+  }
+  return (
+    <div className="draftShelf">
+      {showToggle && (
+        <label>
+          <input type="checkbox" checked={option.on} onChange={option.toggle} />
+          {t("autoDraft")}
+        </label>
+      )}
+      {(error || option.error) && (
+        <span className="warn">{t("draftFail")}</span>
+      )}
+      {changed && (
+        <span role="status" className="warn">
+          {t("draftChanged")}
+        </span>
+      )}
+      {list.length > 0 && (
+        <details ref={details}>
+          <summary>
+            <FolderClock />
+            {t("restoreDraft")} ({list.length})
+          </summary>
+          <div className="draftList">
+            {list.map((item) => (
+              <div key={item.key} className="draftRow">
+                <button
+                  onClick={async () => {
+                    try {
+                      const d = read(item.key);
+                      if (!d) return notify();
+                      setChanged(false);
+                      const pictures = d.paths?.length
+                        ? await pictureStore(item.key).catch(
+                            () => ({}) as Pictures,
+                          )
+                        : {};
+                      if (read(item.key)?.revision !== d.revision) {
+                        setChanged(true);
+                        return notify();
+                      }
+                      if (details.current) details.current.open = false;
+                      if (
+                        d.paths?.some(
+                          (path) => !(pictures[path] instanceof Blob),
+                        )
+                      )
+                        fail(true);
+                      open({
+                        pictures,
+                        name: d.name,
+                        text: d.text,
+                        draft: { key: item.key, revision: d.revision },
+                      });
+                    } catch {
+                      fail(true);
+                    }
+                  }}
+                >
+                  <strong>{item.name}</strong>
+                  <small>{new Date(item.time).toLocaleString()}</small>
+                </button>
+                <button
+                  aria-label={t("clearDraft") + " " + item.name}
+                  onClick={() => remove([item])}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+          </div>
+          {list.length > 1 && (
+            <button className="small" onClick={() => remove(list)}>
+              {t("clearDrafts")}
+            </button>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function useDraft(
+  note: Note,
+  setDirty: (v: boolean) => void,
+  pictures: Pictures,
+) {
+  const pending = useRef(0);
+  const retry = useRef(false);
+  useEffect(
+    () => () => {
+      pending.current++;
+    },
+    [],
+  );
+  const ref = useRef(note.draft);
+  const [status, update] = useState(note.draft ? "draftSaved" : "");
+  const option = usePreference();
+  function save(name: string, text: string, all = pictures) {
+    pending.current++;
+    try {
+      if (localStorage.getItem(preference) === "off") {
+        update("localDraft");
+        setDirty(true);
+        return;
+      }
+      const current = ref.current;
+      // A stale tab must never overwrite the other tab's version.
+      const existing = current && read(current.key);
+      const fork = current && existing?.revision !== current.revision;
+      const key = current && !fork ? current.key : prefix + crypto.randomUUID();
+      const revision = crypto.randomUUID();
+      if (!text && !name && !current) {
+        setDirty(false);
+        return;
+      }
+      const linked = linkedPictures(all, text);
+      const paths = Object.keys(linked);
+      localStorage.setItem(
+        key,
+        JSON.stringify({ name, text, time: Date.now(), revision, paths }),
+      );
+      ref.current = { key, revision };
+      if (
+        retry.current ||
+        (fork && paths.length) ||
+        JSON.stringify(existing?.paths || []) !== JSON.stringify(paths)
+      ) {
+        const seq = ++pending.current;
+        retry.current = true;
+        setDirty(true);
+        update("正在处理…");
+        pictureStore(key, linked)
+          .then(() => {
+            if (pending.current !== seq) return;
+            retry.current = false;
+            setDirty(false);
+            update(fork ? "draftFork" : "draftSaved");
+          })
+          .catch(() => {
+            if (pending.current === seq) {
+              update("draftFail");
+              setDirty(true);
+            }
+          });
+      } else {
+        setDirty(false);
+        update(fork ? "draftFork" : "draftSaved");
+      }
+      notify();
+    } catch {
+      update("draftFail");
+      setDirty(true);
+    }
+  }
+  useEffect(() => {
+    // A landing-page paste is a new note. Files remain untouched until edited.
+    if ((!note.name || note.fromResult) && note.text && !note.draft)
+      save(note.name, note.text);
+    function observe() {
+      if (!ref.current) return;
+      try {
+        if (read(ref.current.key)?.revision !== ref.current.revision) {
+          pending.current++;
+          update("localDraft");
+          setDirty(true);
+        }
+      } catch {
+        update("draftFail");
+        setDirty(true);
+      }
+    }
+    window.addEventListener("storage", observe);
+    window.addEventListener(updated, observe);
+    return () => {
+      window.removeEventListener("storage", observe);
+      window.removeEventListener(updated, observe);
+    };
+  }, []);
+  function controls(t: Translate, name: string, text: string) {
+    return (
+      <div className="draftTools">
+        <label>
+          <input
+            type="checkbox"
+            checked={option.on}
+            onChange={() => {
+              if (option.toggle() && (name || text)) save(name, text);
+            }}
+          />
+          {t("autoDraft")}
+        </label>
+        <small
+          role="status"
+          className={option.error || status === "draftFail" ? "warn" : ""}
+        >
+          {t(
+            option.error
+              ? "draftFail"
+              : status || (option.on ? "draftScope" : "localDraft"),
+          )}
+        </small>
+        {ref.current && (
+          <button
+            onClick={async () => {
+              const cur = ref.current;
+              if (!cur || !confirm(t("deleteDraft"))) return;
+              try {
+                const saved = read(cur.key);
+                if (saved?.revision !== cur.revision) return;
+                if (saved.paths?.length) await pictureStore(cur.key, {});
+                if (read(cur.key)?.revision !== cur.revision) return;
+                localStorage.removeItem(cur.key);
+                pending.current++;
+                retry.current = false;
+                ref.current = undefined;
+                update("localDraft");
+                setDirty(!!text);
+                notify();
+              } catch {
+                update("draftFail");
+              }
+            }}
+          >
+            <Trash2 />
+            {t("clearDraft")}
+          </button>
+        )}
+      </div>
+    );
+  }
+  return { save, controls };
+}

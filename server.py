@@ -9,13 +9,14 @@ import tempfile
 import uuid
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
-from provider import diagnose
+from provider import diagnose, recognize
 
 PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -45,7 +46,7 @@ async def guard(req: Request, next_call):
     res.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     res.headers["Cache-Control"] = "no-store"
     res.headers["Content-Security-Policy"] = (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'"
+        "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'"
     )
     return res
 
@@ -126,6 +127,21 @@ async def stage(f, folder):
     p.write_bytes(await f.read())
     check(p)
     return name, p
+
+
+@app.post("/api/note-ocr")
+async def note_ocr(req: Request):
+    """Process only the selected picture, locally, without creating a job."""
+    try:
+        async with req.form(max_files=1, max_fields=0) as form, slots:
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                _, path = await stage(form["file"], Path(tmp) / "source")
+                if path.suffix not in {".jpeg", ".png", ".jpg", ".webp"}:
+                    raise ValueError()
+                text = await asyncio.to_thread(recognize, {"provider": "local"}, path)
+                return {"text": text}
+    except Exception:  # noqa: BLE001 - do not expose OCR and file parser errors
+        raise HTTPException(400, "ocrFailed")
 
 
 @app.post("/api/inspect")
@@ -358,6 +374,57 @@ async def delete(j: str):
     return {"deleted": True}
 
 
+ASSET = r"assets/(?:page-)?\d+\.(?:png|jpe?g|webp|gif|bmp|tiff)"
+
+
+@app.get("/api/jobs/{j}/{number}/note.zip")
+def note_archive(j: str, number: int):
+    """One portable note with linked local assets and no other batch data."""
+    job = get(j)
+    if not job["done"]:
+        raise HTTPException(409)
+    if not 1 <= number <= len(job["items"]):
+        raise HTTPException(404)
+    item = job["items"][number - 1]
+    if not item.get("ok"):
+        raise HTTPException(404)
+    out = root / j / "export" / str(number)
+    stem = Path(item["name"]).stem
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", stem)[:60].strip(" .") or "DocuMind"
+    if re.match(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", stem):
+        stem = "_" + stem
+    body = (out / "document.md").read_text(encoding="utf-8")
+    links = set(re.findall(r"\]\((" + ASSET + r")\)", body))
+    stream = tempfile.SpooledTemporaryFile(max_size=4 * MB)  # noqa: SIM115 - owned by chunks until download completes
+    try:
+        with zipfile.ZipFile(stream, "w") as bundle:
+            bundle.writestr(stem + ".md", body.encode("utf-8"))
+            if item.get("includeImages", True):
+                for link in sorted(links):
+                    if (out / link).is_file():
+                        bundle.write(out / link, link)
+        length = stream.tell()
+        stream.seek(0)
+    except Exception:
+        stream.close()
+        raise
+
+    def chunks():
+        with stream:
+            while chunk := stream.read(256 * 1024):
+                yield chunk
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''"
+            + quote(stem + ".zip"),
+            "Content-Length": str(length),
+        },
+    )
+
+
 @app.get("/api/jobs/{j}/{file:path}")
 def result(j: str, file: str):
     if not get(j)["done"]:
@@ -371,7 +438,7 @@ def result(j: str, file: str):
     if file == "DocuMind.zip":
         return FileResponse(root / j / file, filename=file)
     if not re.fullmatch(
-        r"\d+/(document\.md|report\.json|assets/(?:page-)?\d+\.(png|jpeg|webp|gif|bmp|tiff))",
+        r"\d+/(document\.md|report\.json|" + ASSET + r")",
         file,
     ):
         raise HTTPException(404)

@@ -9,5 +9,5 @@
     "types": ["vite/client"],
     "skipLibCheck": true
   },
-  "include": ["main.tsx", "vite.config.ts"]
+  "include": ["main.tsx", "notes.tsx", "vite.config.ts"]
 }

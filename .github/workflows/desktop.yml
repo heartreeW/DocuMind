@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - if: runner.os == 'macOS'
+        run: npm run notes
       - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
       - run: python -m unittest discover
       - if: runner.os == 'Windows'
@@ -47,6 +49,7 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
+            release/DocuMind-Notes.html
           if-no-files-found: error
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -61,7 +64,20 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum *.exe *.dmg > SHA256SUMS.txt
+          sha256sum *.exe *.dmg DocuMind-Notes.html > SHA256SUMS.txt
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}" *.exe *.dmg SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/description.md" <<'NOTES'
+          Start in Quick mode, turn a conversion into an editable note, and keep its images together in a ZIP. Paste screenshots into notes and run OCR only when you choose. [Full changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
+
+          **Windows x64** · Download and run the Setup EXE. The installer is unsigned.
+
+          **macOS Apple Silicon** · Download the DMG and drag DocuMind into Applications. The app is ad hoc signed and has not been notarized.
+
+          **Offline notes** · Save DocuMind-Notes.html and open it in your browser. For document conversion and text recognition use the desktop app. Notes autosave locally by default. Download a copy before clearing browser data.
+
+          **新版功能** · 简易模式可把转换结果直接存为笔记，用 ZIP 一起保存文字和原图。粘贴截图时保留原图，需要文字时再点识别。
+
+          **安装** · Windows x64 请下载 EXE，Apple 芯片 Mac 请下载 DMG。Windows 安装包未签名，Mac 应用未经公证。只写笔记可下载 HTML 离线版。文档转换和图片识别需要桌面版。草稿默认保存在本机浏览器中，清理浏览器数据前请下载备份。
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file "$RUNNER_TEMP/description.md" "${flags[@]}" *.exe *.dmg DocuMind-Notes.html SHA256SUMS.txt

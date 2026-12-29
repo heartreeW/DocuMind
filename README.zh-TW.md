@@ -1,15 +1,17 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.4.0-dev.1 · Windows x64 / macOS arm64 · 7 種介面語言</p>
+<p align="center">v0.4.0-beta.1 · Windows x64 / macOS arm64 · 7 種介面語言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
 **在本機將文件與圖片轉為 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，皆不需金鑰。
 
-## 安裝 v0.4.0-dev.1
+## 安裝 v0.4.0-beta.1
 
-[下載預發佈版](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-dev.1)。Windows x64 使用者執行 Setup，Apple Silicon 使用者開啟 DMG 後將 DocuMind 拖入 Applications。下方截圖來自 v0.2.0 Beta 2。
+[下載預發佈版](https://github.com/heartreeW/DocuMind/releases/tag/v0.4.0-beta.1)。Windows x64 使用者執行 Setup，Apple Silicon 使用者開啟 DMG 後將 DocuMind 拖入 Applications。下方截圖來自 v0.2.0 Beta 2。
+
+需要調整轉換設定時，可切換至 **完整工作臺**。
 
 1. 拖入檔案後，**自動模式**會在本機分析文件，視需要使用 OCR。**原文保真**保留內嵌圖片，只辨識掃描頁及獨立圖片。**純本機**辨識所有擷取的圖片。
 2. 需要模型解讀圖表時，在**模型中心**設定模型，選擇 **AI 增強**。星號可設為首選，儲存設定時不會儲存金鑰。
@@ -20,6 +22,20 @@
 
 [引擎設定](assets/screenshots/engines.png) · [預覽](assets/screenshots/preview.png) · [品質報告](assets/screenshots/report.png)
 
+## 簡易模式
+
+轉換後點選 **轉為筆記** 可繼續編輯獨立副本，原結果保留於任務記錄中。若缺圖，請點選 **補回圖片** 並從原 assets 資料夾選取同名圖片。
+
+在工作臺點選 **簡易模式**，或在 Mac 原始碼目錄雙擊 `简易转换.command`。拖入辦公文件、PDF 或圖片後，會在本機自動轉換。也可在首頁直接貼上螢幕截圖。需要設定模型或調整辨識方式時，請切換到完整工作臺。
+
+新使用者預設進入簡易模式。瀏覽器已有舊版設定時，首次開啟沿用完整工作臺。之後會記住你主動切換的選擇。新增或編輯的筆記預設在此瀏覽器自動儲存，可在 **還原草稿** 中繼續編輯、單獨刪除或清空。關閉自動儲存會保留現有草稿。更換瀏覽器、切換服務連接埠或清除網站資料後可能找不到草稿，重要筆記請下載備份。
+
+- **新增筆記** 支援即時預覽。可以開啟一個不超過 1 MB 的 UTF-8 編碼 MD 或 TXT 檔案，也可以在空白筆記中貼上文字。從網頁複製的內容含有支援的格式時，可選擇 **保留貼上內容的排版** 來還原標題、清單和連結。預覽不會載入外部圖片。
+- 在筆記編輯區貼上螢幕截圖，原圖會插入游標位置。在本機應用程式點選 **辨識文字**，校對後可插入原圖下方。獨立 HTML 版可保留原圖並匯出圖文包，文字辨識需要本機應用程式。
+- 從試算表複製矩形區域，貼上並選取對應的列，按 **轉成表格**。第一列用作標題。在預覽勾選待辦事項，Markdown 會同步更新。
+- **下載 MD** 儲存文字。**下載圖文包** 只會打包目前文件及其引用的本機圖片。可以直接在簡易模式開啟圖文包繼續編輯。使用其他編輯器時，解壓縮後請將 `assets` 資料夾和 Markdown 放在一起。整批檔案和報告可透過完整 ZIP 下載。
+- 若只需寫筆記，[下載離線編輯器](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0-beta.1/DocuMind-Notes.html)，按兩下 HTML 檔案即可使用，無須安裝。清除瀏覽器資料前請下載筆記備份。開發者可執行 `npm run notes` 自行建置。
+
 ## 第一次轉換 · v0.2.0 Beta 2
 
 1. [下載安裝檔](https://github.com/heartreeW/DocuMind/releases)。Windows 執行 Setup，Mac 開啟 DMG 後將應用程式拖入 Applications。
@@ -29,13 +45,13 @@
 
 首次開啟預設為英語，還可切換簡體中文、繁體中文、日語、法語、義大利語與德語。瀏覽器會記住語言偏好。v0.3 安裝版的輔助標籤會沿用轉換時的介面語言。正文保留原文。
 
-### dev.2 原始碼版的 PDF 核對
+### PDF 核對
 
 保留文件結構時，程式可合併相鄰頁面交界處欄線對齊、重複表頭或數字欄位模式一致的有框表格，包含前一頁僅留下表頭的情況。在**品質報告**點選記錄，即可放大對應原表並定位到 Markdown 資料列。若要分開，請在轉換前關閉**合併相符的 PDF 跨頁表格**。
 
 原文保真模式會檢查只有頁首或頁尾帶文字層、內文是大幅掃描圖的頁面。間隔清楚的雙欄內文可按先左後右排列。複雜版面、合併儲存格、數字與字母混淆處請核對原文。掃描圖片內的表格不適用上述原生表格合併規則。
 
-## v0.4 開發版的輸出設定
+## 輸出設定
 
 新任務預設依原文產生輔助標籤。可在**輸出設定**中改為跟隨介面或指定語言。短文、混合語言或未支援的語言可能需要手動選擇，無法判斷時使用英文。切換介面語言不會改寫已儲存的 Markdown。
 

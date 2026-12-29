@@ -24,3 +24,7 @@ The smoke test uses Apple Vision and removes the jobs it creates. Check the imag
 2. Update [the changelog](CHANGELOG.md), all three README editions and relevant guides. Refresh screenshots with fictional content. Use [the SVG mark](public/logo.svg) for the web and [the icon](assets/DocuMind.icns) for macOS packaging.
 3. Run the checks above and inspect the staged diff for secrets and personal files.
 4. Create a local annotated tag matching the package version with a leading v. Publishing and licensing are separate decisions.
+
+## Note editor checks
+
+With a local service running, build the offline page using `npm run notes`. Run `node smoke-notes.cjs` in an environment with Playwright and Chrome. Set `DOCUMIND_PORT` if the service port differs from 8765. The test uses isolated browser contexts and synthetic notes to check first-run preferences, restoration, checklist and table edits, concurrent tabs, deletion, and unavailable storage.

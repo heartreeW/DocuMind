@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import Markdown from "react-markdown";
-import gfm from "remark-gfm";
+import { importNote } from "./pictures";
+import { CopyMarkdown, FormatBar, Preview, type Note } from "./quick";
 import {
+  FilePenLine,
   Download,
-  Copy,
-  Check,
   Save,
   ArrowUpRight,
   FileText,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 
 type ReaderProps = {
+  onNote: (n: Note) => void;
   url: string;
   name: string;
   t: (s: string) => string;
@@ -51,6 +51,7 @@ type Formula = {
 type Region = [number, number, number, number];
 type Report = {
   revision: number;
+  includeImages?: boolean;
   images: ImageRecord[];
   analysis: ImageRecord[];
   formulas: Formula[];
@@ -70,6 +71,7 @@ type Report = {
 };
 
 export default function Review({
+  onNote,
   url,
   name,
   t,
@@ -82,8 +84,7 @@ export default function Review({
     [saved, S] = useState("");
   const [tab, T] = useState("预览"),
     [saving, busy] = useState(false),
-    [problem, P] = useState(""),
-    [copied, C] = useState(false);
+    [problem, P] = useState("");
   const [find, Q] = useState(""),
     [replace, W] = useState(""),
     [sync, Y] = useState(true),
@@ -92,6 +93,24 @@ export default function Review({
   const source = useRef<HTMLElement>(null),
     edit = useRef<HTMLTextAreaElement>(null);
   const locked = useRef(false);
+  const [copying, copyingNow] = useState(false);
+  const leaving = useRef<AbortController | null>(null);
+  useEffect(() => () => leaving.current?.abort(), []);
+  async function asNote() {
+    const controller = new AbortController();
+    leaving.current = controller;
+    copyingNow(true);
+    try {
+      const res = await fetch(url + "note.zip", { signal: controller.signal });
+      if (!res.ok) throw Error();
+      const note = await importNote(new File([await res.blob()], "note.zip"));
+      if (!controller.signal.aborted) onNote({ ...note, fromResult: true });
+    } catch {
+      if (!controller.signal.aborted) P("noteFailed");
+    } finally {
+      copyingNow(false);
+    }
+  }
   const dirty = md !== saved;
   useEffect(() => {
     const read = async (path: string) => {
@@ -119,6 +138,7 @@ export default function Review({
     };
   }, [url]);
   function change(v: string) {
+    leaving.current?.abort();
     M(v);
     setDirty(v !== saved);
     P("");
@@ -189,23 +209,7 @@ export default function Review({
     });
   }
   const preview = (text: string) => (
-    <article>
-      <Markdown
-        remarkPlugins={[gfm]}
-        components={{
-          a: ({ children }) => <span>{children}</span>,
-          img: ({ src }) =>
-            typeof src === "string" &&
-            /^assets\/(?:page-)?\d+\.\w+$/.test(src) ? (
-              <a href={url + src} target="_blank" rel="noreferrer">
-                <img loading="lazy" src={url + src} />
-              </a>
-            ) : null,
-        }}
-      >
-        {text}
-      </Markdown>
-    </article>
+    <Preview text={text} url={url} change={saving ? undefined : change} />
   );
   if (!report)
     return (
@@ -272,10 +276,20 @@ export default function Review({
     }
     locate("", "", match.offset, match.length);
   }
+  const hasAssets =
+    report.includeImages !== false &&
+    /\]\(assets\/(?:page-)?\d+\.\w+\)/.test(md);
   return (
     <section className="card min-w-0 review">
-      <div className="row">
+      <div className="quickActions">
         <h2 className="truncate">{name}</h2>
+        {!dirty && (
+          <button className="small" disabled={copying} onClick={asNote}>
+            <FilePenLine />
+            {t(copying ? "正在处理…" : "makeNote")}
+          </button>
+        )}
+        <CopyMarkdown text={md} t={t} />
         {dirty ? (
           <button className="primary" disabled={saving} onClick={save}>
             <Save />
@@ -285,13 +299,20 @@ export default function Review({
           <a
             className="small"
             href={url + "document.md"}
-            download={name + ".md"}
+            download={name.replace(/\.[^.]+$/, "") + ".md"}
           >
             <Download />
             {t("下载 MD")}
           </a>
         )}
+        {hasAssets && !dirty && (
+          <a className="small" href={url + "note.zip"}>
+            <Download />
+            {t("portable")}
+          </a>
+        )}
       </div>
+      {hasAssets && <p className="assetHint">{t("assetsHint")}</p>}
       {problem && <div role="alert">{t(problem)}</div>}
       <div className="tabs">
         {[
@@ -358,16 +379,6 @@ export default function Review({
           >
             <Undo2 />
           </button>
-          <button
-            title={t("复制")}
-            onClick={async () => {
-              await navigator.clipboard.writeText(md);
-              C(true);
-              setTimeout(() => C(false), 1000);
-            }}
-          >
-            {copied ? <Check /> : <Copy />}
-          </button>
           {tab === "对照原文" && !pin && (
             <button
               aria-pressed={sync}
@@ -379,6 +390,9 @@ export default function Review({
             </button>
           )}
         </div>
+      )}
+      {editor && (
+        <FormatBar t={t} edit={edit} change={change} disabled={saving} />
       )}
       {editor ? (
         <div className="compare">

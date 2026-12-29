@@ -8,6 +8,10 @@ Use Automatic, Source fidelity or Local only. Cloud engines require connectivity
 
 The installed app uses port 8765. The Mac source launcher opens a separate tab on ports 8766–8768. Use the tab opened by the launcher. Download your results before quitting an older process.
 
+### Where are my notes?
+
+Open **Quick mode → Restore draft** in the same browser profile at the same address. The desktop app, the source launcher and the standalone HTML page can have separate storage. The standalone editor can also depend on the file path and browser. Private browsing or clearing site data may remove drafts. Download important notes as MD. Disabling autosave does not erase existing drafts.
+
 ### Why is the spreadsheet value different?
 
 Review the cell reference, formula, cache, inputs and calculated value in the report. A direct ratio such as `185 / 215` is stored numerically and displayed using supported percentage formatting. Unsupported formulas with no cached result may appear as formula text.

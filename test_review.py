@@ -80,3 +80,66 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(
                 json.loads(z.read("1/report.json"))["conflicts"], info["conflicts"]
             )
+
+    def test_portable_note_includes_only_linked_local_assets(self):
+        assets = self.out / "assets"
+        assets.mkdir()
+        (assets / "page-2.jpg").write_bytes(b"page")
+        (assets / "3.png").write_bytes(b"removed")
+        (self.out / "report.json").write_text("{}", encoding="utf-8")
+        body = "# 笔记\n![图](assets/page-2.jpg)\n![other](../report.json)"
+        (self.out / "document.md").write_text(body, encoding="utf-8")
+        item = {"ok": True, "name": "笔记.pdf", "folder": "1"}
+        job = {"done": True, "items": [item, {"ok": False, "folder": "2"}]}
+        with (
+            patch.object(server, "root", self.root),
+            patch.dict(server.jobs, {"demo": job}),
+            TestClient(server.app, base_url=f"http://127.0.0.1:{server.PORT}") as c,
+        ):
+            base = "/api/jobs/demo/1/"
+            self.assertEqual(c.get(base + "assets/page-2.jpg").content, b"page")
+            note = c.get(base + "note.zip")
+            self.assertEqual(note.status_code, 200)
+            self.assertIn("filename*=UTF-8''", note.headers["content-disposition"])
+            with zipfile.ZipFile(io.BytesIO(note.content)) as z:
+                self.assertEqual(set(z.namelist()), {"笔记.md", "assets/page-2.jpg"})
+                self.assertEqual(z.read("笔记.md").decode(), body)
+            item["includeImages"] = False
+            with zipfile.ZipFile(io.BytesIO(c.get(base + "note.zip").content)) as z:
+                self.assertEqual(z.namelist(), ["笔记.md"])
+            for number in [0, 2, 3]:
+                self.assertEqual(
+                    c.get(f"/api/jobs/demo/{number}/note.zip").status_code, 404
+                )
+            job["done"] = False
+            self.assertEqual(c.get(base + "note.zip").status_code, 409)
+
+    def test_note_ocr_is_local_and_ephemeral(self):
+        with (
+            patch.object(server, "root", self.root),
+            patch("server.recognize", return_value="原文 AI") as read,
+            TestClient(
+                server.app,
+                base_url=f"http://127.0.0.1:{server.PORT}",
+                headers={"X-DocuMind": "1"},
+            ) as client,
+        ):
+            form = {"file": ("note.png", self.image.read_bytes())}
+            response = client.post("/api/note-ocr", files=form)
+            self.assertEqual(response.json(), {"text": "原文 AI"})
+            config, image = read.call_args.args
+            self.assertEqual(config, {"provider": "local"})
+            self.assertFalse(image.exists())
+            self.assertEqual(
+                client.post(
+                    "/api/note-ocr", files=form, data={"provider": "custom"}
+                ).status_code,
+                400,
+            )
+            self.assertEqual(
+                client.post(
+                    "/api/note-ocr", files={"file": ("not.png", b"no")}
+                ).status_code,
+                400,
+            )
+            self.assertEqual(read.call_count, 1)

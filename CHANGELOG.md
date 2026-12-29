@@ -1,7 +1,13 @@
 # Changelog
 
-## v0.4.0-dev.2 (unreleased)
+## v0.4.0-beta.1
 
+- Remember workspace choice, start new users in Quick mode, and retain the full workspace for returning users. Save standalone notes as local drafts with restore and deletion controls.
+- Add Quick mode for direct local conversion, screenshot paste, and Markdown or plain text notes in seven interface languages.
+- Format selected text and spreadsheet ranges, check off tasks in the preview, and export a single note with its linked images. Serve JPG page images in the preview.
+- Open a single exported note ZIP for further editing and paste original screenshots into notes. Run local OCR on demand and check the text before inserting it below the picture.
+- Build a standalone offline Markdown editor with `npm run notes`.
+- Turn a conversion into an independent note and restore missing local images by selecting their original filenames.
 - Match ruled PDF tables across consecutive pages and show the source region alongside the corresponding Markdown row. Joining is optional.
 - Recognize large scanned bodies under a native header or above a footer in Source fidelity mode. Read well-separated parallel text columns from left to right.
 - Flag possible letters inside numbers and show local and model values side by side when numeric checks fail.

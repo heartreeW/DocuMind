@@ -1,6 +1,7 @@
 import React, { useState as state, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import Review from "./review";
+import { QuickStart, Writer, type Note } from "./quick";
 import {
   LayoutGrid,
   History,
@@ -31,20 +32,7 @@ import "./style.css";
 const api = "/api/jobs/",
   headers = { "X-DocuMind": "1" };
 import { version } from "./package.json";
-import words from "./languages.json";
-const locales = ["zh-CN", "en", "ja", "fr", "it", "de", "zh-TW"];
-const names = [
-  "简体中文",
-  "English",
-  "日本語",
-  "Français",
-  "Italiano",
-  "Deutsch",
-  "繁體中文",
-];
-function translate(lang: number) {
-  return (k: string) => (words as Record<string, string[]>)[k]?.[lang] ?? k;
-}
+import { locales, names, translate } from "./i18n";
 const formats = ["PDF", "DOCX", "PPTX", "XLSX", "图片"];
 const models = {
   local: "Apple Vision",
@@ -146,11 +134,53 @@ function FileInfo({
   );
 }
 
+// A blocked or full browser store must not prevent conversion and downloads.
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function App() {
   const [lang, setLang] = state(() => {
-    const n = locales.indexOf(localStorage.getItem("documind.lang") || "en");
+    const n = locales.indexOf(preference("documind.lang") || "en");
     return n < 0 ? 1 : n;
   });
+  const [preferred, setPreferred] = state(() => {
+    const saved = preference("documind.workspace");
+    if (saved === "quick" || saved === "full") return saved;
+    // The earlier app writes its language on first launch, even for English.
+    const returning = ["lang", "profiles", "favorite"].some(
+      (k) => preference("documind." + k) !== null,
+    );
+    return returning ? "full" : "quick";
+  });
+  useEffect(() => {
+    remember("documind.workspace", preferred);
+  }, [preferred]);
+  const [quick, setQuick] = state(
+    () =>
+      new URLSearchParams(location.search).get("quick") === "1" ||
+      preferred === "quick",
+  );
+  const [note, setNote] = state<Note | null>(null);
+  function switchWorkspace() {
+    const url = new URL(location.href);
+    url.searchParams.delete("quick");
+    setPreferred(quick ? "full" : "quick");
+    window.history.replaceState(null, "", url);
+    U("");
+    setQuick(!quick);
+  }
   const [engine, setEngine] = state("Apple Vision");
   const t = (k: string) =>
     translate(lang)(k)
@@ -159,7 +189,7 @@ function App() {
   useEffect(() => {
     document.documentElement.lang = locales[lang];
     document.title = "DocuMind · " + translate(lang)("文档转 Markdown");
-    localStorage.setItem("documind.lang", locales[lang]);
+    remember("documind.lang", locales[lang]);
   }, [lang]);
   type Profile = {
     name: string;
@@ -168,23 +198,27 @@ function App() {
     base: string;
     account: string;
   };
-  const [profiles, setProfiles] = state<Profile[]>(() =>
-    JSON.parse(localStorage.getItem("documind.profiles") || "[]"),
-  );
+  const [profiles, setProfiles] = state<Profile[]>(() => {
+    try {
+      const list = JSON.parse(preference("documind.profiles") || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  });
   const [name, setName] = state("");
   function persist(list: Profile[]) {
-    localStorage.setItem("documind.profiles", JSON.stringify(list));
+    if (!remember("documind.profiles", JSON.stringify(list)))
+      return U("storageUnavailable");
     setProfiles(list);
   }
 
   const [mode, setMode] = state("auto"),
     [dirty, setDirty] = state(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [favorite, star] = state(
-    localStorage.getItem("documind.favorite") || "",
-  );
+  const [favorite, star] = state(preference("documind.favorite") || "");
   function chooseDefault(n: string) {
-    localStorage.setItem("documind.favorite", n);
+    if (!remember("documind.favorite", n)) return U("storageUnavailable");
     star(n);
   }
   function selectProfile(p: Profile) {
@@ -334,17 +368,25 @@ function App() {
     };
     return () => es.close();
   }, [job?.id, job?.done]);
-  function add(list: FileList) {
-    const all = [...files, ...Array.from(list)];
+  function validate(all: File[]) {
     if (all.length > 20 || all.reduce((a, f) => a + f.size, 0) > 100 * 1048576)
-      return U("每次最多 20 个文件，总计 100 MB");
+      throw Error("每次最多 20 个文件，总计 100 MB");
     const invalid = all.find(
       (f) =>
         !f.size ||
         f.size > 30 * 1048576 ||
         !/[.](pdf|pptx|docx|xlsx|png|webp|jpe?g)$/i.test(f.name),
     );
-    if (invalid) return U(invalid.name + " · " + t("格式或大小不符合要求"));
+    if (invalid) throw Error(invalid.name + " · " + t("格式或大小不符合要求"));
+  }
+  function add(list: FileList) {
+    const all = [...files, ...Array.from(list)];
+    try {
+      validate(all);
+    } catch (e: any) {
+      U(e.message);
+      return;
+    }
     F(all);
     U("");
   }
@@ -380,16 +422,19 @@ function App() {
         (provider === "cloudflare" && !account.trim()))
     )
       return U("请填写云端识别配置，或选择本地识别");
+    await submit(
+      files,
+      ocr || vision
+        ? cfg
+        : { ...cfg, key: "", account: "", provider: "local", model: "" },
+    );
+    F([]);
+  }
+  async function submit(files: File[], config: object) {
+    validate(files);
     const body = new FormData();
     files.forEach((f) => body.append("files", f));
-    body.append(
-      "config",
-      JSON.stringify(
-        ocr || vision
-          ? cfg
-          : { ...cfg, key: "", account: "", provider: "local", model: "" },
-      ),
-    );
+    body.append("config", JSON.stringify(config));
     const { id } = await request("/api/jobs", "POST", body);
     K("");
     J({
@@ -402,11 +447,11 @@ function App() {
       })),
     });
     I(0);
-    F([]);
   }
   function reset() {
     if (!leave()) return;
     J(null);
+    setNote(null);
     L(null);
     U("");
     K("");
@@ -419,6 +464,15 @@ function App() {
       setDirty(false);
     }
     if (history) L(await request("/api/history"));
+  }
+  function openHistory() {
+    act(async () => {
+      const jobs = await request("/api/history");
+      if (leave()) {
+        setNote(null);
+        L(jobs);
+      }
+    });
   }
   const selected = job?.items[idx];
   return (
@@ -441,17 +495,17 @@ function App() {
             <button
               disabled={busy}
               className={history ? "active" : ""}
-              onClick={() => {
-                if (leave()) act(async () => L(await request("/api/history")));
-              }}
+              onClick={openHistory}
             >
               <History />
               {t("任务记录")}
             </button>
-            <button disabled={busy} onClick={manage}>
-              <SlidersHorizontal />
-              {t("center")}
-            </button>
+            {!quick && (
+              <button disabled={busy} onClick={manage}>
+                <SlidersHorizontal />
+                {t("center")}
+              </button>
+            )}
           </nav>
           <div className="ml-auto flex items-center gap-5">
             <select
@@ -487,7 +541,11 @@ function App() {
                   ? job.done
                     ? t("转换结果")
                     : t("正在转换")
-                  : t("文档转 Markdown")}
+                  : note
+                    ? t("writeNow")
+                    : quick
+                      ? t("quickTitle")
+                      : t("文档转 Markdown")}
             </h1>
             <p>
               {history
@@ -498,9 +556,13 @@ function App() {
                     job.items.length +
                     " " +
                     t("个文件已处理")
-                  : t(
-                      "将办公文档和图片转换为结构化 Markdown，保留文字、表格和图片。",
-                    )}
+                  : note
+                    ? t("pasteText")
+                    : quick
+                      ? t("quickHint")
+                      : t(
+                          "将办公文档和图片转换为结构化 Markdown，保留文字、表格和图片。",
+                        )}
             </p>
           </div>
           {job && !history ? (
@@ -524,11 +586,32 @@ function App() {
               <Plus />
               {t("新建转换")}
             </button>
+          ) : note ? (
+            <button className="small" onClick={reset}>
+              <Plus />
+              {t("新建转换")}
+            </button>
+          ) : !files.length ? (
+            <button
+              className="small switchMode"
+              disabled={busy}
+              onClick={switchWorkspace}
+            >
+              {quick ? <SlidersHorizontal /> : <LayoutGrid />}
+              {t(quick ? "fullMode" : "quickMode")}
+            </button>
           ) : null}
         </div>
         {err && (
           <div role="alert">
             {t(err)}
+            {(err === "任务过多，请先清理或重启服务" ||
+              err === "进度连接中断，请从任务记录重新打开") && (
+              <button disabled={busy} className="small" onClick={openHistory}>
+                <History />
+                {t("任务记录")}
+              </button>
+            )}
             <button onClick={() => U("")}>
               <X />
             </button>
@@ -561,7 +644,23 @@ function App() {
                     <span className="ml-auto">
                       {h.done ? t("已结束") : t("处理中")}
                     </span>
-                    <button onClick={() => act(() => remove(h.id))}>
+                    {h.done && h.items.some((i) => i.ok) && (
+                      <a
+                        aria-label={t("下载完整 ZIP") + " " + h.items[0].name}
+                        title={t("下载完整 ZIP")}
+                        href={api + h.id + "/DocuMind.zip"}
+                      >
+                        <Archive />
+                      </a>
+                    )}
+                    <button
+                      aria-label={
+                        t(h.done ? "删除任务" : "取消任务") +
+                        " " +
+                        h.items[0].name
+                      }
+                      onClick={() => act(() => remove(h.id))}
+                    >
                       <Trash2 />
                     </button>
                   </div>
@@ -609,6 +708,11 @@ function App() {
             </section>
             {job.done && selected?.ok && (
               <Review
+                onNote={(n) => {
+                  U("");
+                  J(null);
+                  setNote(n);
+                }}
                 t={t}
                 request={request}
                 setDirty={setDirty}
@@ -618,6 +722,32 @@ function App() {
               />
             )}
           </div>
+        ) : note ? (
+          <Writer note={note} t={t} setDirty={setDirty} />
+        ) : quick ? (
+          <QuickStart
+            t={t}
+            busy={busy}
+            open={(n) => {
+              U("");
+              setDirty(!n.draft && !!n.text && !n.name);
+              setNote(n);
+            }}
+            fail={U}
+            convert={(batch) =>
+              act(() =>
+                submit(batch, {
+                  mode: "auto",
+                  provider: "local",
+                  lang,
+                  labelLanguage: "auto",
+                  structure: true,
+                  joinTables: true,
+                  includeImages: true,
+                }),
+              )
+            }
+          />
         ) : (
           <div className="workspace">
             <div className="min-w-0 flex flex-col gap-5">
@@ -1103,6 +1233,11 @@ function App() {
               </button>
             </div>
             <small>DocuMind · v{version}</small>
+            {quick && (
+              <p>
+                {t("quickHint")} {t("quickLimit")}
+              </p>
+            )}
             <p>{t("帮助一")}</p>
             <p>{t("帮助二")}</p>
             <p>{t("帮助三")}</p>
