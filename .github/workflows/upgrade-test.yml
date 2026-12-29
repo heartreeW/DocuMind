@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/upgrade-test.yml'
       - 'packaging-app/check-upgrade.py'
+      - 'packaging-app/check-stability.py'
+      - 'check_samples.py'
       - 'packaging-app/upgrade.cjs'
       - 'packaging-app/first-run.cjs'
       - 'smoke-reconnect.cjs'
@@ -16,7 +18,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       PYTHONUTF8: '1'
     steps:
@@ -47,10 +49,10 @@ jobs:
           if ($old -ne '7b6efb6609c1becd00be3fdf4ee70fbf2a6b9a1b72170fa99fed5f0f3da6597d') { throw "Unexpected Beta 1 installer" }
           if ($new -ne '77bce03e62aed6eccc510cf192f521376d8a4152ad96399f4b2fd7c9751149d9') { throw "Unexpected Beta 2 installer" }
           Write-Host "Verified $old and $new"
-      - run: python -m pip install httpx
+      - run: python -m pip install httpx psutil pymupdf==1.26.7 openpyxl python-pptx Pillow langdetect==1.0.9
       - run: npm ci --ignore-scripts
       - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      - name: Check upgrade, restart, restore, first use and reconnect in Chrome
+      - name: Check upgrade, first use, reconnect, startup and sustained conversions
         env:
           DOCUMIND_RUNNER: ${{ runner.environment }}
-        run: python packaging-app/check-upgrade.py old/DocuMind-Windows-x64-Setup.exe new/DocuMind-Windows-x64-Setup.exe
+        run: python packaging-app/check-upgrade.py old/DocuMind-Windows-x64-Setup.exe new/DocuMind-Windows-x64-Setup.exe --stability

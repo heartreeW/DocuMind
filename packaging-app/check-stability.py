@@ -39,6 +39,10 @@ def sample(pages, size=0):
 
 def rss(pid):
     # A checkpoint after cleanup measures the server, not its transient workers.
+    if sys.platform == "win32":
+        import psutil
+
+        return round(psutil.Process(pid).memory_info().rss / MIB, 2)
     if sys.platform not in ("darwin", "linux"):
         return None
     return round(
@@ -46,7 +50,7 @@ def rss(pid):
     )
 
 
-def exercise(client, pid, cycles):
+def exercise(client, pid, cycles, mixed_batches=0):
     start = time.monotonic()
 
     def checkpoint(label):
@@ -98,8 +102,14 @@ def exercise(client, pid, cycles):
             for number, n in enumerate(pages, 1):
                 if n:
                     md = archive.read(f"{number}/document.md").decode()
-                    assert md.count("Travel register ") == n
-                    assert f"Travel register {n:03d}" in md
+                    markers = [
+                        line
+                        for line in md.splitlines()
+                        if line.startswith("Travel register ")
+                    ]
+                    assert markers == [
+                        f"Travel register {i:03d}" for i in range(1, n + 1)
+                    ], (number, n, markers[:3], markers[-3:])
         cleanup(url)
 
     small = sample(1)
@@ -146,6 +156,20 @@ def exercise(client, pid, cycles):
         verify(begin(repeated), [12])
         if i % 10 == 0 or i == cycles:
             checkpoint(f"cycle {i}")
+    if mixed_batches:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from check_samples import run_batch
+
+        failures = []
+        for i in range(1, mixed_batches + 1):
+            for kind in ("ocr", "xlsx", "table", "docx", "pptx"):
+                errors = run_batch(client, kind, 20 if kind == "ocr" else 2)
+                failures.extend((i, *error) for error in errors)
+                assert client.get("history").raise_for_status().json() == []
+            checkpoint(f"mixed {i}")
+        if failures:
+            raise AssertionError((len(failures), failures[:10]))
+        print(f"Mixed sample checks passed: {mixed_batches * 28} files", flush=True)
 
 
 def main():
@@ -154,7 +178,19 @@ def main():
         "executable", type=Path, help="Path to a packaged DocuMind server or desktop.py"
     )
     parser.add_argument("--cycles", type=int, default=30)
+    parser.add_argument("--mixed-batches", type=int, default=0)
+    parser.add_argument(
+        "--windows-startup",
+        action="store_true",
+        help="Exercise normal startup, including the browser launch request, on a disposable Windows runner.",
+    )
     args = parser.parse_args()
+    if args.cycles < 0 or args.mixed_batches < 0:
+        parser.error("Cycle and batch counts must be nonnegative")
+    if args.windows_startup and (
+        sys.platform != "win32" or os.environ.get("DOCUMIND_RUNNER") != "github-hosted"
+    ):
+        parser.error("Use a disposable GitHub-hosted Windows runner for normal startup")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -162,7 +198,9 @@ def main():
         env = dict(os.environ, DOCUMIND_PORT=str(port), TMPDIR=tmp, TEMP=tmp, TMP=tmp)
         exe = args.executable.resolve(strict=True)
         command = [sys.executable, exe] if exe.name == "desktop.py" else [exe]
-        server = subprocess.Popen([*command, "--test"], env=env)
+        if not args.windows_startup:
+            command.append("--test")
+        server = subprocess.Popen(command, env=env)
         try:
             with httpx.Client(
                 base_url=f"http://127.0.0.1:{port}/api/",
@@ -181,7 +219,18 @@ def main():
                     time.sleep(0.5)
                 else:
                     raise TimeoutError("Startup timed out")
-                exercise(c, server.pid, args.cycles)
+                if args.windows_startup:
+                    assert (
+                        c.get("health").raise_for_status().json()["engine"]
+                        == "RapidOCR"
+                    )
+                    home = c.get(c.base_url.copy_with(path="/")).raise_for_status()
+                    assert "DocuMind" in home.text
+                    print(
+                        "Windows startup without --test: health and home page ready",
+                        flush=True,
+                    )
+                exercise(c, server.pid, args.cycles, args.mixed_batches)
         finally:
             server.terminate()
             server.wait(timeout=20)

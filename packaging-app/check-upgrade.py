@@ -1,5 +1,6 @@
 """Check an upgrade with real application servers and isolated Chrome profiles."""
 
+import argparse
 import os
 import socket
 import subprocess
@@ -70,7 +71,12 @@ def install(setup, folder):
 
 
 if __name__ == "__main__":
-    old, new = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("old", type=Path)
+    parser.add_argument("new", type=Path)
+    parser.add_argument("--stability", action="store_true")
+    args = parser.parse_args()
+    old, new = args.old.resolve(strict=True), args.new.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="documind-upgrade-") as tmp:
         folder = Path(tmp)
         with socket.socket() as listener:
@@ -88,3 +94,16 @@ if __name__ == "__main__":
             print("Verified installed DocuMind.exe x64", flush=True)
         for step in ("upgrade", "restart", "restore"):
             run_phase(installed, port, folder, step)
+        if args.stability:
+            command = [
+                sys.executable,
+                Path(__file__).with_name("check-stability.py"),
+                installed,
+                "--cycles",
+                "100",
+                "--mixed-batches",
+                "5",
+            ]
+            if sys.platform == "win32":
+                command.append("--windows-startup")
+            subprocess.run(command, check=True)
