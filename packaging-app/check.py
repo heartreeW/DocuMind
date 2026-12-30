@@ -4,14 +4,55 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import httpx
 import pymupdf
 from english_samples import check_english
 from PIL import Image, ImageDraw, ImageFont
+
+
+class Catalog(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/v1/models":
+            self.send_error(404)
+            return
+        body = json.dumps(
+            {
+                "data": [
+                    {"id": "scan", "input_modalities": ["text", "image"]},
+                    {"id": "notes", "input_modalities": ["text"]},
+                ]
+            }
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def check_catalog(client):
+    with HTTPServer(("127.0.0.1", 0), Catalog) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            cfg = {
+                "provider": "loopback",
+                "base": f"http://127.0.0.1:{server.server_port}/v1",
+            }
+            data = client.post("models", json=cfg).raise_for_status().json()
+            assert data["models"] == ["notes", "scan"]
+            assert data["imageSupport"] == {"notes": "text", "scan": "image"}
+            print("Packaged model catalog and image support passed.")
+        finally:
+            server.shutdown()
+            thread.join()
+
 
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
@@ -36,6 +77,7 @@ try:
             time.sleep(0.5)
         else:
             raise RuntimeError("Startup timeout")
+        check_catalog(c)
         img = Image.new("RGB", (600, 180), "white")
         font = (
             "arial.ttf"

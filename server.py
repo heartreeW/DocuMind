@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
-from provider import diagnose, recognize
+from provider import diagnose, list_models, recognize
 
 PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -70,6 +70,18 @@ def snapshot(j, job):
     if job.get("error"):
         result["error"] = job["error"]
     return result
+
+
+@app.post("/api/models")
+async def models(req: Request):
+    try:
+        if int(req.headers["content-length"]) <= 16384:
+            cfg = await req.json()
+            async with slots:
+                return await asyncio.to_thread(list_models, cfg)
+    except (ValueError, RecursionError):
+        pass
+    return {"models": [], "error": "listFailed"}
 
 
 @app.post("/api/test")

@@ -30,6 +30,7 @@ type ImageRecord = {
   page?: number;
   status: string;
   localError?: string;
+  engine?: string;
   text?: string;
   checks?: Finding[];
 };
@@ -237,6 +238,18 @@ export default function Review({
     ["公式", formulas.length, Calculator],
     ["conflicts", checkCount, AlertTriangle],
   ] as const;
+  const sources: Record<string, string> = {
+    local: t("deviceOcr"),
+    pdf: t("pdfLayer"),
+    custom: t("自定义接口"),
+    loopback: t("本地模型"),
+    openai: "OpenAI",
+    claude: "Claude",
+    gemini: "Gemini",
+    deepseek: "DeepSeek",
+    grok: "Grok",
+    cloudflare: "Cloudflare Workers AI",
+  };
   const refs = images.filter(
     (im) =>
       im.status === "needs_review" ||
@@ -280,8 +293,7 @@ export default function Review({
     }
     locate("", "", match.offset, match.length);
   }
-  const hasAssets =
-    report.includeImages !== false && references(md).size > 0;
+  const hasAssets = report.includeImages !== false && references(md).size > 0;
   return (
     <section className="card min-w-0 review">
       <div className="quickActions">
@@ -643,7 +655,14 @@ export default function Review({
                     <div key={im.path}>
                       <button className="file" onClick={() => locate(im.path)}>
                         <Pic />
-                        {im.source} · {im.path}
+                        <span className="min-w-0 text-left">
+                          {im.source} · {im.path}
+                          {im.text && im.engine && sources[im.engine] && (
+                            <small className="ocrSource">
+                              {t("ocrSource")} · {sources[im.engine]}
+                            </small>
+                          )}
+                        </span>
                         <ArrowUpRight />
                       </button>
                       {im.checks?.map(({ text, reason, offsets }) => (

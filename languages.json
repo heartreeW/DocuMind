@@ -197,6 +197,240 @@
     "Eigene API",
     "自訂 API"
   ],
+  "ocrSource": [
+    "采用的文字来源",
+    "Text source",
+    "採用したテキストの出典",
+    "Source du texte",
+    "Origine del testo",
+    "Textquelle",
+    "採用的文字來源"
+  ],
+  "deviceOcr": [
+    "本机文字识别",
+    "On-device OCR",
+    "端末内の OCR",
+    "OCR sur cet appareil",
+    "OCR sul dispositivo",
+    "Lokale Texterkennung",
+    "本機文字辨識"
+  ],
+  "visionPassed": [
+    "读图实测通过",
+    "Verified on this connection",
+    "画像テスト合格",
+    "Test d’image réussi",
+    "Test immagine superato",
+    "Bildtest bestanden",
+    "讀圖實測通過"
+  ],
+  "visionInput": [
+    "支持图片",
+    "Image input",
+    "画像入力対応",
+    "Images acceptées",
+    "Accetta immagini",
+    "Bildeingabe möglich",
+    "支援圖片"
+  ],
+  "visionReference": [
+    "支持图片（参考）",
+    "Image input (reference)",
+    "画像入力対応（参考）",
+    "Images acceptées (indicatif)",
+    "Immagini supportate (indicativo)",
+    "Bildeingabe laut Dokumentation",
+    "支援圖片（參考）"
+  ],
+  "visionUnknown": [
+    "待验证",
+    "Unverified",
+    "未確認",
+    "À vérifier",
+    "Da verificare",
+    "Ungeprüft",
+    "待驗證"
+  ],
+  "textOnly": [
+    "仅文字",
+    "Text only",
+    "テキストのみ",
+    "Texte uniquement",
+    "Solo testo",
+    "Nur Text",
+    "僅文字"
+  ],
+  "noImageInput": [
+    "不支持图片",
+    "No image input",
+    "画像入力非対応",
+    "Images non acceptées",
+    "Non accetta immagini",
+    "Keine Bildeingabe",
+    "不支援圖片"
+  ],
+  "chooseVisionModel": [
+    "请选择支持图片输入的模型。",
+    "Choose a model that accepts images.",
+    "画像入力に対応するモデルを選択してください。",
+    "Choisissez un modèle acceptant les images.",
+    "Scegli un modello che accetta immagini.",
+    "Wählen Sie ein Modell mit Bildeingabe.",
+    "請選擇支援圖片輸入的模型。"
+  ],
+  "verifyVision": [
+    "点击「测试图片识别」验证，可能计费。",
+    "Test image recognition to verify. Charges may apply.",
+    "画像認識をテストしてください。料金が発生する場合があります。",
+    "Testez la reconnaissance. Des frais peuvent s’appliquer.",
+    "Prova il riconoscimento. Potrebbero esserci costi.",
+    "Testen Sie die Bilderkennung. Kosten können anfallen.",
+    "點選「測試圖片辨識」驗證，可能計費。"
+  ],
+  "noVisionChoices": [
+    "列表中的模型均不支持图片，请更换服务商或手动输入其他 ID。",
+    "No listed model accepts images. Switch providers or enter another ID.",
+    "画像対応モデルがありません。別のサービスか ID をお試しください。",
+    "Aucun modèle ne prend en charge les images. Changez de fournisseur ou saisissez un autre ID.",
+    "Nessun modello accetta immagini. Cambia fornitore o inserisci un altro ID.",
+    "Kein Modell unterstützt Bilder. Anbieter wechseln oder andere ID eingeben.",
+    "清單中的模型皆不支援圖片，請更換服務商或手動輸入其他 ID。"
+  ],
+  "exampleHint": [
+    "当前显示示例。点击「获取模型」查看账号的模型列表。",
+    "Showing examples. Select Load models to see your account’s list.",
+    "表示中のモデルは例です。「モデルを取得」でアカウントの一覧を確認できます。",
+    "Exemples affichés. Cliquez sur « Charger les modèles » pour voir la liste de votre compte.",
+    "Sono esempi. Seleziona Carica modelli per vedere quelli del tuo account.",
+    "Beispiele werden angezeigt. Mit „Modelle laden“ sehen Sie die Liste Ihres Kontos.",
+    "目前顯示範例。按「取得模型」查看帳號的模型清單。"
+  ],
+  "enterModelKey": [
+    "可先选择示例模型。获取账号列表或测试识别前，请填写 API Key。",
+    "You can choose an example now. Enter your API key to load your models or test recognition.",
+    "モデル例を選択できます。一覧の取得やテストには API キーを入力してください。",
+    "Vous pouvez choisir un exemple. Saisissez votre clé API pour charger la liste ou tester la reconnaissance.",
+    "Puoi scegliere un esempio. Inserisci la chiave API per caricare i modelli o provare il riconoscimento.",
+    "Sie können ein Beispiel wählen. Geben Sie zum Laden oder Testen Ihren API-Schlüssel ein.",
+    "可先選擇範例模型。取得帳號清單或測試辨識前，請填寫 API Key。"
+  ],
+  "enterBase": [
+    "请先填写 Base URL，再获取模型。",
+    "Enter the base URL to load models.",
+    "モデルを取得するにはベース URL を入力してください。",
+    "Saisissez l’URL de base pour charger les modèles.",
+    "Inserisci l’URL di base per caricare i modelli.",
+    "Geben Sie zum Laden die Basis-URL ein.",
+    "請先填寫 Base URL，再取得模型。"
+  ],
+  "previousModels": [
+    "仍显示上次成功获取的列表。",
+    "Showing the last successful list.",
+    "前回取得した一覧を表示しています。",
+    "La dernière liste chargée reste affichée.",
+    "È ancora visibile l’ultimo elenco caricato.",
+    "Die letzte geladene Liste bleibt sichtbar.",
+    "仍顯示上次成功取得的清單。"
+  ],
+  "testingModel": [
+    "正在测试图片识别…",
+    "Testing image recognition…",
+    "画像認識をテスト中…",
+    "Test de reconnaissance en cours…",
+    "Test del riconoscimento in corso…",
+    "Bilderkennung wird getestet…",
+    "正在測試圖片辨識…"
+  ],
+  "loadModels": [
+    "获取模型",
+    "Load models",
+    "モデルを取得",
+    "Charger les modèles",
+    "Carica modelli",
+    "Modelle laden",
+    "取得模型"
+  ],
+  "refreshModels": [
+    "刷新列表",
+    "Refresh list",
+    "一覧を更新",
+    "Actualiser",
+    "Aggiorna",
+    "Aktualisieren",
+    "重新整理清單"
+  ],
+  "loadingModels": [
+    "正在获取…",
+    "Loading…",
+    "取得中…",
+    "Chargement…",
+    "Caricamento…",
+    "Wird geladen…",
+    "取得中…"
+  ],
+  "chooseModel": [
+    "选择模型",
+    "Select a model",
+    "モデルを選択",
+    "Choisir un modèle",
+    "Scegli un modello",
+    "Modell wählen",
+    "選擇模型"
+  ],
+  "searchModels": [
+    "搜索模型",
+    "Search models",
+    "モデルを検索",
+    "Rechercher un modèle",
+    "Cerca modelli",
+    "Modelle suchen",
+    "搜尋模型"
+  ],
+  "noMatchingModels": [
+    "没有匹配的模型",
+    "No matches",
+    "該当なし",
+    "Aucun résultat",
+    "Nessun risultato",
+    "Keine Treffer",
+    "沒有相符的模型"
+  ],
+  "manualModel": [
+    "或手动输入模型 ID",
+    "Or enter a model ID",
+    "またはモデル ID を入力",
+    "Ou saisir un ID de modèle",
+    "Oppure inserisci un ID modello",
+    "Oder Modell-ID eingeben",
+    "或手動輸入模型 ID"
+  ],
+  "partialModels": [
+    "仅加载了部分模型。可以刷新列表或手动输入 ID。",
+    "Only some models loaded. Refresh or enter an ID manually.",
+    "一部のみ取得しました。更新するか ID を入力してください。",
+    "Liste partielle. Actualisez ou saisissez un ID.",
+    "Elenco parziale. Aggiorna o inserisci un ID.",
+    "Liste unvollständig. Aktualisieren oder ID eingeben.",
+    "只載入了部分模型。請重新整理或手動輸入 ID。"
+  ],
+  "emptyModels": [
+    "没有可列出的模型。请检查权限或手动输入模型 ID。",
+    "No models to display. Check permissions or enter a model ID.",
+    "表示できるモデルがありません。権限を確認するか ID を入力してください。",
+    "Aucun modèle à afficher. Vérifiez les droits ou saisissez un ID.",
+    "Nessun modello. Controlla i permessi o inserisci un ID.",
+    "Keine Modelle verfügbar. Rechte prüfen oder ID eingeben.",
+    "沒有可列出的模型。請檢查權限或手動輸入模型 ID。"
+  ],
+  "listFailed": [
+    "无法获取模型列表。请检查接口地址，或手动输入模型 ID。",
+    "Could not load models. Check the endpoint or enter a model ID.",
+    "一覧を取得できません。接続先を確認するか ID を入力してください。",
+    "Liste indisponible. Vérifiez l’adresse ou saisissez un ID.",
+    "Elenco non disponibile. Controlla l’indirizzo o inserisci un ID.",
+    "Liste nicht verfügbar. Adresse prüfen oder ID eingeben.",
+    "無法取得模型清單。請檢查介面網址，或手動輸入模型 ID。"
+  ],
   "模型名称": [
     "模型名称",
     "Model ID",

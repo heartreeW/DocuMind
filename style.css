@@ -1040,6 +1040,47 @@ nav {
 .modelDialog button[aria-label] {
   padding: 3px;
 }
+.modelChoices {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modelChoices .select {
+  flex: 1 1 190px;
+}
+.modelChoices .small {
+  min-height: 40px;
+}
+.modelChoices .small:only-child {
+  width: 100%;
+}
+.modelDialog input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.modelCapability strong {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 2px 7px;
+  margin-right: 6px;
+  color: #455674;
+  background: #eef2f8;
+}
+.modelCapability:is([data-kind="passed"], [data-kind="image"]) strong {
+  color: #126443;
+  background: #e2f6ed;
+}
+.modelCapability:is([data-kind="text"], [data-kind="noImage"]) strong {
+  color: #944013;
+  background: #fff0de;
+}
+.modelStatus {
+  color: #a34323;
+}
+#modelHelp:empty {
+  display: none;
+}
 .modelDialog input {
   flex-shrink: 0;
 }

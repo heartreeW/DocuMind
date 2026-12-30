@@ -45,6 +45,16 @@ const models = {
   cloudflare: "@cf/meta/llama-3.2-11b-vision-instruct",
   openai: "gpt-4o-mini",
 };
+// Offline examples only. The provider's response replaces them, without
+// changing the selected ID or sending a request on selection.
+const modelExamples: Partial<Record<keyof typeof models, string[]>> = {
+  claude: ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-6"],
+  openai: [models.openai, "gpt-4.1-mini", "gpt-4.1"],
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
+  deepseek: ["deepseek-flash"],
+  grok: ["grok-4.7"],
+  cloudflare: [models.cloudflare],
+};
 type Item = {
   name: string;
   status: string;
@@ -53,13 +63,256 @@ type Item = {
   folder: string;
 };
 type Job = { items: Item[]; done: boolean; id: string; error?: string };
-async function request(url: string, method = "GET", body?: BodyInit) {
-  const r = await fetch(url, { method, headers, body });
+async function request(
+  url: string,
+  method = "GET",
+  body?: BodyInit,
+  signal?: AbortSignal,
+) {
+  const r = await fetch(url, { method, headers, body, signal });
   if (!r.ok)
     throw Error(
       (await r.json().catch(() => null))?.detail || "操作失败，请检查本地服务",
     );
   return r.json();
+}
+type ImageSupport = "image" | "text" | "noImage";
+const capabilityLabels = {
+  passed: "visionPassed",
+  image: "visionInput",
+  reference: "visionReference",
+  unknown: "visionUnknown",
+  text: "textOnly",
+  noImage: "noImageInput",
+};
+function useModelPicker({
+  passed,
+  connection: { provider, key, base, account },
+  model,
+  choose,
+  t,
+  busy,
+}: {
+  passed: ReadonlySet<string>;
+  connection: {
+    provider: keyof typeof models;
+    key: string;
+    base: string;
+    account: string;
+  };
+  model: string;
+  choose: (id: string) => void;
+  t: (k: string) => string;
+  busy: boolean;
+}) {
+  const [ids, setIds] = state<string[]>([]);
+  const [support, setSupport] = state(() => new Map<string, ImageSupport>());
+  const [filter, setFilter] = state("");
+  const [status, setStatus] = state("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setIds([]);
+    setSupport(new Map());
+    setFilter("");
+    setStatus("");
+    return () => active.current?.abort();
+  }, [provider, key, base, account]);
+
+  useEffect(() => {
+    setStatus((value) =>
+      ["chooseVisionModel", "model_missing"].includes(value) ? "" : value,
+    );
+  }, [model]);
+
+  const missing =
+    (provider === "custom" || provider === "loopback") && !base.trim()
+      ? ["modelBase", "enterBase"]
+      : provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test(account)
+        ? ["modelAccount", "account_invalid"]
+        : provider !== "loopback" && !key.trim()
+          ? [
+              "modelKey",
+              provider === "custom" ? "key_missing" : "enterModelKey",
+            ]
+          : null;
+  async function load() {
+    if (missing) {
+      setStatus(missing[1]);
+      document.getElementById(missing[0])?.focus();
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
+    setStatus("loadingModels");
+    try {
+      const data = await request(
+        "/api/models",
+        "POST",
+        JSON.stringify({ provider, key, base, account }),
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (data.error || !Array.isArray(data.models)) {
+        setStatus(data.error || "listFailed");
+        return;
+      }
+      setFilter("");
+      setIds(data.models);
+      setSupport(
+        new Map(Object.entries<ImageSupport>(data.imageSupport || {})),
+      );
+      setStatus(
+        data.partial
+          ? "partialModels"
+          : data.models.length
+            ? ""
+            : "emptyModels",
+      );
+    } catch {
+      if (!controller.signal.aborted) setStatus("listFailed");
+    }
+  }
+  const loading = status === "loadingModels";
+  const presets = modelExamples[provider] || [];
+  const examples = !ids.length && presets.length > 0;
+  function ability(id: string): keyof typeof capabilityLabels {
+    if (passed.has(id)) return "passed";
+    return support.get(id) ?? (presets.includes(id) ? "reference" : "unknown");
+  }
+  const current = ability(model.trim());
+  const incompatible = current === "text" || current === "noImage";
+  const matches = (examples ? presets : ids).filter((id) =>
+    id.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  const groups = (
+    Object.keys(capabilityLabels) as (keyof typeof capabilityLabels)[]
+  ).map((kind) => ({
+    kind,
+    options: matches.filter((id) => ability(id) === kind),
+  }));
+  const noneCompatible =
+    ids.length > 0 &&
+    ids.every((id) => ["noImage", "text"].includes(ability(id)));
+  const guidance =
+    status ||
+    missing?.[1] ||
+    (examples ? "exampleHint" : noneCompatible ? "noVisionChoices" : "");
+  const picker = (
+    <>
+      {ids.length > 10 && (
+        <input
+          type="search"
+          placeholder={t("searchModels")}
+          aria-label={t("searchModels")}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      )}
+      <div className="modelChoices">
+        {(examples || ids.length > 0) && (
+          <div className="select">
+            <select
+              aria-label={t("chooseModel")}
+              aria-describedby="modelHelp"
+              disabled={loading || !matches.length}
+              value={matches.includes(model) ? model : ""}
+              onChange={(e) => {
+                choose(e.target.value);
+                setFilter("");
+              }}
+            >
+              <option disabled value="">
+                {t(
+                  ids.length && !matches.length
+                    ? "noMatchingModels"
+                    : "chooseModel",
+                )}
+                {matches.length > 0 && " (" + matches.length + ")"}
+              </option>
+              {groups.map(
+                ({ kind, options }) =>
+                  options.length > 0 && (
+                    <optgroup
+                      key={kind}
+                      label={t(capabilityLabels[kind])}
+                      disabled={kind === "text" || kind === "noImage"}
+                    >
+                      {options.map((id) => (
+                        <option key={id} value={id}>
+                          {id}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ),
+              )}
+            </select>
+            <ChevronDown />
+          </div>
+        )}
+        <button
+          className="small"
+          aria-describedby="modelHelp"
+          disabled={busy || loading}
+          onClick={load}
+        >
+          {t(
+            loading
+              ? "loadingModels"
+              : ids.length
+                ? "refreshModels"
+                : "loadModels",
+          )}
+        </button>
+      </div>
+      <small
+        id="modelHelp"
+        role="status"
+        className={status && !loading ? "modelStatus" : ""}
+      >
+        {guidance && t(guidance)}
+        {status &&
+          !loading &&
+          ids.length > 0 &&
+          !["partialModels", "model_missing", "chooseVisionModel"].includes(
+            status,
+          ) &&
+          " " + t("previousModels")}
+      </small>
+      <input
+        id="modelId"
+        aria-label={t("模型名称")}
+        placeholder={t("manualModel")}
+        value={model}
+        spellCheck={false}
+        onChange={(e) => choose(e.target.value)}
+      />
+      <small className="modelCapability" data-kind={current} role="status">
+        {model.trim() && <strong>{t(capabilityLabels[current])}</strong>}
+        {incompatible
+          ? t("chooseVisionModel")
+          : current === "unknown" && model.trim()
+            ? t("verifyVision")
+            : !model.trim()
+              ? t("视觉要求")
+              : null}
+      </small>
+    </>
+  );
+  // Use the same provider metadata for typed IDs, saved profiles and the menu.
+  function validateSelection() {
+    if (provider === "local") return true;
+    if (missing || !model.trim() || incompatible) {
+      const [field, message] = missing || [
+        "modelId",
+        incompatible ? "chooseVisionModel" : "model_missing",
+      ];
+      setStatus(message);
+      document.getElementById(field)?.focus();
+      return false;
+    }
+    return true;
+  }
+  return { picker, incompatible, loading, validateSelection };
 }
 type Inventory = Record<string, number | string | boolean>;
 function FileInfo({
@@ -343,7 +596,26 @@ function App() {
     let t = setInterval(ping, 10000);
     return () => clearInterval(t);
   }, []);
+  const [passedModels, setPassedModels] = state<Set<string>>(new Set());
   useEffect(() => {
+    setPassedModels(new Set());
+  }, [provider, key, account, base]);
+  const {
+    picker,
+    incompatible,
+    loading: loadingModels,
+    validateSelection,
+  } = useModelPicker({
+    passed: passedModels,
+    connection: cfg,
+    model,
+    choose: M,
+    t,
+    busy,
+  });
+  const testVersion = useRef(0);
+  useEffect(() => {
+    testVersion.current++;
     V("");
   }, [provider, key, account, model, base]);
   useEffect(() => {
@@ -450,13 +722,33 @@ function App() {
     }
   }
   async function testEngine() {
-    const result = await request("/api/test", "POST", JSON.stringify(cfg));
+    if (!validateSelection()) return;
+    const version = testVersion.current;
+    if (passedModels.has(model.trim())) {
+      const next = new Set(passedModels);
+      next.delete(model.trim());
+      setPassedModels(next);
+    }
+    V("testingModel");
+    const result = await request(
+      "/api/test",
+      "POST",
+      JSON.stringify(cfg),
+    ).catch(() => ({ ok: false, error: "操作失败，请检查本地服务" }));
+    if (version !== testVersion.current) return;
+    if (!local && result.ok) {
+      setPassedModels((previous) => new Set(previous).add(model.trim()));
+    }
     V(result.ok ? "图片测试通过" : result.error || "测试失败");
   }
   async function start() {
     if (!files.length) return input.current?.click();
     if (mode === "custom" && !native && !ocr && !vision && !extract)
       return U("emptyMode");
+    if (!local && (ocr || vision) && incompatible) {
+      manage();
+      return;
+    }
     if (vision && local) {
       manage();
       return;
@@ -1143,10 +1435,11 @@ function App() {
               ))}
             </div>
           )}
-          <label>{t("识别引擎")}</label>
+          <label htmlFor="provider">{t("识别引擎")}</label>
           <div className="select">
             {local ? <Monitor /> : <Cloud />}
             <select
+              id="provider"
               value={provider}
               onChange={(e) => {
                 let p = e.target.value as typeof provider;
@@ -1180,6 +1473,7 @@ function App() {
               {(custom || loop) && (
                 <>
                   <input
+                    id="modelBase"
                     aria-label="Base URL"
                     placeholder="https://example.com/v1"
                     value={base}
@@ -1194,29 +1488,26 @@ function App() {
                   </small>
                 </>
               )}
-              <input
-                placeholder={t("模型名称")}
-                value={model}
-                onChange={(e) => M(e.target.value)}
-              />
-              {!custom && !loop && <small>{t("视觉要求")}</small>}
               {provider === "cloudflare" && (
                 <input
+                  id="modelAccount"
                   placeholder="Account ID"
                   value={account}
                   onChange={(e) => A(e.target.value)}
                 />
               )}
               <input
+                id="modelKey"
                 type="password"
                 autoComplete="off"
                 placeholder={t(loop ? "密钥可选" : "API Key · 仅本次使用")}
                 value={key}
                 onChange={(e) => K(e.target.value)}
               />
+              {picker}
               <button
                 className="small mt-2"
-                disabled={busy}
+                disabled={busy || loadingModels || incompatible}
                 onClick={() => act(testEngine)}
               >
                 {t("测试图片识别")}
@@ -1239,6 +1530,7 @@ function App() {
                 className="small mt-2"
                 disabled={
                   !name.trim() ||
+                  incompatible ||
                   !model.trim() ||
                   ((loop || custom) && (!base || /[?#@]/.test(base)))
                 }
@@ -1276,8 +1568,10 @@ function App() {
 
           <button
             className="primary"
-            disabled={busy}
-            onClick={() => closeCenter(true)}
+            disabled={busy || (!local && (loadingModels || incompatible))}
+            onClick={() => {
+              if (validateSelection()) closeCenter(true);
+            }}
           >
             {t("use")}
           </button>

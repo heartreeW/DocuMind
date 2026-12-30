@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.0
+
+- Open **Models** in the full workspace to browse examples or load the model list for your provider. Search long lists, enter a custom ID and refresh without losing the selection.
+- Check which models accept images. DocuMind distinguishes provider metadata, reference examples and successful image tests. Models without capability metadata remain available for testing. Loading a list sends no test images.
+- See which text source was used for each transcribed image in **Quality report**. A successful conversion can include local OCR after an external request fails.
+- The Windows installer is unsigned. The Apple Silicon app is ad hoc signed and has not been notarized. Back up drafts and download conversion results before closing the old version.
+
+在完整工作台打开**模型中心**，可以先浏览示例，再用自己的密钥获取模型列表。模型按图片输入能力分组，标有「参考」的示例不代表账号已开通。点击**测试图片识别**可单独验证模型，可能产生费用。转换完成后，在**质量报告**中核对每张图片实际采用的文字来源。升级前请下载转换结果并备份草稿。
+
 ## v0.4.0
 
 DocuMind starts new users in Quick mode. Convert a file locally or start a Markdown note. Open a conversion as a note, edit it visually, then save the Markdown and original pictures together. Existing users keep their workspace preference.

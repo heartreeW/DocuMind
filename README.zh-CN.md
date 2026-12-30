@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.4.0 · Windows x64 / macOS arm64 · 7 种界面语言</p>
+<p align="center">v0.5.0 · Windows x64 / macOS arm64 · 7 种界面语言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -9,16 +9,16 @@
 
 **升级前**请下载需要保留的转换结果并备份草稿。需要保留的历史版本请单独下载。
 
-## 安装 v0.4.0
+## 安装 v0.5.0
 
-[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-macOS-arm64.dmg) · [离线笔记编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/SHA256SUMS.txt)
+[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg) · [离线笔记编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt)
 
 Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind 拖入“应用程序”。Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。
 
 需要调整转换设置时，可切换到 **完整工作台**。
 
 1. 拖入文件后，**自动模式**在本机分析文档，按需使用 OCR。**原文保真**保留内嵌图片，只识别扫描页和独立图片。**纯本地**识别所有提取的图片。
-2. 需要模型解读图表时，在**模型中心**配置模型，选择 **AI 增强**。星标可设为首选，保存配置时不保存密钥。
+2. 在**模型中心**选择服务商，填写密钥后点击**获取模型**。选择模型或手动输入模型 ID，点击**测试图片识别**。测试通过后即可使用 **AI 增强**。星标可设为首选，保存配置时不保存密钥。
 3. 在**质量报告**点击公式单元格或可疑文字，跳到相应位置对照原文。检查可能误报或漏报，请核对专名、单位和数值。
 4. 编辑 Markdown 后，在编辑区按 Ctrl+S 或 ⌘S 保存。退出前下载更新后的 ZIP。报告保留首次转换的识别记录，编辑后不重新计算。
 
@@ -44,7 +44,7 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 - 在 Markdown 输入框粘贴截图，原图会插入光标处。本机应用中点 **识别文字**，校对后可插入到原图下方。独立 HTML 版能保存原图和导出图文包，文字识别需要本机应用。
 - 从电子表格复制矩形区域，粘贴并选中对应行，然后点 **转成表格**。第一行用作表头。在预览里勾选待办事项，Markdown 会同步更新。
 - **下载 MD** 保存文字。**下载图文包** 只打包当前文档和引用的本地图片。可以直接在简易模式打开图文包继续编辑。用其他编辑器时，解压后请把 `assets` 文件夹和 Markdown 放在一起。整批文件和报告可通过 **下载完整 ZIP** 获取。
-- 只想写笔记时，[下载离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html)，双击 HTML 文件即可使用，无需安装。清理浏览器数据前请下载笔记备份。开发者可运行 `npm run notes` 自行构建。
+- 只想写笔记时，[下载离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html)，双击 HTML 文件即可使用，无需安装。清理浏览器数据前请下载笔记备份。开发者可运行 `npm run notes` 自行构建。
 
 ## 第一次转换
 

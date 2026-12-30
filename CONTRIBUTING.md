@@ -20,6 +20,8 @@ The smoke test uses Apple Vision on macOS or RapidOCR on Windows and removes the
 
 For the extended local conversion suite, run `.venv/bin/python check_samples.py` with the same server and port. It submits five batches of 20 generated files and removes its own jobs. The checks cover worksheet values, joined PDF tables, image and scanned-page OCR, Word and slide text. The samples are variations on controlled templates. Track representative real documents and platform results separately.
 
+Run `node smoke-models.cjs` with Playwright Core and Chrome to check model selection, capability groups, connection changes and failure recovery in seven languages. The browser test intercepts provider requests and needs no API keys.
+
 Run `node smoke-proofread.cjs` in the browser test environment to verify single-occurrence corrections, undo, reset, save and stale positions. This test uses a synthetic conversion response so the ambiguous words are deterministic.
 
 For Windows-only checks, a push to a `test/windows-*` branch runs the x64 installer workflow without publishing a release. Installed checks include local OCR across a scan seam, two-column PDF reading order, Markdown saves and representative PDF, XLSX, DOCX and PPTX conversions. Keep samples synthetic. A hosted runner cannot verify desktop prompts or interaction on a user's machine.

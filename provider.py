@@ -77,6 +77,171 @@ def endpoint(cfg):
     return "https://" + address + u.path, {"Host": host}, {"sni_hostname": host}
 
 
+def service(cfg, *, listing=False):
+    provider = cfg["provider"]
+    base, headers, extensions = endpoint(cfg)
+    key = cfg.get("key", "").strip()
+    if provider == "claude":
+        headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+    elif listing and provider == "gemini":
+        headers["x-goog-api-key"] = key
+        base = base.removesuffix("/openai")
+    elif key:
+        headers["Authorization"] = "Bearer " + key
+    if listing:
+        if provider == "cloudflare":
+            base = base.removesuffix("/v1") + "/models/search"
+        elif provider == "grok":
+            base += "/language-models"
+        else:
+            base += "/models"
+    return base, headers, extensions
+
+
+def image_support(row):
+    """Classify declared inputs only. Output images do not imply image input."""
+    capabilities = row.get("capabilities")
+    if isinstance(capabilities, dict):
+        image = capabilities.get("image_input")
+        flag = image.get("supported") if isinstance(image, dict) else image
+        if isinstance(flag, bool):
+            return "image" if flag else "noImage"
+        if isinstance(capabilities.get("vision"), bool):
+            return "image" if capabilities["vision"] else "noImage"
+    architecture = row.get("architecture")
+    source = architecture if isinstance(architecture, dict) else {}
+    inputs = row.get("input_modalities", source.get("input_modalities"))
+    if (
+        isinstance(inputs, list)
+        and inputs
+        and all(isinstance(v, str) and v.strip() for v in inputs)
+    ):
+        kinds = {v.strip().lower() for v in inputs}
+        if "image" in kinds:
+            return "image"
+        if kinds == {"text"}:
+            return "text"
+        if kinds <= {"audio", "text", "video", "file"}:
+            return "noImage"
+    return None
+
+
+def model_page(provider, data, page):
+    """Normalize model IDs and pagination. Never follow a URL from a catalog."""
+    if data.get("success") is False or data.get("error"):
+        raise ValueError()
+    field = {"gemini": "models", "cloudflare": "result"}.get(provider, "data")
+    if provider == "grok" and "models" in data:
+        field = "models"
+    rows = data[field]
+    if not isinstance(rows, list):
+        raise TypeError()
+    ids = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("name" if provider in ("gemini", "cloudflare") else "id")
+        if not isinstance(name, str):
+            continue
+        if provider == "gemini":
+            name = name.removeprefix("models/")
+            methods = row.get("supportedGenerationMethods")
+            if isinstance(methods, list) and "generateContent" not in methods:
+                continue
+        name = name.strip()
+        if name and len(name) <= 256 and name.isprintable():
+            ids.append((name, image_support(row)))
+    params = {}
+    if provider == "cloudflare":
+        info = data.get("result_info") or {}
+        pages = info.get("total_pages")
+        if page < pages if pages is not None else len(rows) >= 100:
+            params = {"page": page + 1}
+    elif provider == "gemini" and data.get("nextPageToken"):
+        params = {"pageToken": data["nextPageToken"]}
+    elif provider in ("openai", "claude") and data.get("has_more"):
+        params = {"after_id" if provider == "claude" else "after": data["last_id"]}
+    return ids, params
+
+
+def list_models(cfg):
+    if not isinstance(cfg, dict) or not all(
+        isinstance(cfg.get(k, ""), str) for k in ("provider", "key", "account", "base")
+    ):
+        return {"models": [], "error": "listFailed"}
+    provider = cfg.get("provider")
+    key = cfg.get("key", "").strip()
+    if provider != "loopback" and not key:
+        return {"models": [], "error": "key_missing"}
+    if provider == "cloudflare" and not re.fullmatch(
+        "[a-fA-F0-9]{32}", cfg.get("account", "")
+    ):
+        return {"models": [], "error": "account_invalid"}
+    ids = set()
+    support = {}
+
+    def catalog(*, partial=False):
+        result = {"models": sorted(ids)}
+        if support:
+            result["imageSupport"] = support
+        if partial:
+            result["partial"] = True
+        return result
+
+    try:
+        url, headers, extensions = service(cfg, listing=True)
+        params = {}
+        with httpx.Client(
+            timeout=10, trust_env=False, follow_redirects=False
+        ) as client:
+            for page in range(1, 6):
+                with client.stream(
+                    "GET", url, headers=headers, extensions=extensions, params=params
+                ) as r:
+                    r.raise_for_status()
+                    body = bytearray()
+                    for chunk in r.iter_bytes(65536):
+                        body.extend(chunk)
+                        if len(body) > 2 * 1024 * 1024:
+                            raise ValueError()
+                batch, more = model_page(provider, json.loads(body), page)
+                for name, ability in batch:
+                    if not key or (key != name and (len(key) < 6 or key not in name)):
+                        ids.add(name)
+                        if ability:
+                            support[name] = ability
+                    if len(ids) >= 1000:
+                        return catalog(partial=True)
+                if not more:
+                    return catalog()
+                cursor = next(iter(more.values()))
+                if more == params or not cursor or len(str(cursor)) > 2048:
+                    break
+                params = more
+        error = "listFailed"
+    except httpx.HTTPStatusError as exc:
+        error = {401: "auth_failed", 403: "access_denied", 429: "rate_limit"}.get(
+            exc.response.status_code, "listFailed"
+        )
+    except httpx.TimeoutException:
+        error = "timeout"
+    except (httpx.TransportError, socket.gaierror):
+        error = "network_error"
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        RecursionError,
+        httpx.HTTPError,
+        httpx.InvalidURL,
+    ):
+        error = "listFailed"
+    if ids:
+        return catalog(partial=True)
+    return {"models": [], "error": error}
+
+
 @lru_cache(maxsize=1)
 def windows_ocr():
     from rapidocr_onnxruntime import RapidOCR
@@ -299,7 +464,7 @@ def recognize(cfg, path, prompt=None, *, layout=None):
             return reading_order(boxes)
         except json.JSONDecodeError:
             return raw.decode().strip()
-    base, headers, extensions = endpoint(cfg)
+    base, headers, extensions = service(cfg)
     key = cfg.get("key", "").strip()
     if not cfg["model"].strip() or (not key and cfg["provider"] != "loopback"):
         raise ValueError()
@@ -312,15 +477,12 @@ def recognize(cfg, path, prompt=None, *, layout=None):
     claude = cfg["provider"] == "claude"
     if claude:
         route = "/messages"
-        headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
         image = {
             "type": "image",
             "source": {"type": "base64", "media_type": "image/png", "data": encoded},
         }
     else:
         route = "/chat/completions"
-        if key:
-            headers["Authorization"] = "Bearer " + key
         image = {
             "type": "image_url",
             "image_url": {"url": "data:image/png;base64," + encoded},

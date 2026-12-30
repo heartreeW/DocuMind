@@ -83,7 +83,7 @@ jobs:
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
           cat > "$RUNNER_TEMP/description.md" <<'NOTES'
-          Start in Quick mode, turn a conversion into an editable note, and keep its images together in a ZIP. Paste screenshots into notes and run OCR only when you choose. [Full changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
+          Open **Models** in the full workspace to browse examples or load your provider’s models. Check image support before converting and see which text source was used in **Quality report**. Loading the list sends no images. Individual image tests may incur charges. [Full changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
 
           **Upgrading** · Download your conversion results and back up drafts before quitting. Keep the same browser profile to find local drafts. Save historical versions separately.
 
@@ -93,7 +93,7 @@ jobs:
 
           **Offline notes** · Save DocuMind-Notes.html and open it in your browser. For document conversion and text recognition use the desktop app. Notes autosave locally by default. Download a copy before clearing browser data.
 
-          **新版功能** · 简易模式可把转换结果直接存为笔记，用 ZIP 一起保存文字和原图。粘贴截图时保留原图，需要文字时再点识别。
+          **新版功能** · 在完整工作台的模型中心浏览示例、获取账号模型列表并查看图片输入能力。质量报告可核对每张图片实际采用的文字来源。获取列表不会发送图片，单独测试识别可能计费。
 
           **升级前** · 请先下载转换结果并备份草稿。继续使用原浏览器配置以找回草稿。需要保留的历史版本请单独下载。
 

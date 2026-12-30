@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.4.0 · Windows x64 / macOS arm64 · 7 interface languages</p>
+<p align="center">v0.5.0 · Windows x64 / macOS arm64 · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -9,16 +9,16 @@
 
 **Before upgrading**, download your conversion results and back up your drafts. Download older note versions separately.
 
-## Install v0.4.0
+## Install v0.5.0
 
-[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-macOS-arm64.dmg) · [Offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/SHA256SUMS.txt)
+[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg) · [Offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt)
 
 Run Setup on Windows or open the DMG and drag DocuMind into Applications on Mac. The Windows installer is unsigned. The Mac app has a local signature and is not notarized.
 
 Switch to **Full workspace** to customize conversion settings.
 
 1. Drop in files. **Automatic** checks the contents locally and runs OCR as needed. **Source fidelity** keeps embedded images and transcribes only scans and standalone images. **Local only** runs OCR on all extracted images.
-2. To use a model, configure it under **Models** and select **AI enhanced**. A star marks the preferred profile. The browser saves profiles without keys.
+2. In **Models**, choose a provider, enter your API key and click **Load models**. Select a model or enter its ID, then run **Test image recognition** before using **AI enhanced**. A star marks the preferred profile. Saved profiles exclude keys.
 3. Open **Quality report** and click a formula cell or flagged reading to compare it with the source. Check names, units and values. The checks can miss errors or flag valid text.
 4. Edit the Markdown and press Ctrl+S or ⌘S in the editor. Download the updated ZIP before quitting. Reports retain the initial readings even after edits.
 
@@ -44,7 +44,7 @@ New visitors start in Quick mode. A browser with earlier DocuMind settings start
 - In the Markdown pane, paste a screenshot at the cursor to keep the original image. In the local app, click **Read text**, check the transcription and insert it under the image if needed. The offline HTML editor keeps pictures and exports ZIP files without running OCR.
 - Paste a rectangular range from a spreadsheet, select its rows and click **Make table**. The first row becomes the header. Click a checkbox in the preview to update the task in Markdown.
 - **Download MD** saves the text. **MD + images** downloads the current document and its linked local pictures. Open this ZIP directly to keep editing in DocuMind. For other editors, unzip the file and keep the `assets` folder next to the Markdown. Use the full ZIP for reports and other files in the batch.
-- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.4.0/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
+- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
 
 ## Your first conversion
 
