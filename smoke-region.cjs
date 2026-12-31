@@ -62,7 +62,8 @@ const assert = require("node:assert/strict");
           contentType: "text/event-stream",
           body: "data: " + JSON.stringify(job) + "\n\n",
         });
-      if (path.endsWith("report.json")) return route.fulfill({ json: report });
+      if (path.endsWith("review.json"))
+        return route.fulfill({ json: { report, text: body } });
       if (path.endsWith("document.md")) {
         if (req.method() === "PUT") {
           saved = req.postDataJSON();

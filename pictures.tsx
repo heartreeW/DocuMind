@@ -14,6 +14,11 @@ function store() {
       const req = indexedDB.open("documind-notes", 1);
       req.onupgradeneeded = () => req.result.createObjectStore("pictures");
       req.onsuccess = () => {
+        // Browsers may close a connection under storage pressure. A retry
+        // should open a new connection, not reuse the closed one.
+        req.result.onclose = () => {
+          database = undefined;
+        };
         req.result.onversionchange = () => {
           req.result.close();
           database = undefined;
@@ -35,14 +40,29 @@ export async function pictureStore(
 ) {
   const db = await store();
   return new Promise<Pictures>((ok, fail) => {
-    const tx = db.transaction("pictures", pictures ? "readwrite" : "readonly");
+    let tx: IDBTransaction;
+    try {
+      tx = db.transaction("pictures", pictures ? "readwrite" : "readonly");
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "InvalidStateError")
+        database = undefined;
+      throw err;
+    }
     const bin = tx.objectStore("pictures");
-    for (const related of removeWith) bin.delete(related);
-    const request = pictures
-      ? Object.keys(pictures).length
-        ? bin.put(pictures, key)
-        : bin.delete(key)
-      : bin.get(key);
+    let request: IDBRequest;
+    try {
+      for (const related of removeWith) bin.delete(related);
+      request = pictures
+        ? Object.keys(pictures).length
+          ? bin.put(pictures, key)
+          : bin.delete(key)
+        : bin.get(key);
+    } catch (err) {
+      // Synchronous exceptions don't roll back already queued requests.
+      // Keep all history entries if the final delete cannot be queued.
+      tx.abort();
+      throw err;
+    }
     // A successful request can still be rolled back by IndexedDB, for
     // example on quota failure. Undo only this change to the local index.
     let rollback: (() => void) | undefined;

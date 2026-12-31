@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { AddToLibrary } from "./drafts";
 import {
   RegionReader,
@@ -7,7 +7,13 @@ import {
   PatchUndo,
   type Chart,
 } from "./regionReview";
-import Proofread, { type Finding } from "./proofread";
+import { downloadBlob, safeTitle } from "./portable";
+import Proofread, {
+  type Finding,
+  type Pending,
+  rebaseFindings,
+  mergeEdits,
+} from "./proofread";
 import { importNote, references } from "./pictures";
 import {
   CopyMarkdown,
@@ -83,6 +89,7 @@ type Formula = {
 };
 type Region = [number, number, number, number];
 type Report = {
+  reviewPending?: Pending;
   revision: number;
   includeImages?: boolean;
   images: ImageRecord[];
@@ -189,14 +196,24 @@ export default function Review({
       const res = await fetch(url + "note.zip", { signal: controller.signal });
       if (!res.ok) throw Error();
       const note = await importNote(new File([await res.blob()], "note.zip"));
-      if (!controller.signal.aborted) onNote({ ...note, fromResult: true });
+      if (controller.signal.aborted) return;
+      if (note.text !== md) return P("editConflict");
+      onNote({ ...note, fromResult: true });
     } catch {
       if (!controller.signal.aborted) P("noteFailed");
     } finally {
       copyingNow(false);
     }
   }
-  const dirty = md !== saved;
+  const [proofDraft, setProofDraft] = useState<{
+    text: string;
+    remaining: Pending;
+  }>();
+  const [openProof, expand] = useState(false);
+  const [generation, remount] = useState(0);
+  const [remote, setRemote] = useState<{ text: string; report: Report }>();
+  const alive = useRef(false);
+  const dirty = md !== saved || !!proofDraft;
   useEffect(() => {
     const read = async (path: string) => {
       const res = await fetch(url + path);
@@ -204,12 +221,9 @@ export default function Review({
       return res.text();
     };
     let live = true;
-    Promise.all([
-      read("document.md"),
-      request(url + "report.json"),
-      read("preview/text.txt"),
-    ])
-      .then(([body, r, src]) => {
+    alive.current = true;
+    Promise.all([request(url + "review.json"), read("preview/text.txt")])
+      .then(([{ text: body, report: r }, src]) => {
         if (live) {
           M(body);
           S(body);
@@ -220,6 +234,7 @@ export default function Review({
       .catch(() => P("saveError"));
     return () => {
       live = false;
+      alive.current = false;
     };
   }, [url]);
   const [previous, remember] = useState<string>();
@@ -227,32 +242,90 @@ export default function Review({
     change(v);
     remember(md);
   }
-  function change(v: string) {
+  function change(v: string, decisions: typeof proofDraft | null = proofDraft) {
+    if (saving) return;
     remember(undefined);
     leaving.current?.abort();
     M(v);
-    setDirty(v !== saved);
+    if (v === saved && decisions?.text !== saved) decisions = undefined;
+    setProofDraft(decisions ?? undefined);
+    setDirty(v !== saved || !!decisions);
     P("");
   }
+  function reset(text: string, snapshot: Report) {
+    leaving.current?.abort();
+    M(text);
+    S(text);
+    R(snapshot);
+    remember(undefined);
+    setProofDraft(undefined);
+    setRemote(undefined);
+    remount((n) => n + 1);
+    setDirty(false);
+    P("");
+  }
+  function unresolved(snapshot: Report) {
+    return snapshot.revision ? (snapshot.reviewPending ?? []) : undefined;
+  }
+  function pendingForSave(snapshot: Report) {
+    return rebaseFindings(
+      snapshot.images,
+      proofDraft?.text ?? saved,
+      md,
+      proofDraft?.remaining ?? unresolved(snapshot),
+    );
+  }
   async function save() {
-    if (!dirty || saving || !report) return;
+    if (!dirty || saving || !report || remote) return;
     busy(true);
     try {
+      const reviewPending = pendingForSave(report);
       const { revision } = await request(
         url + "document.md",
         "PUT",
-        JSON.stringify({ text: md, revision: report.revision || 0 }),
+        JSON.stringify({
+          text: md,
+          revision: report.revision || 0,
+          reviewPending,
+        }),
       );
-      R({ ...report, revision });
-      S(md);
-      remember(undefined);
-      setDirty(false);
-      P("");
+      if (alive.current) reset(md, { ...report, revision, reviewPending });
     } catch (e: any) {
-      P(e.message || "saveError");
+      if (e.message === "editConflict") {
+        try {
+          const latest = await request(url + "review.json");
+          if (alive.current) {
+            setRemote(latest);
+            P("");
+          }
+        } catch {
+          P("editConflict");
+        }
+      } else P(e.message || "saveError");
     } finally {
       busy(false);
     }
+  }
+  const merged = useMemo(
+    () => remote && mergeEdits(saved, md, remote.text),
+    [remote, saved, md],
+  );
+  function useMerged() {
+    if (!remote || !report || merged === undefined) return;
+    const local = new Set(pendingForSave(report).map(([id]) => id));
+    const remaining = rebaseFindings(
+      remote.report.images,
+      remote.text,
+      merged,
+      unresolved(remote.report),
+    ).filter(([id]) => local.has(id));
+    const hasProgress =
+      remaining.length !== (remote.report.reviewPending?.length ?? 0);
+    reset(remote.text, { ...remote.report });
+    M(merged);
+    if (hasProgress) setProofDraft({ text: merged, remaining });
+    setDirty(merged !== remote.text || hasProgress);
+    T("源码");
   }
   function linkScroll(a: HTMLElement, b: HTMLElement | null) {
     if (
@@ -306,7 +379,11 @@ export default function Review({
     });
   }
   const preview = (text: string) => (
-    <Preview text={text} url={url} change={saving ? undefined : change} />
+    <Preview
+      text={text}
+      url={url}
+      change={saving ? undefined : (v) => change(v)}
+    />
   );
   if (!report)
     return (
@@ -502,7 +579,11 @@ export default function Review({
           disabled={saving}
         />
         {dirty ? (
-          <button className="primary" disabled={saving} onClick={save}>
+          <button
+            className="primary"
+            disabled={saving || !!remote}
+            onClick={save}
+          >
             <Save />
             {t(saving ? "正在处理…" : "save")}
           </button>
@@ -524,6 +605,51 @@ export default function Review({
         )}
       </div>
       {hasAssets && !dirty && <p className="assetHint">{t("assetsHint")}</p>}
+      {remote && (
+        <section className="reviewConflict" role="alert">
+          <strong>{t("reviewChanged")}</strong>
+          <div className="reviewCompare">
+            <div>
+              {t("myEdits")}
+              <pre>{md}</pre>
+            </div>
+            <div>
+              {t("otherEdits")}
+              <pre>{remote.text}</pre>
+            </div>
+          </div>
+          {merged !== undefined && (
+            <details>
+              <summary>{t("mergedPreview")}</summary>
+              <pre>{merged}</pre>
+            </details>
+          )}
+          <div className="row">
+            {merged !== undefined && (
+              <button className="primary" onClick={useMerged}>
+                {t("mergeDraft")}
+              </button>
+            )}
+            <button
+              onClick={() =>
+                downloadBlob(
+                  safeTitle(name.replace(/\.[^.]+$/, "")) + "-local.md",
+                  new Blob([md], { type: "text/markdown;charset=utf-8" }),
+                )
+              }
+            >
+              {t("downloadMine")}
+            </button>
+            <button
+              onClick={() => {
+                if (confirm(t("discard"))) reset(remote.text, remote.report);
+              }}
+            >
+              {t("loadLatest")}
+            </button>
+          </div>
+        </section>
+      )}
       {problem && <div role="alert">{t(problem)}</div>}
       {images.some((im) => im.localError === "localOcrFailed") && (
         <p className="warn" role="alert">
@@ -536,8 +662,14 @@ export default function Review({
         md={md}
         images={images}
         url={url}
-        change={change}
-        revision={report.revision}
+        key={generation}
+        baseText={saved}
+        change={(v, remaining) =>
+          change(v, remaining ? { text: v, remaining } : null)
+        }
+        pending={unresolved(report)}
+        open={openProof}
+        expand={expand}
         saving={saving}
       />
       <ChartReview {...shared} images={images} />
@@ -608,7 +740,8 @@ export default function Review({
             title={t("resetEdits")}
             disabled={!dirty || saving}
             onClick={() => {
-              if (confirm(t("discard"))) change(saved);
+              if (confirm(t("discard")))
+                reset(remote?.text ?? saved, remote?.report ?? report);
             }}
           >
             <Undo2 />

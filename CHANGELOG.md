@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.7 · build 26
+
+- Save decisions, including **Keep original**, with the conversion. Resume the remaining OCR checks from History while the job is available. Compare changes from another window and preview a merge for independent edits.
+- Avoid two false identifier corrections in the mixed-letter benchmark. Keep ambiguous codes for manual review.
+- Protect the original draft and images if local storage fails. Preserve empty cells, line breaks, quotes and extra fields in text, HTML and Word exports.
+
+保存后可从任务记录继续校对，保留原文也会记下进度。多窗口编辑遇到冲突时可下载自己的版本，互不重叠的修改可预览合并。修复编号误改建议、草稿图片读取失败后可能覆盖原稿和表格导出缺列问题。
+
 ## v0.6.0-dev.6 · build 25
 
 - Keep repeated transactions and incompatible units from being mistaken for repeated headers or continuations. Read wrapped group labels on supported native PDF grids, including Chinese text, blank values and accounting negatives.

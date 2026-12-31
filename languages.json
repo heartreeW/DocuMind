@@ -1682,6 +1682,78 @@
     "Dienst und Speicher prüfen",
     "請檢查服務與磁碟空間"
   ],
+  "reviewChanged": [
+    "其他窗口已保存新版。你的修改仍在这里，请对照后再保存。",
+    "Another window saved a new version. Your edits are still here. Compare before saving.",
+    "別の画面で保存されました。編集中の内容は残っています。保存前に比較してください。",
+    "Une autre fenêtre a enregistré une version. Vos modifications sont ici. Comparez avant d’enregistrer.",
+    "Un’altra finestra ha salvato una versione. Le tue modifiche sono qui. Confronta prima di salvare.",
+    "Ein anderes Fenster hat gespeichert. Ihre Änderungen sind noch hier. Vergleichen Sie beide Fassungen vor dem Speichern.",
+    "其他視窗已儲存新版。你的修改仍在這裡，請比對後再儲存。"
+  ],
+  "myEdits": [
+    "我的修改",
+    "My edits",
+    "編集中の内容",
+    "Mes modifications",
+    "Le mie modifiche",
+    "Meine Änderungen",
+    "我的修改"
+  ],
+  "otherEdits": [
+    "其他窗口保存的版本",
+    "Saved in the other window",
+    "別の画面の保存内容",
+    "Version enregistrée ailleurs",
+    "Versione salvata altrove",
+    "Im anderen Fenster gespeichert",
+    "其他視窗儲存的版本"
+  ],
+  "mergedPreview": [
+    "预览合并结果",
+    "Preview merge",
+    "統合結果のプレビュー",
+    "Aperçu de la fusion",
+    "Anteprima unione",
+    "Zusammenführung ansehen",
+    "預覽合併結果"
+  ],
+  "mergeDraft": [
+    "合并到编辑器",
+    "Merge into editor",
+    "エディターで統合",
+    "Fusionner dans l’éditeur",
+    "Unisci nell’editor",
+    "Im Editor zusammenführen",
+    "合併到編輯器"
+  ],
+  "downloadMine": [
+    "下载我的 Markdown",
+    "Download my Markdown",
+    "自分の Markdown を保存",
+    "Télécharger mon Markdown",
+    "Scarica il mio Markdown",
+    "Mein Markdown herunterladen",
+    "下載我的 Markdown"
+  ],
+  "loadLatest": [
+    "放弃我的修改，载入新版",
+    "Discard my edits and load saved version",
+    "変更を破棄して保存版を開く",
+    "Abandonner mes modifications et ouvrir la version enregistrée",
+    "Scarta le mie modifiche e apri la versione salvata",
+    "Meine Änderungen verwerfen und gespeicherte Version laden",
+    "放棄我的修改，載入新版"
+  ],
+  "draftReadCopy": [
+    "有些图片无法读取。要用可读取的内容打开独立副本吗？原草稿会保留。也可以取消，稍后重试。",
+    "Some images could not be loaded. Open a separate copy with the available content? The original draft will stay intact. Cancel to try again later.",
+    "一部の画像を読み込めませんでした。読み込めた内容だけで別のコピーを開きますか？ 元の下書きは保持されます。キャンセルすると後で再試行できます。",
+    "Certaines images sont illisibles. Ouvrir une copie avec le contenu disponible ? Le brouillon d’origine sera conservé. Annulez pour réessayer plus tard.",
+    "Impossibile caricare alcune immagini. Aprire una copia con i contenuti disponibili? La bozza originale rimarrà intatta. Annulla per riprovare più tardi.",
+    "Einige Bilder konnten nicht geladen werden. Eine Kopie mit den verfügbaren Inhalten öffnen? Der ursprüngliche Entwurf bleibt erhalten. Wählen Sie „Abbrechen“, um es später erneut zu versuchen.",
+    "有些圖片無法讀取。要用可讀取的內容開啟獨立副本嗎？原草稿會保留。也可以取消，稍後再試。"
+  ],
   "editConflict": [
     "其他窗口已保存新版本，请复制修改后刷新",
     "Newer version saved elsewhere. Copy edits before reloading.",

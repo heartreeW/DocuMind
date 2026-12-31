@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pymupdf as pdf
 from PIL import Image, ImageDraw
 
+from fidelity import OcrMarks, review_fragments
 from provider import code_evidence, rapid_text, recognize, single_line, spaced_line
 
 
@@ -89,6 +90,26 @@ class SpacingTests(unittest.TestCase):
         image, quad = self.identifier("Bo0k410")
         read.return_value = "Book410"
         self.assertIsNone(code_evidence(image, quad, "Bo0k410"))
+        read.assert_not_called()
+
+    def test_ambiguous_identifier_suffix_is_warned_but_never_replaced(self):
+        for word in ("OrderI0l", "Shipl0I", "ReceiptI0I"):
+            marks = OcrMarks()
+            body = f"Check {word}"
+            checks = review_fragments(body)
+            self.assertEqual(marks.resolve(marks.mark(body, checks)), body)
+            self.assertEqual(
+                checks, [{"text": word, "reason": "ambiguousCode", "offsets": [6]}]
+            )
+        self.assertFalse(review_fragments("Order101 0101 Robot1 Foo001"))
+
+    @patch("provider.reread_strip")
+    def test_conflicting_printed_digit_blocks_a_false_second_read(self, read):
+        for word in ("Reportl01", "Invoicel01", "Ticketl011"):
+            with self.subTest(word=word):
+                image, quad = self.identifier(word)
+                read.return_value = word.replace("l0", "10")
+                self.assertIsNone(code_evidence(image, quad, word))
         read.assert_not_called()
 
     @patch("provider.windows_ocr")

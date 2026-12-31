@@ -21,23 +21,37 @@ export type Finding = {
   region?: [number, number, number, number];
   rect?: [number, number, number, number];
 };
-type Occurrence = Finding & { path: string; at: number; alt: boolean };
+type Occurrence = Finding & {
+  path: string;
+  origin: number;
+  at: number;
+  alt: boolean;
+};
 type Options = {
   request: (a: string, b?: string, c?: BodyInit) => Promise<any>;
   url: string;
   t: (key: string) => string;
   md: string;
-  revision: number;
+  baseText: string;
+  pending?: Pending;
+  open: boolean;
+  expand: (open: boolean) => void;
   saving: boolean;
   images: { path: string; checks?: Finding[] }[];
-  change: (v: string) => void;
+  change: (v: string, pending?: Pending) => void;
 };
 
-export function collectFindings(images: Options["images"], text: string) {
+export function collectFindings(
+  images: Options["images"],
+  text: string,
+  pending?: Pending,
+) {
+  const positions = pending && new Map(pending);
   const result: Occurrence[] = [];
   for (const { path, checks } of images) {
     for (const finding of checks || []) {
-      for (const at of finding.offsets || []) {
+      for (const origin of finding.offsets || []) {
+        const at = positions ? (positions.get(origin) ?? -1) : origin;
         if (
           !Number.isSafeInteger(at) ||
           at < 0 ||
@@ -67,6 +81,7 @@ export function collectFindings(images: Options["images"], text: string) {
         result.push({
           ...finding,
           path,
+          origin,
           at,
           alt:
             line.startsWith("![") &&
@@ -104,6 +119,96 @@ export function patchFindings(
   }
   out.push(text.slice(cursor));
   return out.join("");
+}
+
+export type Pending = [number, number][];
+export function remainingFindings(
+  text: string,
+  items: Occurrence[],
+  values: Map<number, string>,
+) {
+  const pending: Pending = [];
+  let shift = 0;
+  for (const { at, origin, text: word, reason } of items) {
+    const value = values.get(at);
+    if (value === undefined) pending.push([origin, at + shift]);
+    else {
+      shift += value.length - word.length;
+      if (reason === "duplicateLine" && value === "")
+        shift -= text.endsWith("  \n", at) ? 3 : 1;
+    }
+  }
+  return pending;
+}
+
+// Compare complete lines from both ends independently. If a row is
+// repeated on either side of an insertion, include both possible locations
+// in the changed span. Do not guess which of the identical rows survived.
+function editSpan(base: string, next: string) {
+  const n = Math.min(base.length, next.length);
+  let left = 0,
+    right = 0;
+  while (left < n && base[left] === next[left]) left++;
+  while (
+    right < n &&
+    base[base.length - 1 - right] === next[next.length - 1 - right]
+  )
+    right++;
+  const prefix = Math.min(left, n - right);
+  const start = prefix ? base.lastIndexOf("\n", prefix - 1) + 1 : 0;
+  const suffix = Math.min(right, n - left);
+  const newline = base.indexOf("\n", base.length - suffix);
+  const boundary = (s: string) =>
+    s.length === suffix || s[s.length - suffix - 1] === "\n";
+  const end =
+    boundary(base) && boundary(next)
+      ? base.length - suffix
+      : newline < 0
+        ? base.length
+        : newline + 1;
+  return {
+    start,
+    end,
+    insert: next.slice(start, end + next.length - base.length),
+  };
+}
+
+export function mergeEdits(base: string, mine: string, latest: string) {
+  if (mine === latest || base === mine) return latest;
+  if (base === latest) return mine;
+  const [a, b] = [editSpan(base, mine), editSpan(base, latest)].sort(
+    (a, b) => a.start - b.start,
+  );
+  if (a.end > b.start || a.start === b.start) return;
+  return (
+    base.slice(0, a.start) +
+    a.insert +
+    base.slice(a.end, b.start) +
+    b.insert +
+    base.slice(b.end)
+  );
+}
+
+export function rebaseFindings(
+  images: Options["images"],
+  base: string,
+  next: string,
+  pending?: Pending,
+) {
+  const items = collectFindings(images, base, pending);
+  if (base === next || !items.length)
+    return remainingFindings(base, items, new Map());
+  const { start, end } = editSpan(base, next);
+  const moved: Pending = [];
+  for (const { at, origin, text } of items) {
+    if (at + text.length <= start) moved.push([origin, at]);
+    else if (at >= end) moved.push([origin, at + next.length - base.length]);
+  }
+  return remainingFindings(
+    next,
+    collectFindings(images, next, moved),
+    new Map(),
+  );
 }
 
 // Remount for each finding. A delayed local response must not cross to
@@ -189,20 +294,23 @@ export default function Proofread({
   url,
   t,
   md,
+  baseText,
   images,
   change,
-  revision,
+  pending,
+  open,
+  expand,
   saving,
 }: Options) {
   // The quality report records the initial conversion. Hide stale suggestions
   // after free-form edits, and re-enable them if those edits are undone.
   const [base] = useState(() => ({
-    text: md,
-    items: revision ? [] : collectFindings(images, md),
+    text: baseText,
+    items: collectFindings(images, baseText, pending),
   }));
   const { items, text } = base;
   const [index, move] = useState(0);
-  const [open, expand] = useState(false);
+
   const [values, setValues] = useState(new Map<number, string>());
   const [input, setInput] = useState<string>();
   const rendered = useMemo(
@@ -239,7 +347,10 @@ export default function Proofread({
     const next = new Map(values);
     if (value === undefined) next.delete(at);
     else next.set(at, value);
-    change(patchFindings(text, items, next));
+    change(
+      patchFindings(text, items, next),
+      next.size ? remainingFindings(text, items, next) : undefined,
+    );
     setValues(next);
     setInput(undefined);
     if (value !== undefined && next.size < items.length) {

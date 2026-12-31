@@ -52,7 +52,9 @@ function keys() {
   return Object.keys(localStorage).filter((k) => k.startsWith(prefix));
 }
 function read(key: string): Draft | null {
-  const value = localStorage.getItem(key);
+  return parseDraft(localStorage.getItem(key));
+}
+function parseDraft(value: string | null): Draft | null {
   if (!value) return null;
   let d;
   try {
@@ -387,6 +389,14 @@ export function DraftShelf({
   const [changed, setChanged] = useState(false);
   const option = usePreference();
   const details = useRef<HTMLDetailsElement>(null);
+  // A slow picture read must never replace the note chosen afterwards.
+  const opening = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      opening.current++;
+    },
+    [],
+  );
   const expandAfterRestore = useRef(false);
   useLayoutEffect(() => {
     // The first restore creates the shelf. Wait for React to mount it.
@@ -476,7 +486,9 @@ export function DraftShelf({
         notify();
         status({ key: "restoreDone", count: copies.length });
       } else if (kind === "folder") {
-        open(await openFolder());
+        const request = ++opening.current;
+        const note = await openFolder();
+        if (request === opening.current) open(note);
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
@@ -600,6 +612,7 @@ export function DraftShelf({
               <div key={item.key} className="draftRow">
                 <button
                   onClick={async () => {
+                    const request = ++opening.current;
                     try {
                       const d = read(item.key);
                       if (!d) return notify();
@@ -609,24 +622,30 @@ export function DraftShelf({
                             () => ({}) as Pictures,
                           )
                         : {};
+                      if (request !== opening.current || !details.current?.open)
+                        return;
                       if (read(item.key)?.revision !== d.revision) {
                         setChanged(true);
                         return notify();
                       }
-                      if (details.current) details.current.open = false;
-                      if (
-                        d.paths?.some(
-                          (path) => !(pictures[path] instanceof Blob),
-                        )
-                      )
-                        fail(true);
+                      // Saving an incomplete set under the same key would
+                      // overwrite recoverable blobs after a transient error.
+                      const partial = d.paths?.some(
+                        (path) => !(pictures[path] instanceof Blob),
+                      );
+                      if (partial && !confirm(t("draftReadCopy"))) return;
+                      details.current.open = false;
                       open({
                         pictures,
-                        name: d.name,
+                        name: partial
+                          ? item.name + " · " + t("restoredNote")
+                          : d.name,
                         text: d.text,
                         match:
                           item.revision === d.revision ? item.match : undefined,
-                        draft: { key: item.key, revision: d.revision },
+                        draft: partial
+                          ? undefined
+                          : { key: item.key, revision: d.revision },
                       });
                     } catch {
                       fail(true);
@@ -765,24 +784,27 @@ export function useDraft(
       const key = current && !fork ? current.key : prefix + crypto.randomUUID();
       const revision = crypto.randomUUID();
       if (!text && !name && !current) {
+        retry.current = false;
+        update("");
         setDirty(false);
         return;
       }
       const linked = linkedPictures(all, text);
       const paths = Object.keys(linked);
-      const value = JSON.stringify({
-        name,
-        text,
-        time: Date.now(),
-        revision,
-        paths,
-        starred: existing?.starred || undefined,
-        category: existing?.category,
-        versions: fork ? undefined : existing?.versions,
-      });
-      function writeIndex() {
+      function writeIndex(metadata = existing) {
+        const value = JSON.stringify({
+          name,
+          text,
+          time: Date.now(),
+          revision,
+          paths,
+          starred: metadata?.starred || undefined,
+          category: metadata?.category,
+          versions: fork ? undefined : metadata?.versions,
+        });
         localStorage.setItem(key, value);
         ref.current = { key, revision };
+        return value;
       }
       if (
         retry.current ||
@@ -795,20 +817,38 @@ export function useDraft(
         update("正在处理…");
         // Publish changed links only when the corresponding blob write succeeds.
         // Never roll back a newer save or a different tab's edit.
-        const before = localStorage.getItem(key);
         pictureStore(key, linked, () => {
+          if (pending.current !== seq || !enabled()) return false;
+          const before = localStorage.getItem(key);
+          const latest = parseDraft(before);
           if (
-            pending.current !== seq ||
-            localStorage.getItem(key) !== before ||
-            !enabled()
+            current && !fork
+              ? latest?.revision !== current.revision
+              : before !== null
           )
             return false;
-          writeIndex();
+          const value = writeIndex(latest || existing);
           return () => {
-            if (localStorage.getItem(key) !== value) return;
+            const raw = localStorage.getItem(key);
+            const now = parseDraft(raw);
+            if (now?.revision !== revision) return;
             if (before === null) localStorage.removeItem(key);
-            else localStorage.setItem(key, before);
+            else if (raw === value) localStorage.setItem(key, before);
+            else {
+              // A star, category or version change can share our revision.
+              // Keep those edits while restoring the previous text and paths.
+              localStorage.setItem(
+                key,
+                JSON.stringify({
+                  ...latest,
+                  starred: now.starred,
+                  category: now.category,
+                  versions: now.versions,
+                }),
+              );
+            }
             if (ref.current?.revision === revision) ref.current = current;
+            notify();
           };
         })
           .then(() => {
@@ -820,6 +860,9 @@ export function useDraft(
           })
           .catch(() => {
             if (pending.current === seq) {
+              // After rollback the old links are authoritative again. Undo
+              // can return to plain text even when IndexedDB stays unavailable.
+              retry.current = ref.current?.revision === revision;
               update("draftFail");
               setDirty(true);
             }
@@ -924,6 +967,7 @@ export function useDraft(
   }
   function versions(t: Translate) {
     const record = ref.current;
+    const edit = pending.current;
     if (!record) return null;
     return (
       <Versions
@@ -944,6 +988,7 @@ export function useDraft(
           });
           notify();
           if (
+            pending.current === edit &&
             ref.current === record &&
             read(record.key)?.revision === record.revision
           )

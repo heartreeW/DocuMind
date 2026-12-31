@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import type { Parents } from "mdast";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {
@@ -12,16 +13,57 @@ import {
 } from "./portable";
 import { wordFile } from "./wordFile";
 
+// GFM normally truncates rows to the width of the alignment row. Keep
+// surplus values in unnamed columns before converting the tree to HTML.
+function exportTables() {
+  return (tree: Parents) => {
+    let extraCells = 0;
+    function visit(parent: Parents, inside = false) {
+      const inCell = inside || parent.type === "tableCell";
+      if (parent.type === "table" && parent.align) {
+        const width = parent.children.reduce(
+          (max, row) => Math.max(max, row.children.length),
+          parent.align.length,
+        );
+        // One ragged row must not expand a long document without bound.
+        extraCells += (width - parent.align.length) * parent.children.length;
+        if (extraCells > 100_000) throw Error("size");
+        while (parent.align.length < width) parent.align.push(null);
+      }
+      for (const [i, child] of parent.children.entries()) {
+        if ("children" in child) {
+          visit(child, inCell);
+        } else if (
+          inCell &&
+          child.type === "html" &&
+          /^<br\s*\/?>$/i.test(child.value)
+        ) {
+          // Only a bare break, never arbitrary HTML or literal code.
+          parent.children[i] = { type: "break" };
+        }
+      }
+    }
+    visit(tree);
+  };
+}
+
 // Render a fresh document rather than serializing the live editor. Only the
 // user's Markdown belongs in exports, never OCR buttons, history or draft UI.
 function render(md: string) {
   const mount = document.createElement("div");
-  const root = createRoot(mount);
+  // If rendering fails, report it to the export menu. Downloading an empty
+  // document in that case would make a failed conversion look successful.
+  let failure: unknown;
+  const root = createRoot(mount, {
+    onUncaughtError(error) {
+      failure = error;
+    },
+  });
   try {
     flushSync(() =>
       root.render(
         <Markdown
-          remarkPlugins={[gfm]}
+          remarkPlugins={[gfm, exportTables]}
           components={{
             img: ({ src, alt }) => {
               const path = src?.replace(/^\.\//, "");
@@ -47,9 +89,17 @@ function render(md: string) {
         </Markdown>,
       ),
     );
+    if (failure) throw failure;
+    const page = mount.cloneNode(true) as HTMLDivElement;
+    // The Markdown renderer adds a formatting newline after each hard
+    // break. Word and text exports would otherwise emit two breaks.
+    for (const br of page.querySelectorAll("br")) {
+      const next = br.nextSibling;
+      if (next instanceof Text && next.data.startsWith("\n"))
+        next.deleteData(0, 1);
+    }
     // React Markdown emits raw HTML as escaped top-level text. Preserve it
     // when exporting by blocks, without ever interpreting it as markup.
-    const page = mount.cloneNode(true) as HTMLDivElement;
     for (const node of Array.from(page.childNodes)) {
       if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim())
         continue;
@@ -65,6 +115,7 @@ function render(md: string) {
 
 function plain(node: Node): string {
   if (!(node instanceof HTMLElement)) return node.textContent || "";
+  if (node.dataset.picture) return node.textContent || node.dataset.picture;
   const content = () => Array.from(node.childNodes, plain).join("");
   switch (node.tagName) {
     case "BR":
@@ -78,8 +129,19 @@ function plain(node: Node): string {
         ? label + " (" + href + ")"
         : label;
     }
-    case "TR":
-      return Array.from(node.children, plain).join("\t");
+    case "TABLE":
+      // React removes formatting whitespace between rows. Preserve each
+      // cell, including leading/trailing holes, as a tab-separated field.
+      return Array.from((node as HTMLTableElement).rows, (row) =>
+        Array.from(row.cells, (cell) => {
+          const value = plain(cell);
+          return /["\t\n\r]/.test(value)
+            ? '"' + value.replaceAll('"', '""') + '"'
+            : value;
+        }).join("\t"),
+      ).join("\n");
+    case "BLOCKQUOTE":
+      return content().replace(/^\n|\n$/g, "");
     case "UL":
     case "OL":
       return Array.from(node.children, (li, i) => {
@@ -89,7 +151,8 @@ function plain(node: Node): string {
             : li.classList.contains("task-list-item")
               ? ""
               : "• ";
-        return marker + plain(li).trim().replace(/\n/g, "\n  ");
+        const body = plain(li).replace(/^\n|\n$/g, "");
+        return marker + body.replace(/\n/g, "\n  ");
       }).join("\n");
     case "DIV":
       return Array.from(node.children, plain).join("\n\n");
@@ -103,7 +166,7 @@ const printStyles = `
 .documentPage :is(h1,h2,h3,h4,h5,h6) {break-after:avoid;line-height:1.28;font-weight:700;margin:1.25em 0 .5em}
 .documentPage h1 {font-size:2em}
 .documentPage > :first-child {margin-top:0}
-.documentPage .task-list-item {list-style:none}
+.documentPage ul > .task-list-item {list-style:none}
 .documentPage strong {font-weight:bold}
 .documentPage h2 {font-size:1.5em}
 .documentPage h3 {font-size:1.2em}
@@ -146,7 +209,10 @@ async function materialize(page: HTMLElement, local?: Pictures, url?: string) {
         if (!res.ok) throw Error("asset");
         blob = await res.blob();
       }
-      if (!blob) continue;
+      if (!blob) {
+        if (!slot.textContent) slot.textContent = path;
+        continue;
+      }
       if (!/^image\/(?:png|jpe?g|webp|gif|bmp|tiff)$/.test(blob.type))
         throw Error("image");
       pictures[path] = blob;

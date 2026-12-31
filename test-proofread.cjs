@@ -122,3 +122,46 @@ assert.equal(
 console.log(
   "OCR review verified for adjacent duplicates, undo, stale offsets and non-BMP text.",
 );
+
+const { remainingFindings, rebaseFindings, mergeEdits } = lib.exports;
+const choices = new Map([
+  [second, ""],
+  [third, line],
+]);
+const updated = patchFindings(original, findings, choices);
+const pending = remainingFindings(original, findings, choices);
+assert.deepEqual(pending, [[year, updated.indexOf("2O2S")]]);
+assert.deepEqual(
+  collectFindings(images, updated, pending).map((i) => i.origin),
+  [year],
+);
+assert.deepEqual(
+  rebaseFindings(images, updated, "🎯 new\n" + updated, pending),
+  [[year, updated.indexOf("2O2S") + 7]],
+);
+assert.deepEqual(rebaseFindings(images, updated, updated + "!", pending), []);
+assert.deepEqual(rebaseFindings(images, updated, updated, []), []);
+assert.deepEqual(
+  rebaseFindings(images, updated, updated + "\n2O2S年", pending),
+  [],
+);
+const three = "one\ntwo\nthree";
+assert.equal(
+  mergeEdits(three, "ONE\ntwo\nthree", "one\ntwo\nTHREE"),
+  "ONE\ntwo\nTHREE",
+);
+assert.equal(mergeEdits(three, "ONE\ntwo\nthree", "1\ntwo\nthree"), undefined);
+assert.equal(mergeEdits(three, three, "new"), "new");
+assert.equal(mergeEdits(three, "new", "new"), "new");
+assert.equal(mergeEdits("a\na\nb", "a\nb", "X\na\nb"), undefined);
+console.log(
+  "Review progress, conservative rebasing and explicit merge verified.",
+);
+const movedImages = [
+  {
+    path: "1.png",
+    checks: [{ text: "Al", reason: "ambiguousLetter", offsets: [0] }],
+  },
+];
+assert.deepEqual(rebaseFindings(movedImages, "Al", "Header\nAl"), [[0, 7]]);
+assert.deepEqual(rebaseFindings(movedImages, "Al", "Al\nAl"), []);

@@ -132,10 +132,18 @@ export async function wordFile(page: HTMLElement, pictures: Pictures) {
   }
   function block(el: Element, depth = 0): string {
     if (el instanceof HTMLTableElement) return table(el);
-    if (["DIV", "SECTION", "BLOCKQUOTE"].includes(el.tagName))
-      return Array.from(el.children, (n) =>
-        block(n, depth + Number(el.tagName === "BLOCKQUOTE")),
-      ).join("");
+    if (["DIV", "SECTION", "BLOCKQUOTE"].includes(el.tagName)) {
+      const indent = depth + Number(el.tagName === "BLOCKQUOTE");
+      return Array.from(el.childNodes, (n) => {
+        if (n instanceof Element) return block(n, indent);
+        // Escaped HTML in a quote can be a direct text child. Keep it as
+        // literal text while ignoring the renderer's whitespace separators.
+        if (!(n instanceof Text) || !n.data.trim()) return "";
+        const p = document.createElement("p");
+        p.textContent = n.data.replace(/^\n|\n$/g, "");
+        return block(p, indent);
+      }).join("");
+    }
     if (["UL", "OL"].includes(el.tagName))
       return Array.from(el.children, (li, i) => {
         const marker =

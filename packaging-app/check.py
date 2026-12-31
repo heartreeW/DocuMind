@@ -198,9 +198,18 @@ try:
             "text": '已核对 52347\n\n![原图](<./assets/1.png> "票据")',
             "revision": 0,
         }
+        snapshot = url + "/1/review.json"
+        original = c.get(snapshot).raise_for_status().json()
+        assert original["text"].encode() == markdown
+        assert original["report"]["revision"] == 0
+        edit["reviewPending"] = []
         doc = url + "/1/document.md"
         assert c.put(doc, json=edit).raise_for_status().json()["revision"] == 1
         assert c.put(doc, json=edit).status_code == 409
+        saved = c.get(snapshot).raise_for_status().json()
+        assert saved["text"] == edit["text"]
+        assert saved["report"] == dict(original["report"], revision=1, reviewPending=[])
+        print("Review snapshot and stale revision protection verified.")
         with zipfile.ZipFile(io.BytesIO(c.get(url + "/1/note.zip").content)) as note:
             assert note.read("文字.md").decode() == edit["text"]
             assert note.read("assets/1.png") == buf.getvalue()

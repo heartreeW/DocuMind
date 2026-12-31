@@ -202,7 +202,15 @@ def review_fragments(text, layout=None):
         for word in _TERM.findall(line):
             if word in {"Al", "A1"} or re.search(r"[a-z][l1]t[A-Z]", word):
                 fragments[word] = "ambiguousLetter"
-            elif word.isalnum() and _MIXED_CODE.search(word) and word not in fragments:
+            elif (
+                word.isalnum()
+                and word not in fragments
+                and (
+                    _MIXED_CODE.search(word)
+                    # Multiple lookalikes have no unique proposed replacement.
+                    or re.fullmatch(r"[A-Za-z]{2,40}[lI]0[lI]", word)
+                )
+            ):
                 fragments[word] = "ambiguousCode"
         for match in _MISSING.finditer(line):
             fragments[match[0]] = "missingGlyph"

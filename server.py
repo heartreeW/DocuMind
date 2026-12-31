@@ -351,12 +351,7 @@ def pack(folder, items, overrides=None):
             raise
 
 
-@app.put("/api/jobs/{j}/{number}/document.md")
-async def edit_document(j: str, number: int, req: Request):
-    data = await req.json()
-    text = data.get("text")
-    if not isinstance(text, str) or len(text.encode()) > 10 * MB:
-        raise HTTPException(400, "saveError")
+def review_files(j, number):
     job = get(j)
     if (
         not job["done"]
@@ -367,9 +362,77 @@ async def edit_document(j: str, number: int, req: Request):
     folder = root / j
     out = folder / "export" / str(number)
     report = json.loads((out / "report.json").read_text(encoding="utf8"))
-    if data.get("revision") != report.get("revision", 0):
+    return job, out, report
+
+
+@app.get("/api/jobs/{j}/{number}/review.json")
+async def review_snapshot(j: str, number: int):
+    # Like the commit below, do not yield between reads. A concurrent save
+    # must never pair old Markdown with a newer revision.
+    _, out, report = review_files(j, number)
+    return {"text": (out / "document.md").read_text(encoding="utf8"), "report": report}
+
+
+def validate_pending(report, text, pending):
+    """Only keep unresolved original spans, in source order, in UTF-16 units."""
+    if not isinstance(pending, list) or len(pending) > 5000:
+        raise HTTPException(400, "saveError")
+    if not pending:
+        return
+    words = {
+        offset: check["text"].encode("utf-16-le")
+        for image in report.get("images", [])
+        for check in image.get("checks", [])
+        for offset in check.get("offsets", [])
+    }
+    allowed = (
+        {origin for origin, _ in report.get("reviewPending", [])}
+        if report.get("revision")
+        else words.keys()
+    )
+    body = text.encode("utf-16-le")
+    prev, end = -1, 0
+    for pair in pending:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or any(type(i) is not int for i in pair)
+        ):
+            raise HTTPException(400, "saveError")
+        origin, at = pair
+        word = words.get(origin)
+        if (
+            origin <= prev
+            or origin not in allowed
+            or not word
+            or at < end
+            or not body.startswith(word, 2 * at)
+        ):
+            raise HTTPException(400, "saveError")
+        prev, end = origin, at + len(word) // 2
+
+
+@app.put("/api/jobs/{j}/{number}/document.md")
+async def edit_document(j: str, number: int, req: Request):
+    try:
+        data = await req.json()
+        text = data.get("text") if isinstance(data, dict) else None
+        if not isinstance(text, str) or len(text.encode()) > 10 * MB:
+            raise ValueError
+    except ValueError:
+        raise HTTPException(400, "saveError") from None
+    job, out, report = review_files(j, number)
+    folder = root / j
+    revision = data.get("revision")
+    if type(revision) is not int or revision != report.get("revision", 0):
         raise HTTPException(409, "editConflict")
-    report["revision"] += 1
+    if "reviewPending" in data:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        validate_pending(report, text, data["reviewPending"])
+        report["reviewPending"] = data["reviewPending"]
+    else:
+        report.pop("reviewPending", None)
+    report["revision"] = revision + 1
     items = [i.copy() for i in job["items"]]
     items[number - 1]["revision"] = report["revision"]
     try:

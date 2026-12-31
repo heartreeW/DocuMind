@@ -74,3 +74,9 @@ Use **Desktop installers → Run workflow** on main for both platforms. A main c
 Run `node smoke-preserve.cjs` for mixed clipboard content, undo, selection and ZIP preservation. With Chrome and Playwright Core available, `python test-restart-service.py` launches temporary local services to verify explicit pause, interruption, recovery and cleanup. Supply a packaged server executable as the first argument to repeat the test on that build. Ordinary tests use fake credentials. The native credential check runs only on disposable GitHub-hosted Mac and Windows runners using random, nonfunctional values.
 
 Run `python check_scan_tables.py` for synthetic screenshots, compressed images and scanned PDFs. With a running test server, use `python check_scan_tables.py --port 8766` and `node smoke-scan-tables.cjs` with `DOCUMIND_PORT` set to the same port. Set `DOCUMIND_PYTHON` to the project interpreter. Installed package checks enforce layout and preservation on each platform and report OCR differences separately. The default standalone command also requires exact text matches.
+
+### Review and export regression checks
+
+Run `python check_identifiers.py --json > identifiers.json` with RapidOCR 1.4.4 to record 180 synthetic cases. Compare another build with `python check_identifiers.py --baseline identifiers.json`. Inspect false warnings separately from wrong suggestions.
+
+With a disposable local server, Chrome, Playwright Core and the project interpreter set in `DOCUMIND_PYTHON`, run `node smoke-review-save.cjs` to check two-window editing, History and the final archive. Run `node smoke-draft-save.cjs --offline` after building the offline editor. Run `node smoke-export-tables.cjs` to inspect real downloads without a server.

@@ -365,6 +365,11 @@ def code_evidence(image, quad, line):
         return None
     if _matches_glyph(crop, line, index, char):
         return "matchingGlyph"
+    # Keep an ambiguous digit out of the suggestion field if the same
+    # identifier already supplies an incompatible printed example of it.
+    # A second OCR pass can confidently repeat a language-model mistake.
+    if char.isdigit() and char in line:
+        return None
     proposed = line[:index] + char + line[index + 1 :]
     if reread_strip(image, bounds, proposed):
         return "repeatReading"

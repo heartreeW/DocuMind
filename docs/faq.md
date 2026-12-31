@@ -30,7 +30,11 @@ Use the folder menu next to a draft to create or choose a category. Moving the l
 
 In the source preview, **Review OCR text** walks through each occurrence. An image description and a matching heading can have separate entries. Check the highlighted text against the picture. A name such as “Al” may be correct. **Keep original** leaves it alone. **Change this occurrence** uses the text in the box, which you can edit. Use the arrows to go back and undo an individual decision. Save your changes before downloading.
 
-The guide uses positions from the initial conversion and covers up to 5,000 occurrences. Free-form edits or reopening a saved revision may hide the guide when those positions are no longer reliable. The quality report retains the initial readings. If local OCR fails, restart DocuMind and use the image recognition test. An empty reading means the engine ran but found no text.
+The guide covers up to 5,000 occurrences. **Save and update ZIP** also records decisions to keep the original. Reopen the job from History while the local service is running to resume. A free-form edit temporarily hides the guide. Saving retains checks on unchanged lines before and after the edited area if they still match. Checks inside an ambiguous or changed area may disappear. Download the document before closing the service.
+
+When a second window has saved changes, compare both texts and download your Markdown before discarding edits. For separate changes, preview the merge, open it in the editor, then save. Overlapping edits require manual comparison. The Markdown download contains text only. Keep a ZIP for images.
+
+The quality report retains the initial readings. If local OCR fails, restart DocuMind and use the image recognition test. An empty reading means the engine ran but found no text.
 
 ### Why do some PDF images appear together?
 

@@ -70,6 +70,9 @@ const assert = require("node:assert/strict");
     );
     await $(".language").selectOption("0");
     const pic = await $(".quickWrite").screenshot();
+    await p.route("**/api/history", (route) =>
+      route.fulfill({ json: [{ ...job, id: "proof" }] }),
+    );
     await p.route("**/api/jobs**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/jobs") return route.fulfill({ json: { id: "proof" } });
@@ -90,11 +93,14 @@ const assert = require("node:assert/strict");
           },
         });
       }
-      if (path.endsWith("report.json")) return route.fulfill({ json: report });
+      if (path.endsWith("review.json"))
+        return route.fulfill({ json: { report, text: saved?.text ?? body } });
       if (path.endsWith("document.md")) {
         if (route.request().method() === "PUT") {
           saved = route.request().postDataJSON();
-          return route.fulfill({ json: { revision: 1 } });
+          assert.equal(saved.revision, report.revision);
+          report.reviewPending = saved.reviewPending;
+          return route.fulfill({ json: { revision: ++report.revision } });
         }
         return route.fulfill({ body });
       }
@@ -130,6 +136,17 @@ const assert = require("node:assert/strict");
     await btn("保留原文").click();
     assert.equal(await input.inputValue(), "100.5%");
     assert.equal(read, null);
+    // Keeping the original is a decision even though no characters changed.
+    await btn("保存并更新 ZIP").click();
+    await $(".review a[download]").first().waitFor();
+    assert.equal(saved.text, body);
+    assert.equal(saved.reviewPending.length, 3);
+    assert.equal(saved.reviewPending[0][0], body.indexOf("1O0"));
+    await p.locator("nav").getByRole("button", { name: "任务记录" }).click();
+    await $(".file button").filter({ hasText: file }).click();
+    await btn("校对图片文字").click();
+    await btn("编辑").click();
+    assert.equal(await input.inputValue(), "100.5%");
     const crop = $(".proofSource .tableCrop");
     await crop.locator("img").waitFor();
     await btn("查看整页").click();
@@ -181,7 +198,7 @@ const assert = require("node:assert/strict");
     await $(".proof").waitFor();
     await btn("保存并更新 ZIP").click();
     await $(".review a[download]").first().waitFor();
-    assert.deepEqual(saved, { text: expected, revision: 0 });
+    assert.deepEqual(saved, { text: expected, revision: 1, reviewPending: [] });
     assert.deepEqual(errors, []);
     console.log(
       "OCR review passed: native text, repeated words, custom correction, undo, keep, reset, edit and save.",
