@@ -11,8 +11,8 @@ const assert = require("node:assert/strict");
     p.on("dialog", (d) => d.accept());
     const $ = (s) => p.locator(s);
     const btn = (name) => p.getByRole("button", { name, exact: true });
-    const native = "🎯 Al is a name.\n\n";
-    const body = native + "Al 1O0.5%\n\nAl Ro0m302";
+    const native = "🎯 Al is a name. Office401\n\n";
+    const body = native + "Al 1O0.5%\n\nAl Ro0m302\nOffice401";
     const file = "example.pdf";
     const job = {
       done: true,
@@ -51,6 +51,12 @@ const assert = require("node:assert/strict");
             text: "Ro0m302",
             reason: "ambiguousCode",
             offsets: [body.indexOf("Ro0m302")],
+          },
+          {
+            text: "Office401",
+            reason: "missingSpace",
+            evidence: "wordGap",
+            offsets: [body.lastIndexOf("Office401")],
           },
         ],
       },
@@ -125,7 +131,7 @@ const assert = require("node:assert/strict");
     await btn("仅修改此处").click();
     assert.equal(
       await area.inputValue(),
-      native + "Custom 1O0.5%\n\nAl Ro0m302",
+      native + "Custom 1O0.5%\n\nAl Ro0m302\nOffice401",
     );
     await btn("上一处").click();
     await btn("撤销此处修改").click();
@@ -140,7 +146,7 @@ const assert = require("node:assert/strict");
     await btn("保存并更新 ZIP").click();
     await $(".review a[download]").first().waitFor();
     assert.equal(saved.text, body);
-    assert.equal(saved.reviewPending.length, 3);
+    assert.equal(saved.reviewPending.length, 4);
     assert.equal(saved.reviewPending[0][0], body.indexOf("1O0"));
     await p.locator("nav").getByRole("button", { name: "任务记录" }).click();
     await $(".file button").filter({ hasText: file }).click();
@@ -188,9 +194,31 @@ const assert = require("node:assert/strict");
     assert.equal(await input.inputValue(), "Ro0m302");
     assert.equal(await btn("仅修改此处").isDisabled(), true);
     await input.fill("Room302");
+    assert.deepEqual(await $(".proofCompare mark").allTextContents(), ["0", "o"]);
+    assert.deepEqual(await $(".proofCompare .glyphName").allTextContents(), ["数字 0", "小写字母 o"]);
+    await btn("仅修改此处").click();
+    const beforeGap = native + "Al 100.5%\n\nAI Room302\nOffice401";
+    assert.equal(await area.inputValue(), beforeGap);
+    assert.equal(await input.inputValue(), "Office401");
+    assert.equal(await btn("仅修改此处").isDisabled(), true);
+    await p.setViewportSize({ width: 375, height: 800 });
+    for (let i = 6; i >= 0; --i) {
+      await $(".language").selectOption(String(i));
+      await btn(words.proofSpace[i]).click();
+      assert.equal(await input.inputValue(), "Office 401");
+      assert.equal(await $(".proofCompare mark").textContent(), "␣");
+      assert.equal(await $(".proofCompare .glyphName").textContent(), words.readSpace[i]);
+      assert.ok(await $(".proofPanel").evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+      assert.equal(await area.inputValue(), beforeGap);
+      if (i) await input.fill("Office401");
+    }
+    await btn("仅修改此处").click();
+    await btn("撤销此处修改").click();
+    assert.equal(await area.inputValue(), beforeGap);
+    await btn("插入空格").click();
     await btn("仅修改此处").click();
     await $(".proofSummary").filter({ hasText: "已核对全部疑点" }).waitFor();
-    const expected = native + "Al 100.5%\n\nAI Room302";
+    const expected = native + "Al 100.5%\n\nAI Room302\nOffice 401";
     assert.equal(await area.inputValue(), expected);
     await area.fill(expected + "\nchanged");
     assert.equal(await $(".proof").count(), 0);

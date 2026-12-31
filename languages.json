@@ -4858,5 +4858,86 @@
     "Due letture locali della riga ritagliata suggeriscono questo testo. Confrontalo con l’immagine.",
     "Zwei lokale OCR-Durchläufe für die ausgeschnittene Zeile ergeben diesen Vorschlag. Bitte mit dem Bild abgleichen.",
     "本機對原圖局部重讀兩次，均得到這個候選。請對照原圖確認。"
+  ],
+  "wordGap": [
+    "原图中字母与数字之间有较宽的间隔，请核对空格和大小写。",
+    "There’s a wide gap between letters and digits. Check spacing and capitalization against the image.",
+    "英字と数字の間が広く空いています。元画像で空白と大文字・小文字を確認してください。",
+    "Un écart sépare les lettres des chiffres. Vérifiez l’espace et les majuscules sur l’image.",
+    "C’è spazio tra lettere e cifre. Verifica spazi e maiuscole nell’immagine.",
+    "Zwischen Buchstaben und Ziffern ist eine größere Lücke. Leerzeichen und Großschreibung im Bild prüfen.",
+    "原圖中字母與數字之間有較寬的間隔，請核對空格和大小寫。"
+  ],
+  "letterHeight": [
+    "这里的 o 与数字 1 等高，可能是 0。请对照原图核对。",
+    "This o is as tall as the digit 1. Check the image to see if it’s a zero.",
+    "この o は数字の 1 と同じ高さです。元画像で 0 かどうか確認してください。",
+    "Ce o a la même hauteur que le chiffre 1. Vérifiez sur l’image s’il s’agit d’un zéro.",
+    "Questa o è alta quanto la cifra 1. Controlla nell’immagine se è uno zero.",
+    "Dieses o ist so hoch wie die Ziffer 1. Bitte im Bild prüfen, ob es eine Null ist.",
+    "這裡的 o 與數字 1 等高，可能是 0。請對照原圖核對。"
+  ],
+  "proofSpace": [
+    "插入空格",
+    "Insert space",
+    "空白を挿入",
+    "Insérer une espace",
+    "Inserisci spazio",
+    "Leerzeichen einfügen",
+    "插入空格"
+  ],
+  "readSpace": [
+    "空格",
+    "Space",
+    "空白",
+    "Espace",
+    "Spazio",
+    "Leerzeichen",
+    "空格"
+  ],
+  "proofBefore": [
+    "当前文字",
+    "Current text",
+    "現在のテキスト",
+    "Texte actuel",
+    "Testo attuale",
+    "Aktueller Text",
+    "目前文字"
+  ],
+  "proofAfter": [
+    "修改预览",
+    "Preview change",
+    "変更のプレビュー",
+    "Aperçu de la modification",
+    "Anteprima modifica",
+    "Änderungsvorschau",
+    "修改預覽"
+  ],
+  "movePictureUp": [
+    "上移图片",
+    "Move image up",
+    "画像を上に移動",
+    "Monter l’image",
+    "Sposta immagine in alto",
+    "Bild nach oben",
+    "上移圖片"
+  ],
+  "movePictureDown": [
+    "下移图片",
+    "Move image down",
+    "画像を下に移動",
+    "Descendre l’image",
+    "Sposta immagine in basso",
+    "Bild nach unten",
+    "下移圖片"
+  ],
+  "letterOrOne": [
+    "最后一位也可能是数字 1。请核对原图中的字符和空格。",
+    "The last character may be the digit 1. Check the character and the space against the image.",
+    "末尾は数字の 1 かもしれません。元画像で文字と空白を確認してください。",
+    "Le dernier caractère pourrait être le chiffre 1. Vérifiez le caractère et l’espace sur l’image.",
+    "L’ultimo carattere potrebbe essere la cifra 1. Verifica il carattere e lo spazio nell’immagine.",
+    "Das letzte Zeichen könnte die Ziffer 1 sein. Bitte Zeichen und Leerzeichen im Bild prüfen.",
+    "最後一位也可能是數字 1。請核對原圖中的字元和空格。"
   ]
 }

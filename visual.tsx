@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import type { Root, Element } from "hast";
 import type { Components } from "react-markdown";
 import {
@@ -50,10 +51,141 @@ type Session = {
 };
 export const Editing = createContext<Session | null>(null);
 
+type BlockRange = { start: number; end: number };
+type Direction = "up" | "down";
+type MoveTargets = BlockRange & Partial<Record<Direction, BlockRange>>;
+declare module "hast" {
+  interface ElementData {
+    pictureMoves?: MoveTargets;
+  }
+}
+
+// An inline image must stay in its paragraph, list, quote or table. Only swap
+// whole, blank-line-separated blocks, retaining the original source slices.
+function markPictureMoves(tree: Root, source: string) {
+  const blocks = tree.children.filter(
+    (n): n is Element => n.type === "element",
+  );
+  const boundary = /[ \t]*(?=$|\r?\n[ \t]*(?:\r?\n|$))/y;
+  function range(block?: Element) {
+    const pos = block?.position;
+    const start = pos?.start.offset;
+    const end = pos?.end.offset;
+    if (
+      !block ||
+      !/^(p|h[1-6]|ul|ol|blockquote|table)$/.test(block.tagName) ||
+      start == null ||
+      end == null ||
+      pos?.start.column !== 1 ||
+      (start &&
+        source.slice(source.lastIndexOf("\n", start - 2) + 1, start).trim())
+    )
+      return;
+    boundary.lastIndex = end;
+    if (boundary.test(source)) return { start, end: boundary.lastIndex };
+  }
+  blocks.forEach((block, i) => {
+    const [image] = block.children;
+    if (
+      block.tagName !== "p" ||
+      block.children.length !== 1 ||
+      image?.type !== "element" ||
+      image.tagName !== "img"
+    )
+      return;
+    const here = range(block);
+    if (!here) return;
+    const prev = blocks[i - 1],
+      next = blocks[i + 1];
+    // Moving the divider out from between two lists can join their items.
+    if (prev?.tagName === next?.tagName && ["ol", "ul"].includes(prev?.tagName))
+      return;
+    const up = range(prev),
+      down = range(next);
+    // Rendered nodes can conceal intervening link definitions or comments.
+    const moves: MoveTargets = { ...here };
+    if (up && !source.slice(up.end, here.start).trim()) moves.up = up;
+    if (down && !source.slice(here.end, down.start).trim()) moves.down = down;
+    if (moves.up || moves.down)
+      image.data = { ...image.data, pictureMoves: moves };
+  });
+}
+
+export function PictureMoves({
+  moves,
+  current,
+}: {
+  moves: MoveTargets;
+  current: boolean;
+}) {
+  const { source, change, t } = useContext(Editing)!;
+  function move(button: HTMLButtonElement, direction: Direction) {
+    const other = moves[direction];
+    if (!other || !current) return;
+    const article = button.closest("article");
+    if (article?.querySelector(".inlinePic[aria-busy=true], .ocrResult"))
+      return;
+    const up = direction === "up";
+    const [a, b] = up ? [other, moves] : [moves, other];
+    const target = up ? a.start : b.end - (a.end - a.start);
+    // A second keypress must follow this occurrence even when React reuses
+    // its old toolbar for a different picture before the next frame.
+    flushSync(() => {
+      change(
+        source.slice(0, a.start) +
+          source.slice(b.start, b.end) +
+          source.slice(a.end, b.start) +
+          source.slice(a.start, a.end) +
+          source.slice(b.end),
+      );
+    });
+    const selector = `button[data-picture-start="${target}"]:enabled`;
+    const preferred = article?.querySelector<HTMLButtonElement>(
+      selector + `[data-direction="${direction}"]`,
+    );
+    (preferred || article?.querySelector<HTMLButtonElement>(selector))?.focus();
+  }
+  return (["up", "down"] as const).map((direction) => {
+    const up = direction === "up";
+    const Icon = up ? ArrowUp : ArrowDown;
+    const label = t(up ? "movePictureUp" : "movePictureDown");
+    return (
+      <button
+        key={direction}
+        type="button"
+        data-picture-start={moves.start}
+        data-direction={direction}
+        disabled={!moves[direction]}
+        aria-keyshortcuts={up ? "Alt+Shift+ArrowUp" : "Alt+Shift+ArrowDown"}
+        title={label + (up ? " (Alt+Shift+↑)" : " (Alt+Shift+↓)")}
+        onClick={(e) => move(e.currentTarget, direction)}
+        onKeyDown={(e) => {
+          if (
+            !e.altKey ||
+            !e.shiftKey ||
+            e.ctrlKey ||
+            e.metaKey ||
+            e.nativeEvent.isComposing ||
+            !["ArrowUp", "ArrowDown"].includes(e.key)
+          )
+            return;
+          e.preventDefault();
+          if (!e.repeat)
+            move(e.currentTarget, e.key === "ArrowUp" ? "up" : "down");
+        }}
+      >
+        <Icon />
+        {label}
+      </button>
+    );
+  });
+}
+
 // Only wrap literal text with a trustworthy source range. Generated elements,
 // code, URLs and formatting delimiters must never be serialized from the DOM.
 export function markEditable(source: string) {
   return (tree: Root) => {
+    markPictureMoves(tree, source);
     // Only top-level blocks provide image insertion boundaries. A cell,
     // nested list item or formatted span is never a safe place to split.
     // Count from the end so typing in the focused field can change its size.

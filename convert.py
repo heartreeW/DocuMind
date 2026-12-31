@@ -27,6 +27,7 @@ from markdown_output import LOCALES, Labels, simple_flow
 from markdown_output import page_label as format_page
 from ocr_geometry import flag_digit_shapes, focus_checks, join_signs
 from provider import diagnose, recognize
+from spacing_review import flag_spacing
 
 Image.MAX_IMAGE_PIXELS = 24000000
 
@@ -662,6 +663,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     text == local_text or table or item.get("joinedSigns")
                 ):
                     flag_digit_shapes(im, layout, text, item["checks"])
+                    if not (table or layer or header) and text == local_text:
+                        flag_spacing(im, layout, text, item["checks"])
                     focus_checks(item["checks"], layout, im.size)
                 labels.sample(text)
                 flow = (

@@ -39,7 +39,7 @@ export function ComparedText({
     right--;
   }
   const diff = a.slice(start, end).join("");
-  const type = /^[0-9]$/.test(diff)
+  const type = diff === " " ? "readSpace" : /^[0-9]$/.test(diff)
     ? "readDigit"
     : /^[A-Z]$/.test(diff)
       ? "readUpper"
@@ -50,11 +50,11 @@ export function ComparedText({
   return (
     <span>
       {a.slice(0, start).join("")}
-      <mark className="readDiff">{diff}</mark>
+      <mark className="readDiff">{diff === " " ? "␣" : diff}</mark>
       {a.slice(end).join("")}
       {type && (
         <small className="glyphName">
-          {t(type).replace("{c}", diff.toUpperCase())}
+          {t(type).replace("{c}", diff)}
         </small>
       )}
     </span>

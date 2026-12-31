@@ -3,6 +3,7 @@ import {
   AddBlock,
   Editing,
   markEditable,
+  PictureMoves,
   VisualSpan,
   VisualTable,
   focusAfterRender,
@@ -94,7 +95,14 @@ const ImageNode: NonNullable<Components["img"]> = ({ src: raw, alt, node }) => {
           start={node?.position?.start.offset}
           end={position}
           alt={alt || ""}
-        />
+        >
+          {node?.data?.pictureMoves && (
+            <PictureMoves
+              moves={node.data.pictureMoves}
+              current={text === deferred}
+            />
+          )}
+        </PictureTools>
       </>
     );
   }
@@ -226,10 +234,12 @@ function PictureTools({
   start,
   end,
   alt,
+  children,
 }: {
   start?: number;
   end: number;
   alt: string;
+  children: React.ReactNode;
 }) {
   const session = useContext(Editing);
   if (!session || start === undefined) return null;
@@ -239,6 +249,7 @@ function PictureTools({
   if (!match) return null;
   return (
     <span className="pictureTools">
+      {children}
       <button
         type="button"
         onClick={() => {

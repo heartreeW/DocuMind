@@ -2186,11 +2186,33 @@ nav {
   }
 }
 .proofLine mark,
+.proofCompare span,
 .proofPanel input {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-variant-numeric: slashed-zero;
   font-weight: 600;
   letter-spacing: 0.035em;
+}
+.proofCompare {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  margin: 0 0 12px;
+}
+.proofCompare > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 10px;
+}
+.proofCompare > div + div {
+  border-top: 1px solid var(--line);
+}
+.proofCompare span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }
 .docRoute {
   width: 100%;

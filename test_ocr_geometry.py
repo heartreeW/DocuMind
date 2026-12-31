@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pymupdf as pdf
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from convert import convert
 from fidelity import review_fragments
@@ -37,6 +37,87 @@ def render(word, font="helv", size=19):
 
 
 class OcrGeometry(unittest.TestCase):
+    def test_oval_warnings_locate_misreads_without_changing_mixed_codes(self):
+        from fidelity import OcrMarks
+
+        for printed, reading, font, evidence in (
+            ("Proof203", "Pr00f203", "coit", "digitShapes"),
+            ("Room302", "R00m302", "cour", "digitShapes"),
+            ("Bloom310", "Bl00m310", "helv", "digitShapes"),
+            ("Shelfl01", "Shelflo1", "tibi", "letterHeight"),
+            ("Yell01", "Yello1", "helv", "letterHeight"),
+        ):
+            for source in (printed, reading):
+                with self.subTest(source=source, reading=reading):
+                    image, row = render(source, font, 27)
+                    row["text"] = reading
+                    checks = review_fragments(reading, [row])
+                    self.assertFalse(checks)
+                    flag_digit_shapes(image, [row], reading, checks)
+                    flag_digit_shapes(image, [row], reading, checks)
+                    self.assertEqual(len(checks), int(source != reading))
+                    self.assertEqual(row["text"], reading)
+                    if checks:
+                        focus_checks(checks, [row], image.size)
+                        marks = OcrMarks()
+                        self.assertEqual(
+                            marks.resolve(marks.mark(reading, checks)), reading
+                        )
+                        self.assertEqual(checks[0]["reason"], "ambiguousCode")
+                        self.assertEqual(checks[0]["evidence"], evidence)
+                        self.assertEqual(checks[0]["offsets"], [0])
+                        self.assertIn("region", checks[0])
+                        self.assertNotIn("suggestion", checks[0])
+
+    def test_blurred_italic_loop_needs_visually_distinct_heights(self):
+        for source in ("Storel01", "Storelo1"):
+            image, row = render(source, "tibi", 27)
+            buf = io.BytesIO()
+            image.filter(ImageFilter.GaussianBlur(1.05)).save(buf, "JPEG", quality=55)
+            with Image.open(buf) as blurred:
+                checks = []
+                row["text"] = "Storelo1"
+                flag_digit_shapes(blurred, [row], row["text"], checks)
+                self.assertEqual(len(checks), int(source == "Storel01"))
+
+    def test_oval_warnings_skip_weak_references_and_repeated_tokens(self):
+        for printed, reading in (
+            ("Pro0f203", "Pr00f203"),
+            ("Pr0of203", "Pr00f203"),
+            ("Proof213", "Pr00f213"),
+            ("Proof", "Pr00f"),
+            ("Pablo1", "Pablo1"),
+            ("ABCl01", "ABClo1"),
+            ("Shelflx1", "Shelflo1"),
+        ):
+            with self.subTest(printed=printed):
+                image, row = render(printed, "cour", 27)
+                row["text"] = reading
+                checks = []
+                flag_digit_shapes(image, [row], reading, checks)
+                self.assertFalse(checks)
+        image, row = render("Shelfl01", "tibi", 27)
+        reading = row["text"] = "Shelflo1"
+        for layout, text in (
+            ([row, row], reading),
+            ([row, {"text": "Other " + reading}], reading),
+            ([row], reading + "\n" + reading),
+            ([row], "Check " + reading),
+            ([{**row, "bounds": None}], reading),
+            ([{**row, "bounds": [0, 0, 1, 0.02]}], reading),
+        ):
+            checks = []
+            flag_digit_shapes(image, layout, text, checks)
+            self.assertFalse(checks)
+
+    def test_oval_candidates_share_the_existing_crop_budget(self):
+        image, row = render("Proof203", "cour", 27)
+        rows = [{**row, "text": f"Pr00f{n}0"} for n in range(10, 90)]
+        text = "\n".join(r["text"] for r in rows)
+        with patch.object(image, "crop", wraps=image.crop) as crop:
+            flag_digit_shapes(image, rows, text, [])
+            self.assertEqual(crop.call_count, 32)
+
     def test_verified_mixed_zero_needs_two_printed_references(self):
         for token in ("Go0d901", "Go0d 104", "Mo0n03", "Ro0m302"):
             with self.subTest(token=token):

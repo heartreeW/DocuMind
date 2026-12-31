@@ -77,7 +77,9 @@ Run `python check_scan_tables.py` for synthetic screenshots, compressed images a
 
 ### Review and export regression checks
 
-Run `python check_identifiers.py --json > identifiers.json` with RapidOCR 1.4.4 to record 180 synthetic cases. Compare another build with `python check_identifiers.py --baseline identifiers.json`. Inspect false warnings separately from wrong suggestions.
+Run `python check_identifiers.py --json > identifiers.json` with RapidOCR 1.4.4 to record 180 synthetic cases. Compare another build with `python check_identifiers.py --baseline identifiers.json`. Inspect false warnings separately from wrong suggestions. Add `--stress` to both commands for the separate 288-image set. It includes intentional mixed IDs and controls rendered with and without blur and JPEG compression. A warning counts toward recall only if the highlighted span covers the error and its crop contains the source. These synthetic examples inform development and do not estimate real document accuracy.
+
+Run `node smoke-proofread.cjs` against a local test service for localized edits, space previews, progress and undo. After building the offline editor, run `node smoke-picture-move.cjs` to verify image moves on the web and offline, including keyboard focus, original image bytes, protected blocks and restored drafts.
 
 Run `node smoke-print.cjs` with Chrome and the project interpreter set in `DOCUMIND_PYTHON`. This captures the export page at print time and uses Chromium to generate A4 and Letter PDFs. It checks 48-column records, grouped printing of numeric tables and ambiguous row label fallback, repeating headers, row order, clipping, chart labels and flow steps. Set `DM_PRINT_OUT` to an existing directory to keep the PDFs for visual review. This test and the table download checks run on both installer jobs.
 

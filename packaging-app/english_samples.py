@@ -1,8 +1,11 @@
 """Compare exact OCR lines on generated English samples in an installed app."""
 
+import io
 import json
+import zipfile
 
 import pymupdf
+from PIL import Image, ImageFilter
 
 CASES = [
     "Payment received 1412",
@@ -61,6 +64,83 @@ def check_english(client):
                     )
     print(f"English OCR exact lines: {matched}/{len(CASES) * 6}", flush=True)
     return matched
+
+
+def check_lookalikes(client):
+    """Exercise both the native OCR engine and its actual saved review anchors."""
+    samples = [
+        (font, 18, text, True)
+        for font in ("cour", "helv", "tiro", "hebo", "coit", "tibi")
+        for text in ("Office 401", "Office401")
+    ] + [
+        ("cour", 27, "Proof203", False),
+        ("cour", 27, "Pr00f203", False),
+        ("tibi", 27, "Shelfl01", True),
+        ("tibi", 27, "Shelflo1", True),
+    ]
+    files = []
+    for font, size, text, blur in samples:
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=650, height=150)
+            page.insert_text((30, 90), text, fontname=font, fontsize=size)
+            data = page.get_pixmap(matrix=pymupdf.Matrix(2, 2)).tobytes(
+                "jpeg", jpg_quality=88
+            )
+        if blur:
+            buf = io.BytesIO()
+            with Image.open(io.BytesIO(data)) as im:
+                im.filter(ImageFilter.GaussianBlur(1.05)).save(buf, "JPEG", quality=55)
+            data = buf.getvalue()
+        png = io.BytesIO()
+        with Image.open(io.BytesIO(data)) as im:
+            im.convert("RGB").save(png, "PNG")
+        files.append(("files", (f"look-{len(files)}.png", png.getvalue())))
+    cfg = {"mode": "auto", "lang": 1, "includeImages": True, "labelLanguage": "en"}
+    result = client.post("jobs", files=files, data={"config": json.dumps(cfg)})
+    url = "jobs/" + result.raise_for_status().json()["id"]
+    try:
+        client.get(url, timeout=240).raise_for_status()
+        data = client.get(url + "/DocuMind.zip").raise_for_status().content
+        exact = reviewed = extra = 0
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for i, (font, _, expected, _) in enumerate(samples, 1):
+                image = json.loads(archive.read(f"{i}/report.json"))["images"][0]
+                md = archive.read(f"{i}/document.md").decode()
+                assert image["engine"] == "local"
+                assert archive.read(f"{i}/" + image["path"]) == files[i - 1][1][1]
+                reading = image["text"]
+                assert reading.strip() and reading in md.replace("  \n", "\n")
+                checks = image.get("checks", [])
+                for check in checks:
+                    if check.get("evidence") in (
+                        "letterHeight",
+                        "wordGap",
+                        "digitShapes",
+                    ):
+                        assert not check.get("suggestion")
+                        assert check.get("rect") and check.get("region")
+                        assert len(check["offsets"]) == 1
+                        start = 2 * check["offsets"][0]
+                        assert md.encode("utf-16-le").startswith(
+                            check["text"].encode("utf-16-le"), start
+                        )
+                if reading == expected:
+                    exact += 1
+                    extra += bool(checks)
+                    assert not any(c.get("suggestion") for c in checks)
+                else:
+                    reviewed += any(c.get("offsets") for c in checks)
+                    print(
+                        "Lookalike difference",
+                        json.dumps(
+                            [font, expected, reading, [c["reason"] for c in checks]]
+                        ),
+                    )
+        print(
+            f"Lookalike review: {exact}/{len(samples)} exact, {reviewed} flagged errors, {extra} correct lines flagged."
+        )
+    finally:
+        client.delete(url).raise_for_status()
 
 
 def check_review(client):

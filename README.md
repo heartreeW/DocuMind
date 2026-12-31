@@ -86,7 +86,11 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.11** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.12** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+
+**Check a code or a missing space** · In image proofreading, compare the current text and the preview. The ␣ symbol marks a space in the preview only. For a possible gap before digits, choose **Insert space**, check capitalization, then apply the change to this occurrence. Keep the original if the mixed letters and digits are intentional.
+
+**Move a picture** · In the visual editor, use **Move image up** or **Move image down** on a standalone local image. With either button focused, press Alt + Shift + ↑ or ↓. Inline images and ambiguous block boundaries stay in place. You can undo a move.
 
 **Printing wide tables** · In the source build, choose **Print / Save as PDF** to print wide numeric tables in column groups. Each group repeats the row names and shows the original column numbers. This requires unique row names and compact values. Other tables wider than 12 columns print one record at a time, four fields across. Markdown and HTML keep the original table.
 

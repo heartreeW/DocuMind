@@ -313,14 +313,15 @@ class OcrMarks:
         by_text = {check["text"]: check for check in checks}
 
         matches = []
-        if any(c["reason"] == "inlineArrow" for c in checks):
+        row_reasons = ("inlineArrow", "letterOrOne")
+        if any(c["reason"] in row_reasons for c in checks):
             # Bind a suggestion only to the entire local row. Native prose
             # and matching substrings inside other lines must remain intact.
             cursor = 0
             for raw in text.splitlines(keepends=True):
                 line = raw.strip()
                 check = by_text.get(line)
-                if check and check["reason"] == "inlineArrow":
+                if check and check["reason"] in row_reasons:
                     start = cursor + len(raw) - len(raw.lstrip())
                     matches.append((start, start + len(line), check))
                 cursor += len(raw)
@@ -328,17 +329,16 @@ class OcrMarks:
             check = by_text.get(line)
             if check and check["reason"] == "duplicateLine":
                 matches.append((start, start + len(line), check))
-        for matcher, reason in (
-            (_MISSING, "missingGlyph"),
-            (_SUSPECT, "ambiguousNumber"),
-            (_TERM, "ambiguousLetter"),
-            (_TERM, "ambiguousCode"),
-            (_ISOLATED, "isolatedLetter"),
+        for matcher, reasons in (
+            (_MISSING, ("missingGlyph",)),
+            (_SUSPECT, ("ambiguousNumber",)),
+            (_TERM, ("ambiguousLetter", "ambiguousCode", "missingSpace")),
+            (_ISOLATED, ("isolatedLetter",)),
         ):
             for match in matcher.finditer(text):
-                part = 1 if reason == "isolatedLetter" else 0
+                part = 1 if matcher is _ISOLATED else 0
                 check = by_text.get(match[part])
-                if check and check["reason"] == reason:
+                if check and check["reason"] in reasons:
                     matches.append((*match.span(part), check))
         result = []
         cursor = 0

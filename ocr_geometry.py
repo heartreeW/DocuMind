@@ -301,28 +301,117 @@ def _different_shapes(frame, word, pairs):
     return True
 
 
+def _oval_extent(ink, run, *, check_caps=True):
+    """An isolated loop needs ink on both sides of its centre."""
+    part = ink.crop((run.start(), 0, run.end(), ink.height))
+    _, top, w, end = part.getbbox()
+    height = end - top
+    if height < 14 or not 0.4 * height <= w <= 1.25 * height:
+        return None
+    mid_x, mid_y = w // 2, (top + end) // 2
+    sections = [part.crop((0, mid_y, w, mid_y + 1))]
+    if check_caps:
+        sections.append(part.crop((mid_x, top, mid_x + 1, end)))
+    for section in sections:
+        line = section.tobytes()
+        sides = list(re.finditer(b"\xff+", line))
+        if len(sides) != 2 or not sides[0].end() <= len(line) // 2 < sides[1].start():
+            return None
+    return top, end
+
+
+def _mismatched_ovals(gray, token, double):
+    """Compare internal 00 with a final zero, or a supposed o with the final 1."""
+    previous = None
+    for threshold in (140, 165):
+        ink = gray.point([255] * threshold + [0] * (256 - threshold))
+        runs = list(re.finditer(b"\x01+", bytes(ink.getprojection()[0])))
+
+        def extent(run, ink=ink):
+            return ink.crop((run.start(), 0, run.end(), ink.height)).getbbox()[1::2]
+
+        if double:
+            # Both internal zeroes should agree with a known numerical zero.
+            if len(runs) != len(token):
+                return False
+            index = token.index("00")
+            reference = _oval_extent(ink, runs[token.rindex("0")])
+            targets = runs[index : index + 2]
+        else:
+            # Locate from the right. Italic ascenders in the prefix may touch.
+            if not 5 <= len(runs) <= len(token) + 1:
+                return False
+            reference = extent(runs[-1])
+            targets = [runs[-2]]
+        if not reference or reference[1] - reference[0] < 20:
+            return False
+        top, bottom = reference
+        height = bottom - top
+        centres = [(m.start() + m.end()) / 2 for m in targets]
+        if previous and any(abs(a - b) > 2 for a, b in zip(previous, centres)):
+            return False
+        previous = centres
+        if not double and not any(
+            0.55 * height <= b - t <= 0.82 * height and abs(b - bottom) <= 2
+            for t, b in map(extent, runs[:-3])
+        ):
+            return False
+        for target in targets:
+            # The thin caps of a blurred oval may disappear at lower contrast.
+            # Its side strokes must still frame the centre in both masks.
+            oval = _oval_extent(ink, target, check_caps=threshold == 165)
+            if not oval or abs(oval[1] - bottom) > 2:
+                return False
+            if double:
+                if not 0.55 * height <= oval[1] - oval[0] <= 0.82 * height:
+                    return False
+            elif abs(oval[0] - top) > 2:
+                return False
+    return True
+
+
+def _oval_warning(frame, token, double):
+    from PIL import Image
+
+    gray = frame.convert("L")
+    if _mismatched_ovals(gray, token, double):
+        return True
+    # Separate slanted stems on the analysis copy only, preserving heights.
+    upright = gray.transform(
+        (gray.width + math.ceil(0.18 * gray.height), gray.height),
+        Image.Transform.AFFINE,
+        (1, -0.18, 0, 0, 1, 0),
+        fillcolor=255,
+    )
+    return _mismatched_ovals(upright, token, double)
+
+
 def flag_digit_shapes(image, layout, text, checks):
     """Refine digit warnings from printed shapes without changing the OCR."""
     counts = Counter(_TERM.findall(text))
     _keep_confirmed_zeros(image, layout, text, counts, checks)
     flagged = {c["text"] for c in checks}
-    occurrences = Counter(row["text"] for row in layout)
+    occurrences = Counter(t for row in layout for t in _TERM.findall(row["text"]))
+    lines = set(text.splitlines())
     budget = 32
     for row in layout:
         token = row["text"]
-        if (
-            token in flagged
-            or counts[token] != 1
-            or occurrences[token] != 1
-            or not re.fullmatch(r"[A-Za-z]{2,36}[0-9]{3,16}", token)
-        ):
+        if token in flagged or counts[token] != 1 or occurrences[token] != 1:
             continue
-        pairs = [
-            (token.index(c), i)
-            for i, c in enumerate(token)
-            if c in "0185" and token.index(c) != i
-        ]
-        if not pairs:
+        pairs = []
+        double = re.fullmatch(r"[A-Za-z]{1,25}00[a-z]{1,12}[0-9]{2,12}", token)
+        if re.fullmatch(r"[A-Za-z]{2,36}[0-9]{3,16}", token):
+            pairs = [
+                (token.index(c), i)
+                for i, c in enumerate(token)
+                if c in "0185" and token.index(c) != i
+            ]
+            if not pairs:
+                continue
+        elif token not in lines or not (
+            (double and token.count("0") > 2)
+            or re.fullmatch(r"[A-Za-z]{2,36}[lI]o1", token)
+        ):
             continue
         rect = _pixels(row, image.size)
         if not rect:
@@ -330,9 +419,16 @@ def flag_digit_shapes(image, layout, text, checks):
         l, t, r, b = rect
         if not 20 <= b - t <= 256 or not b - t < r - l <= 2048:
             continue
-        if _different_shapes(image.crop(rect), token, pairs):
+        frame = image.crop(rect)
+        mismatch = (
+            _different_shapes(frame, token, pairs)
+            if pairs
+            else _oval_warning(frame, token, double)
+        )
+        if mismatch:
+            evidence = "digitShapes" if pairs or double else "letterHeight"
             checks.append(
-                {"text": token, "reason": "ambiguousCode", "evidence": "digitShapes"}
+                {"text": token, "reason": "ambiguousCode", "evidence": evidence}
             )
             flagged.add(token)
         budget -= 1

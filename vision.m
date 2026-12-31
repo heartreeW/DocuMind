@@ -46,6 +46,21 @@ int main(int argc, char **argv) {
                 @"bounds": @[@(b.origin.x), @(1 - b.origin.y - b.size.height),
                              @(b.origin.x + b.size.width), @(1 - b.origin.y)]
             } mutableCopy];
+            // Only retain the existence of a competing reading. The original
+            // text and the space remain intact until reviewed by the user.
+            if (text.length <= 42 &&
+                ([text hasSuffix:@" l"] || [text hasSuffix:@" I"])) {
+                NSString *prefix = [text substringToIndex:text.length - 2];
+                NSString *joined = [prefix stringByAppendingString:@"1"];
+                NSString *spaced = [prefix stringByAppendingString:@" 1"];
+                for (VNRecognizedText *candidate in [observation topCandidates:5]) {
+                    if ([candidate.string isEqualToString:joined] ||
+                        [candidate.string isEqualToString:spaced]) {
+                        row[@"possibleOne"] = @YES;
+                        break;
+                    }
+                }
+            }
             if (request.results.count == 1) {
                 NSString *raw = identifierReading(handler, text);
                 if (raw) row[@"verbatim"] = raw;

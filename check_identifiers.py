@@ -1,8 +1,9 @@
-"""Reproduce 180 synthetic RapidOCR identifier cases offline on macOS or Windows.
+"""Reproduce synthetic RapidOCR identifier cases offline on macOS or Windows.
 
 Run `python check_identifiers.py --json > run.json` and later compare with
 `python check_identifiers.py --baseline run.json`. Uses rapidocr_onnxruntime
 1.4.4 directly on both platforms. No local server or private sample files.
+Use --stress on both runs for 288 clean and compressed identifier samples.
 
 Precision counts highlighted spans or suggested edits, including warnings on
 correctly read mixed IDs. Recall counts misread lines. A correct suggestion
@@ -18,11 +19,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pymupdf as pdf
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from fidelity import OcrMarks, review_fragments
 from ocr_geometry import flag_digit_shapes, focus_checks
 from provider import rapid_text
+from spacing_review import flag_spacing
 
 # Include intentionally mixed identifiers. Replacing every zero or lowercase L
 # would improve some lines at the expense of damaging valid codes.
@@ -65,6 +67,28 @@ def cases():
         for size in (22, 34):
             for source in CODES:
                 yield font, size, source
+
+
+def stress_cases():
+    labels = (
+        "Floor205",
+        "Flo0r205",
+        "Store101",
+        "Storel01",
+        "Proof203",
+        "Pro0f203",
+        "Shelf101",
+        "Shelfl01",
+        "Office 401",
+        "Section5108",
+        "B0047",
+        "1008.50",
+    )
+    for effect in ("plain", "blur"):
+        for font in ("cour", "helv", "tiro", "hebo", "coit", "tibi"):
+            for size in (18, 27):
+                for source in labels:
+                    yield font, size, source, effect
 
 
 def render(font, size, source):
@@ -167,18 +191,25 @@ def evaluate(source, reading, checks, image, edges):
     return found
 
 
-def run_case(path, font, size, source):
+def run_case(path, font, size, source, effect="plain"):
     image, edges = render(font, size, source)
+    if effect == "blur":
+        buf = io.BytesIO()
+        image.filter(ImageFilter.GaussianBlur(1.05)).save(buf, "JPEG", quality=55)
+        with Image.open(buf) as compressed:
+            image = compressed.convert("RGB")
     image.save(path, "PNG")
     boxes = []
     reading = rapid_text(path, layout=boxes)
     checks = review_fragments(reading, boxes)
     flag_digit_shapes(image, boxes, reading, checks)
+    flag_spacing(image, boxes, reading, checks)
     focus_checks(checks, boxes, image.size)
     marks = OcrMarks()
     if marks.resolve(marks.mark(reading, checks)) != reading:
         raise ValueError("Review changed the OCR transcription")
     return {
+        "effect": effect,
         "font": font,
         "size": size,
         "source": source,
@@ -187,10 +218,11 @@ def run_case(path, font, size, source):
     }
 
 
-def run():
+def run(stress=False):
     with TemporaryDirectory(prefix="documind-identifiers-") as folder:
         path = Path(folder) / "line.png"
-        return [run_case(path, *case) for case in cases()]
+        corpus = stress_cases() if stress else cases()
+        return [run_case(path, *case) for case in corpus]
 
 
 def _rate(numerator, denominator):
@@ -245,11 +277,15 @@ def summarize(rows):
     }
 
 
-def baseline(path):
+def baseline(path, stress=False):
     previous = json.loads(path.read_bytes())
     rows = previous["rows"]
-    if sorted((r["font"], r["size"], r["source"]) for r in rows) != sorted(cases()):
-        raise ValueError("Baseline must contain the same 180 identifier cases")
+    expected = stress_cases() if stress else ((*case, "plain") for case in cases())
+    actual = (
+        (r["font"], r["size"], r["source"], r.get("effect", "plain")) for r in rows
+    )
+    if sorted(actual) != sorted(expected):
+        raise ValueError("Baseline must contain the same cases and effects")
     return summarize(rows)["metrics"]
 
 
@@ -281,7 +317,12 @@ def main():
     parser.add_argument(
         "--json",
         action="store_true",
-        help="Print all 180 case records and metrics as JSON.",
+        help="Print all case records and metrics as JSON.",
+    )
+    parser.add_argument(
+        "--stress",
+        action="store_true",
+        help="Use the 288-case stress set instead of the standard 180 cases.",
     )
     parser.add_argument(
         "--baseline",
@@ -292,10 +333,10 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
-        prior = baseline(args.baseline) if args.baseline else None
+        prior = baseline(args.baseline, args.stress) if args.baseline else None
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(f"Invalid baseline. Use a report from --json. {exc}")
-    report = summarize(run())
+    report = summarize(run(args.stress))
     report.update(
         rapidocr=version("rapidocr_onnxruntime"), platform=sys.platform, baseline=prior
     )

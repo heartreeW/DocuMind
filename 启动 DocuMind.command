@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 # Keep the source workspace separate from the packaged app on 8765.
 export DOCUMIND_PORT=8766
 url="http://127.0.0.1:$DOCUMIND_PORT"
-export DOCUMIND_BUILD=$(shasum -a 256 server.py desktop.py inspection.py checkpoints.py recoveries.py office_tables.py scan_tables.py scan_arrows.py scan_charts.py chart_review.py ocr_geometry.py region_review.py update_check.py vault.py pdf_layout.py review.tsx regionReview.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts markdown_output.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
+export DOCUMIND_BUILD=$(shasum -a 256 server.py desktop.py inspection.py checkpoints.py recoveries.py office_tables.py scan_tables.py scan_arrows.py scan_charts.py chart_review.py ocr_geometry.py spacing_review.py region_review.py update_check.py vault.py pdf_layout.py pdf_shadows.py review.tsx regionReview.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts markdown_output.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
 health() { curl --noproxy '*' -fsS --max-time 2 "$url/api/health" 2>/dev/null; }
 ready() { health | grep -Fq "$DOCUMIND_BUILD"; }
 for candidate in 8766 8767 8768; do

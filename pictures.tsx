@@ -142,7 +142,7 @@ export function InlinePicture({
     }
   }
   return (
-    <span className="inlinePic">
+    <span className="inlinePic" aria-busy={busy}>
       {url && <img src={url} alt={alt} />}
       {location.protocol === "file:" ? (
         <small>{t("ocrDesktop")}</small>

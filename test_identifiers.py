@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw
 
-from check_identifiers import baseline, cases, evaluate, render, summarize
+from check_identifiers import baseline, cases, evaluate, render, stress_cases, summarize
 
 
 def case(source, reading, offsets=(), text="", suggestion="", invalid_crop=False):
@@ -30,6 +30,30 @@ def case(source, reading, offsets=(), text="", suggestion="", invalid_crop=False
 
 
 class IdentifierBenchmarkTests(unittest.TestCase):
+    def test_stress_baseline_requires_distinct_image_effects(self):
+        rows = [
+            {
+                "font": f,
+                "size": s,
+                "source": t,
+                "reading": t,
+                "effect": e,
+                "findings": [],
+            }
+            for f, s, t, e in stress_cases()
+        ]
+        self.assertEqual(len(rows), 288)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stress.json"
+            path.write_text(json.dumps({"rows": rows}), encoding="utf-8")
+            self.assertEqual(baseline(path, True)["raw_accuracy"]["hits"], 288)
+            with self.assertRaises(ValueError):
+                baseline(path)
+            rows[-1]["effect"] = "plain"
+            path.write_text(json.dumps({"rows": rows}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                baseline(path, True)
+
     def test_exact_corpus_and_rendering(self):
         corpus = list(cases())
         self.assertEqual(len(corpus), 180)

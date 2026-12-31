@@ -17,7 +17,7 @@ export type Finding = {
   reason: string;
   suggestion?: string;
   arrow?: "→" | "←";
-  evidence?: "matchingGlyph" | "repeatReading" | "digitShapes";
+  evidence?: "matchingGlyph" | "repeatReading" | "digitShapes" | "letterHeight" | "wordGap";
   offsets?: number[];
   region?: [number, number, number, number];
   rect?: [number, number, number, number];
@@ -334,6 +334,11 @@ export default function Proofread({
   const replacement = values.get(at);
   const duplicate = reason === "duplicateLine";
   const value = input ?? replacement ?? suggestion ?? word;
+  const current = replacement ?? word;
+  const compare = !duplicate && !arrow && !!value.trim() && current !== value;
+  const space = item.evidence === "wordGap" &&
+    /^[A-Za-z]+[0-9]+$/.test(value) &&
+    value.length < 180;
   const left = text
     .slice(Math.max(0, at - 48), at)
     .split("\n")
@@ -479,12 +484,36 @@ export default function Proofread({
                 />
               </label>
             )}
+            {compare && (
+              <div className="proofCompare">
+                <div>
+                  <small>{t("proofBefore")}</small>
+                  <ComparedText t={t} text={current} other={value} />
+                </div>
+                <div>
+                  <small>{t("proofAfter")}</small>
+                  <ComparedText t={t} text={value} other={current} />
+                </div>
+              </div>
+            )}
             {arrow && value !== word && (
               <div className="proofLine arrowPreview">
                 <ComparedText t={t} text={value} other={word} />
               </div>
             )}
             <div className="proofButtons">
+              {space && (
+                <button
+                  className="small"
+                  disabled={saving}
+                  onClick={() => {
+                    setInput(value.replace(/[0-9]+$/, " $&"));
+                    field.current?.focus();
+                  }}
+                >
+                  {t("proofSpace")}
+                </button>
+              )}
               {arrow && !suggestion && (
                 <button
                   className="small"

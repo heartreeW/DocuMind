@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.12 · build 31
+
+- Check letter and digit shapes against the source line. Flag likely missing spaces and review ambiguous trailing letters on Mac. Keep OCR text intact until the user confirms a correction.
+- Preview differences in codes and amounts. Insert a space into the correction field without changing the document.
+- Move standalone local pictures up or down in the visual editor, with keyboard control, undo and ZIP preservation.
+- Exercise the installed OCR engines on blurred labels and intentional lookalikes. Include PDF shadow and spacing checks in source launcher change detection.
+
+校对图片文字时可预览字母、数字和空格的变化。可疑编号只提示核对，确认后才改动原文。直接编辑时可上下移动独立原图，支持快捷键、撤销和图文包导出。源码启动器会检查图片阴影与空格识别模块的更新。
+
 ## v0.6.0-dev.11 · build 30
 
 - In the visual editor, insert images after a selected paragraph, heading, quote, list or table. A line marks the position. With no reliable target, the image goes at the end.
