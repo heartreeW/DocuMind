@@ -69,6 +69,32 @@ sys.stdout.buffer.write(doc.tobytes())
     await save(a);
     await save(other, 409);
     assert.equal(await area(other).inputValue(), y);
+    const compare = other.locator(".reviewConflict");
+    await compare.locator("summary").click();
+    assert.deepEqual(await compare.locator("pre").allTextContents(), [
+      y,
+      x,
+      both,
+    ]);
+    const marks = compare.locator("mark");
+    assert.match(await marks.first().innerText(), /最后一行/);
+    assert.match(await marks.last().innerText(), /第一行/);
+    for (const width of [320, 390, 1240]) {
+      await other.setViewportSize({ width, height: 850 });
+      for (let i = 6; i >= 0; i--) {
+        await other.locator(".language").selectOption(String(i));
+        assert(
+          await compare.evaluate(
+            (e) =>
+              e.scrollWidth <= e.clientWidth + 2 &&
+              [...e.querySelectorAll("button")].every(
+                (b) => b.scrollWidth <= b.clientWidth + 2,
+              ),
+          ),
+          width + " / " + i,
+        );
+      }
+    }
     await button(other, "合并到编辑器").click();
     assert.equal(await area(other).inputValue(), both);
     const current = async () =>

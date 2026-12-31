@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.0-dev.8 · build 27
+
+- Keep both versions and all conflict actions readable in narrow windows in all seven languages. Highlight the edited area of each version against the last shared save and move the view to that area. Overlapping edits still require a manual decision.
+
+修复多窗口冲突面板在窄屏上显示不全的问题。两份内容分别标出相对上次共同保存版本的改动区域，打开时自动定位，便于对照长文档。
+
 ## v0.6.0-dev.7 · build 26
 
 - Save decisions, including **Keep original**, with the conversion. Resume the remaining OCR checks from History while the job is available. Compare changes from another window and preview a merge for independent edits.

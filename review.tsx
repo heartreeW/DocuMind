@@ -13,6 +13,7 @@ import Proofread, {
   type Pending,
   rebaseFindings,
   mergeEdits,
+  editSpan,
 } from "./proofread";
 import { importNote, references } from "./pictures";
 import {
@@ -159,6 +160,46 @@ function scrollToText(el: HTMLTextAreaElement, pos: number) {
   const top = mirror.offsetHeight;
   mirror.remove();
   el.scrollTop = Math.max(0, top - el.clientHeight * 0.35);
+}
+
+// Show each version relative to the same saved text. Keep the actual
+// contents selectable, even for a removed line or a very long paragraph.
+function VersionText({
+  base,
+  text,
+  label,
+}: {
+  base: string;
+  text: string;
+  label: string;
+}) {
+  const box = useRef<HTMLPreElement>(null);
+  const span = useMemo(
+    () => (text === base ? undefined : editSpan(base, text)),
+    [base, text],
+  );
+  useEffect(() => {
+    const el = box.current;
+    const mark = el?.querySelector("mark");
+    if (el && mark)
+      el.scrollTop = Math.max(0, mark.offsetTop - el.clientHeight / 3);
+  }, [span]);
+  return (
+    <div>
+      <strong>{label}</strong>
+      <pre ref={box} tabIndex={0} aria-label={label}>
+        {span ? (
+          <>
+            {text.slice(0, span.start)}
+            <mark>{span.insert}</mark>
+            {text.slice(span.start + span.insert.length)}
+          </>
+        ) : (
+          text
+        )}
+      </pre>
+    </div>
+  );
 }
 
 export default function Review({
@@ -606,17 +647,15 @@ export default function Review({
       </div>
       {hasAssets && !dirty && <p className="assetHint">{t("assetsHint")}</p>}
       {remote && (
-        <section className="reviewConflict" role="alert">
-          <strong>{t("reviewChanged")}</strong>
+        <section className="reviewConflict">
+          <strong role="status">{t("reviewChanged")}</strong>
           <div className="reviewCompare">
-            <div>
-              {t("myEdits")}
-              <pre>{md}</pre>
-            </div>
-            <div>
-              {t("otherEdits")}
-              <pre>{remote.text}</pre>
-            </div>
+            <VersionText base={saved} text={md} label={t("myEdits")} />
+            <VersionText
+              base={saved}
+              text={remote.text}
+              label={t("otherEdits")}
+            />
           </div>
           {merged !== undefined && (
             <details>

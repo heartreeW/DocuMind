@@ -144,7 +144,7 @@ export function remainingFindings(
 // Compare complete lines from both ends independently. If a row is
 // repeated on either side of an insertion, include both possible locations
 // in the changed span. Do not guess which of the identical rows survived.
-function editSpan(base: string, next: string) {
+export function editSpan(base: string, next: string) {
   const n = Math.min(base.length, next.length);
   let left = 0,
     right = 0;
