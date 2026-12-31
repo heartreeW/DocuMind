@@ -82,8 +82,8 @@ def prefer_rescan(layer, reading):
     fresh = " ".join(reading.split())
     if original and fresh.count(original) > 1:
         return False
-    if Counter(m[0] for m in _repetitions(reading)) - Counter(
-        m[0] for m in _repetitions(layer)
+    if Counter(line for _, line in _repetitions(reading)) - Counter(
+        line for _, line in _repetitions(layer)
     ):
         return False
     if len(original) >= 4 and len(fresh) >= 2 * len(original) and original in fresh:
@@ -122,6 +122,21 @@ _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
 _MIXED_CODE = re.compile(r"[a-z]0[a-z]|[a-z][lI]0[0-9]{1,5}$")
 
 
+def code_alternative(line):
+    """One lookalike in one token. This is a hypothesis, never an edit."""
+    candidates = []
+    for word in _TERM.finditer(line):
+        if not word[0].isalnum():
+            continue
+        for match in _MIXED_CODE.finditer(word[0]):
+            index = word.start() + match.start() + 1
+            letter = "o" if line[index] == "0" else "1"
+            candidates.append((word, index, letter))
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
 def _value(match):
     value = re.sub(r"\s", "", match.group()).replace("<=", "≤").replace(">=", "≥")
     if re.search(r"\d,\d{3}(?:[.,]|\D|$)", value) and not re.search(
@@ -151,7 +166,8 @@ def _repetitions(text):
     """Return just the second and subsequent identical prose lines."""
     previous = ""
     for match in re.finditer(r"(?m)^[^\n]*", text):
-        line = match[0]
+        # Markdown assembly adds two spaces before hard line breaks.
+        line = match[0].rstrip(" ")
         if (
             previous == line
             and 12 <= len(line) <= 160
@@ -160,11 +176,11 @@ def _repetitions(text):
             and "\r" not in line
             and sum(ch.isalpha() for ch in line) >= 8
         ):
-            yield match
+            yield match.start(), line
         previous = line
 
 
-def review_fragments(text):
+def review_fragments(text, layout=None):
     """Flag possible OCR artifacts without changing potentially valid labels."""
     fragments = {}
     cjk = bool(script(text))
@@ -190,14 +206,37 @@ def review_fragments(text):
                 fragments[word] = "ambiguousCode"
         for match in _MISSING.finditer(line):
             fragments[match[0]] = "missingGlyph"
-    for match in _repetitions(text):
+    for _, line in _repetitions(text):
         if not any(
             m[0] in fragments
             for pattern in (_SUSPECT, _MISSING, _TERM)
-            for m in pattern.finditer(match[0])
+            for m in pattern.finditer(line)
         ):
-            fragments.setdefault(match[0], "duplicateLine")
-    return [{"text": word, "reason": reason} for word, reason in fragments.items()]
+            fragments.setdefault(line, "duplicateLine")
+    findings = {
+        word: {"text": word, "reason": reason} for word, reason in fragments.items()
+    }
+    if layout and "ambiguousCode" in fragments.values():
+        # A position marked in two different reads cannot safely share a hint.
+        # Only offer the exact same hypothesis verified for this unique token.
+        counts = Counter(_TERM.findall(text))
+        for row in layout:
+            evidence = row.get("codeEvidence")
+            if evidence not in ("matchingGlyph", "repeatReading"):
+                continue
+            alternate = code_alternative(row["text"])
+            if not alternate:
+                continue
+            word, index, char = alternate
+            token = word[0]
+            if counts[token] != 1 or fragments.get(token) != "ambiguousCode":
+                continue
+            pos = index - word.start()
+            findings[token].update(
+                suggestion=token[:pos] + char + token[pos + 1 :],
+                evidence=evidence,
+            )
+    return list(findings.values())
 
 
 def differences(source, answer):
@@ -266,10 +305,10 @@ class OcrMarks:
         by_text = {check["text"]: check for check in checks}
 
         matches = []
-        for match in _repetitions(text):
-            check = by_text.get(match[0])
+        for start, line in _repetitions(text):
+            check = by_text.get(line)
             if check and check["reason"] == "duplicateLine":
-                matches.append((*match.span(), check))
+                matches.append((start, start + len(line), check))
         for matcher, reason in (
             (_MISSING, "missingGlyph"),
             (_SUSPECT, "ambiguousNumber"),

@@ -63,6 +63,7 @@ type Item = {
   ok?: boolean;
   warnings?: number;
   failedPages?: number[];
+  cachedPages?: number;
   folder: string;
 };
 type Job = {
@@ -70,6 +71,8 @@ type Job = {
   paused?: boolean;
   pausing?: boolean;
   canResume?: boolean;
+  saved?: boolean;
+  recovered?: boolean;
   items: Item[];
   done: boolean;
   id: string;
@@ -590,6 +593,8 @@ function App() {
     return true;
   }
   const [base, setBase] = state("");
+  const [persistFile, persistPDF] = state<File>();
+  const [waitingRecoveries, setWaiting] = state(0);
   const [ranges, setRanges] = state<
     Map<File, { input: string; total?: number }>
   >(new Map());
@@ -630,6 +635,30 @@ function App() {
     [busy, S] = state(false),
     [err, U] = state("");
   const input = useRef<HTMLInputElement>(null);
+  const restartFile =
+    files.length === 1 &&
+    provider === "local" &&
+    !vision &&
+    /\.pdf$/i.test(files[0].name)
+      ? files[0]
+      : undefined;
+  useEffect(() => {
+    persistPDF(undefined);
+  }, [restartFile]);
+  useEffect(() => {
+    let live = true;
+    if (online && !job && !history && !note) {
+      request("/api/history")
+        .then((list: Job[]) => {
+          if (live && Array.isArray(list))
+            setWaiting(list.filter((h) => h.recovered && h.canResume).length);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [online, job?.id, !!history, !!note]);
   const local = provider === "local",
     loop = provider === "loopback",
     custom = provider === "custom",
@@ -904,10 +933,13 @@ function App() {
             provider: "local",
             model: "",
           };
-    await submit(
-      files,
-      pageRanges.some(Boolean) ? { ...options, pageRanges } : options,
-    );
+    await submit(files, {
+      ...options,
+      ...(pageRanges.some(Boolean) ? { pageRanges } : {}),
+      ...(restartFile && restartFile === persistFile
+        ? { saveProgress: true }
+        : {}),
+    });
     F([]);
   }
   async function submit(files: File[], config: object) {
@@ -1020,7 +1052,9 @@ function App() {
                 ? t("任务记录")
                 : job
                   ? job.done
-                    ? t("转换结果")
+                    ? job.paused
+                      ? t(job.recovered ? "recoverReady" : "pdfPaused")
+                      : t("转换结果")
                     : t("正在转换")
                   : note
                     ? t("writeNow")
@@ -1030,13 +1064,19 @@ function App() {
             </h1>
             <p>
               {history
-                ? t("仅保留本次服务运行期间的任务，退出服务后自动清理。")
+                ? t(
+                    history.some((h) => h.saved)
+                      ? "recoverHistory"
+                      : "仅保留本次服务运行期间的任务，退出服务后自动清理。",
+                  )
                 : job
-                  ? job.items.filter((i) => i.ok !== undefined).length +
-                    " / " +
-                    job.items.length +
-                    " " +
-                    t("个文件已处理")
+                  ? job.paused
+                    ? job.items[0].name
+                    : job.items.filter((i) => i.ok !== undefined).length +
+                      " / " +
+                      job.items.length +
+                      " " +
+                      t("个文件已处理")
                   : note
                     ? t("pasteText")
                     : quick
@@ -1115,6 +1155,16 @@ function App() {
             </button>
           ) : null}
         </div>
+        {!!waitingRecoveries && !job && !history && !note && (
+          <button
+            className="small recoverOffer"
+            onClick={openHistory}
+            disabled={busy}
+          >
+            <History />
+            {t("recoverOffer").replace("{n}", String(waitingRecoveries))}
+          </button>
+        )}
         {reconnecting && job && !history && (
           <p className="notice" role="status">
             {t("jobReconnecting")}
@@ -1159,11 +1209,13 @@ function App() {
                       {h.items.length} {t("个文件")}
                     </button>
                     <span className="ml-auto">
-                      {h.paused
-                        ? t("pdfPaused")
-                        : h.done
-                          ? t("已结束")
-                          : t("处理中")}
+                      {h.recovered
+                        ? t(h.items[0].status)
+                        : h.paused
+                          ? t("pdfPaused")
+                          : h.done
+                            ? t("已结束")
+                            : t("处理中")}
                     </span>
                     {h.done && !h.error && h.items.some((i) => i.ok) && (
                       <a
@@ -1210,6 +1262,12 @@ function App() {
                     <span className="block truncate">{it.name}</span>
                     <small>
                       {t(it.status)}
+                      {!!it.cachedPages &&
+                        " · " +
+                          t("recoverCount").replace(
+                            "{n}",
+                            String(it.cachedPages),
+                          )}
                       {!!it.failedPages?.length &&
                         " · " +
                           t("ocrFailedPages") +
@@ -1228,7 +1286,9 @@ function App() {
                 </button>
               ))}
               {(job.canPause || job.canResume) && (
-                <p className="docRoute">{t("checkpointHint")}</p>
+                <p className="docRoute">
+                  {t(job.saved ? "recoverNotice" : "checkpointHint")}
+                </p>
               )}
               <button className="small mt-5" onClick={reset}>
                 <Plus />
@@ -1558,6 +1618,22 @@ function App() {
                   </small>
                 </div>
               </div>
+              {restartFile && (
+                <label className="resumeOption">
+                  <input
+                    type="checkbox"
+                    checked={restartFile === persistFile}
+                    disabled={busy}
+                    onChange={(e) =>
+                      persistPDF(e.target.checked ? restartFile : undefined)
+                    }
+                  />
+                  <span>
+                    {t("recoverChoice")}
+                    <small>{t("recoverNotice")}</small>
+                  </span>
+                </label>
+              )}
               <button
                 className="primary w-full start"
                 disabled={busy || !online}

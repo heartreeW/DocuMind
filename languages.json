@@ -4210,5 +4210,122 @@
     "La lista non invia immagini. Il test e il controllo prima della conversione inviano un esempio ciascuno e possono comportare costi.",
     "Die Modellliste sendet keine Bilder. Test und Prüfung vor der Konvertierung senden je ein Beispiel und können Kosten verursachen.",
     "取得清單不傳送圖片。測試會傳送一張範例圖，轉換前會再次測試，供應商可能收費。"
+  ],
+  "recoverChoice": [
+    "重启后继续这份 PDF",
+    "Resume this PDF after a restart",
+    "再起動後もこの PDF を再開",
+    "Reprendre ce PDF après redémarrage",
+    "Riprendi questo PDF dopo il riavvio",
+    "PDF nach Neustart fortsetzen",
+    "重新啟動後繼續此 PDF"
+  ],
+  "recoverNotice": [
+    "原件和识别进度以未加密文件保存在本机。完成或删除任务时清除。未完成任务满 7 天后，下次启动或查看记录时清理。",
+    "The original and OCR progress are stored unencrypted on this device. Completion or deletion clears them. After 7 days, unfinished copies are cleared on startup or when you open History.",
+    "原本と OCR の進捗は端末に暗号化せず保存され、完了または削除時に消去されます。未完了のものは 7 日後の起動時または履歴表示時に消去されます。",
+    "Le fichier et l’OCR sont enregistrés en clair sur cet appareil et effacés à la fin ou à la suppression de la tâche. Après 7 jours, les tâches inachevées sont effacées au lancement ou à l’ouverture de l’historique.",
+    "File e progressi OCR restano sul dispositivo senza cifratura fino al completamento o all’eliminazione. Dopo 7 giorni, le copie incomplete vengono rimosse all’avvio o aprendo la cronologia.",
+    "Original und OCR-Fortschritt bleiben bis zum Abschluss oder Löschen unverschlüsselt auf diesem Gerät. Offene Kopien werden nach 7 Tagen beim Start oder im Verlauf entfernt.",
+    "原件和辨識進度會以未加密的檔案儲存在本機，完成或刪除任務時清除。未完成滿 7 天後，下次啟動或查看紀錄時清理。"
+  ],
+  "recoverOffer": [
+    "有 {n} 份 PDF 可以继续转换",
+    "Resume unfinished PDFs ({n})",
+    "未完了の PDF を再開（{n} 件）",
+    "Reprendre les PDF en attente ({n})",
+    "Riprendi PDF in sospeso ({n})",
+    "Offene PDFs fortsetzen ({n})",
+    "有 {n} 份 PDF 可以繼續轉換"
+  ],
+  "recoverHistory": [
+    "仅已开启恢复的未完成 PDF 可跨重启保留。其他任务在服务退出时清理。",
+    "Only unfinished PDFs with recovery enabled survive a restart. Other jobs are cleared when the service quits.",
+    "復元を有効にした未完了の PDF のみ再起動後も残ります。他のタスクはサービス終了時に消去されます。",
+    "Seuls les PDF non terminés avec reprise activée sont conservés après redémarrage. Les autres tâches sont supprimées à la fermeture du service.",
+    "Dopo il riavvio restano solo i PDF incompleti con recupero attivo. Gli altri lavori vengono rimossi alla chiusura.",
+    "Nur offene PDFs mit aktivierter Wiederherstellung bleiben nach einem Neustart erhalten. Alle anderen Aufträge werden beim Beenden gelöscht.",
+    "只有已啟用復原且尚未完成的 PDF 可在重新啟動後保留。其他任務會在服務退出時清理。"
+  ],
+  "recoverReady": [
+    "可继续转换",
+    "Ready to resume",
+    "再開可能",
+    "Reprise possible",
+    "Pronto per riprendere",
+    "Fortsetzbar",
+    "可繼續轉換"
+  ],
+  "recoverCount": [
+    "已保存 {n} 页识别进度",
+    "OCR saved for {n} pages",
+    "OCR 保存済み {n} ページ",
+    "OCR enregistré pour {n} pages",
+    "OCR salvato per {n} pagine",
+    "OCR für {n} Seiten gespeichert",
+    "已儲存 {n} 頁辨識進度"
+  ],
+  "recoverCorrupt": [
+    "恢复文件已过期、损坏或不完整。请重新选择原件。",
+    "Recovery data expired or incomplete. Select the original again.",
+    "復元データが期限切れまたは不完全です。原本を選び直してください。",
+    "Données de reprise expirées ou incomplètes. Sélectionnez à nouveau le fichier source.",
+    "Dati di recupero scaduti o incompleti. Seleziona di nuovo l’originale.",
+    "Wiederherstellungsdaten abgelaufen oder unvollständig. Original erneut auswählen.",
+    "復原檔案已過期、損壞或不完整。請重新選擇原件。"
+  ],
+  "recoverSaveError": [
+    "无法保存进度。请检查磁盘空间、清理旧任务，或取消勾选后重试。",
+    "Could not save progress. Check disk space, clear old jobs or uncheck recovery and retry.",
+    "進捗を保存できません。空き容量の確認、古いタスクの削除、または復元をオフにして再試行してください。",
+    "Enregistrement impossible. Vérifiez l’espace disque, effacez des tâches ou désactivez la reprise.",
+    "Impossibile salvare. Controlla lo spazio, elimina lavori precedenti o disattiva il recupero.",
+    "Speichern fehlgeschlagen. Speicherplatz prüfen, alte Aufträge löschen oder Wiederherstellung deaktivieren.",
+    "無法儲存進度。請檢查磁碟空間、清理舊任務，或取消勾選後重試。"
+  ],
+  "recoverLocalOnly": [
+    "跨重启恢复仅适用于单份本地 PDF。",
+    "Restart recovery requires one locally processed PDF.",
+    "再起動後の復元は端末で処理する PDF 1 件のみです。",
+    "La reprise après redémarrage nécessite un seul PDF traité localement.",
+    "Il recupero al riavvio richiede un solo PDF elaborato localmente.",
+    "Wiederherstellung nur für ein einzelnes lokal verarbeitetes PDF.",
+    "重新啟動後復原僅適用於單份本機 PDF。"
+  ],
+  "recoverBusy": [
+    "该任务正在其他窗口使用或无法访问。",
+    "This job is busy or inaccessible.",
+    "使用中またはアクセスできないタスクです。",
+    "Tâche en cours ou inaccessible.",
+    "Attività occupata o inaccessibile.",
+    "Auftrag belegt oder nicht zugänglich.",
+    "此任務正在其他視窗使用或無法存取。"
+  ],
+  "recoverCleanup": [
+    "本机恢复副本未能完全清除。请检查文件权限并重新打开任务记录。",
+    "Cleanup failed. Check file permissions and reopen History.",
+    "復元データの消去に失敗しました。権限を確認し履歴を開き直してください。",
+    "Échec du nettoyage. Vérifiez les autorisations et rouvrez l’historique.",
+    "Pulizia non riuscita. Controlla i permessi e riapri la cronologia.",
+    "Bereinigung fehlgeschlagen. Rechte prüfen und Verlauf neu öffnen.",
+    "本機復原副本未能完全清除。請檢查檔案權限並重新開啟任務紀錄。"
+  ],
+  "matchingGlyph": [
+    "建议字符与原图同一行的另一个字符形状相似。请核对字母和数字后再修改。",
+    "The suggested character matches a shape in the same line. Check the letters and digits before applying.",
+    "候補の文字は元画像の同じ行にある字形と似ています。英字と数字を確認してから変更してください。",
+    "Le caractère proposé ressemble à un autre de la même ligne. Vérifiez les lettres et chiffres avant de modifier.",
+    "Il carattere suggerito somiglia a un altro sulla stessa riga. Verifica lettere e cifre prima di modificare.",
+    "Der Vorschlag ähnelt einem Zeichen in derselben Zeile. Bitte vor der Änderung Buchstaben und Ziffern prüfen.",
+    "建議字元與原圖同一行的另一個字元形狀相似。請核對字母和數字後再修改。"
+  ],
+  "repeatReading": [
+    "本机对原图局部重读两次，均得到这个候选。请对照原图确认。",
+    "Two local OCR passes on the cropped line suggest this reading. Check it against the image.",
+    "行を切り出して端末で 2 回再認識した結果です。元画像と照合してください。",
+    "Deux lectures locales de la ligne recadrée donnent cette suggestion. Comparez avec l’image.",
+    "Due letture locali della riga ritagliata suggeriscono questo testo. Confrontalo con l’immagine.",
+    "Zwei lokale OCR-Durchläufe für die ausgeschnittene Zeile ergeben diesen Vorschlag. Bitte mit dem Bild abgleichen.",
+    "本機對原圖局部重讀兩次，均得到這個候選。請對照原圖確認。"
   ]
 }

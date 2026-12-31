@@ -412,6 +412,20 @@ def numeric_columns(row):
     }
 
 
+def year_labels(row):
+    """Consecutive year headings can mimic the type pattern of the data."""
+    years = [int(v) for v in row if re.fullmatch(r"(?:19|20)\d{2}", v)]
+    return (
+        len(years) >= 2
+        and len(years) == len(set(years))
+        and len(years) < len(row)
+        and all(
+            any(c.isalpha() for c in v) or re.fullmatch(r"(?:19|20)\d{2}", v)
+            for v in row
+        )
+    )
+
+
 @dataclass
 class Grid:
     rows: list
@@ -526,9 +540,8 @@ def grouped_grid(table, blocks):
     return [header, *rows[2:]], indices, rect, cells
 
 
-def merged_header(table, rows):
+def merged_header(bands, rows):
     """Flatten nested ruled headings only when their rectangles tile each level."""
-    bands = table.rows
     width = len(rows[0])
     if len(rows) < 3 or sum(bool(c) for c in bands[0].cells) < 2:
         return None
@@ -539,7 +552,8 @@ def merged_header(table, rows):
         return None
     edges = {x: i for i, x in enumerate(xs)}
     labels = [[] for _ in range(width)]
-    bottoms = [table.bbox[1]] * width
+    bottoms = [bands[0].bbox[1]] * width
+    bounds = [width] * width
     for i, band in enumerate(bands[: min(4, len(rows) - 1)]):
         top = band.bbox[1]
         divided = True
@@ -551,7 +565,7 @@ def merged_header(table, rows):
             if (
                 cell[0] != xs[j]
                 or cell[1] != top
-                or end <= j
+                or not j < end <= bounds[j]
                 or not value
                 or "\n" in value
             ):
@@ -562,6 +576,7 @@ def merged_header(table, rows):
                     return None
                 labels[col].append(value)
                 bottoms[col] = cell[3]
+                bounds[col] = end
         boundary = bands[i + 1].bbox[1]
         if any(y < boundary for y in bottoms):
             return None
@@ -576,7 +591,7 @@ def merged_header(table, rows):
             header = [" / ".join(parts) for parts in labels]
             if not i or not all(header) or len(set(header)) != width:
                 return None
-            cells = [(a, table.bbox[1], b, boundary) for a, b in pairwise(xs)]
+            cells = [(a, bands[0].bbox[1], b, boundary) for a, b in pairwise(xs)]
             return [header, *rows[i + 1 :]], cells
     return None
 
@@ -603,15 +618,32 @@ def ruled_grids(tables, blocks):
         rows = table.extract()
         if not rows or len(rows[0]) < 2:
             continue
+        bands = table.rows
+        rect = pdf.Rect(table.bbox)
+        title = bands[0].cells[0]
+        # A single framed title belongs to the native text. Do not make
+        # it a label for every metric or absorb it into a continuation.
+        if (
+            len(rows) >= 3
+            and title
+            and not any(bands[0].cells[1:])
+            and title[0] == rect.x0
+            and title[2] == rect.x1
+            and title[3] == bands[1].bbox[1]
+            and rows[0][0]
+            and any(c.isalpha() for c in rows[0][0])
+            and not numeric_columns(rows[1])
+        ):
+            rect.y0 = title[3]
+            bands, rows = bands[1:], rows[1:]
         merged = None
         if not all(header_key(rows[0])):
-            merged = merged_header(table, rows)
+            merged = merged_header(bands, rows)
             if not merged:
                 recovered = grouped_grid(table, blocks)
                 if recovered:
                     yield recovered
                 continue
-        rect = pdf.Rect(table.bbox)
         indices = [
             i
             for i, b in enumerate(blocks)
@@ -625,7 +657,7 @@ def ruled_grids(tables, blocks):
         if merged:
             rows, cells = merged
         else:
-            cells = table.rows[0].cells
+            cells = bands[0].cells
         yield rows, indices, rect, cells
 
 
@@ -793,8 +825,9 @@ class Tail:
             for a, b in zip(self.grid.columns, grid.columns, strict=True)
         ):
             return None
-        if len(set(self.header)) < 2 or not all(
-            any(c.isalpha() for c in v) for v in self.header
+        if len(set(self.header)) < 2 or not (
+            all(any(c.isalpha() for c in v) for v in self.header)
+            or year_labels(self.header)
         ):
             return None
         if self.header == grid.header:
@@ -813,7 +846,7 @@ class Tail:
             return grid.rows[1:]
         # No repeated header. Require a consistent numeric data schema. A lone
         # header at a page break needs two corroborating data rows on the next page.
-        if grid.borderless:
+        if grid.borderless or year_labels(grid.header):
             return None
         pattern = numeric_columns(grid.rows[0])
         if not pattern or any(numeric_columns(row) != pattern for row in grid.rows):

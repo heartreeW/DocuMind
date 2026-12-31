@@ -8,6 +8,7 @@ import sys
 import tempfile
 import uuid
 import zipfile
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from urllib.parse import quote
 
@@ -16,19 +17,79 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
+import recoveries
 import vault
 from checkpoints import page_selection
 from provider import diagnose, list_models, recognize
 from update_check import router as update_router
 
 PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    # Housekeeping runs on launch or access, with no background service.
+    with suppress(OSError, ValueError):
+        await asyncio.to_thread(recoveries.list_saved)
+    try:
+        yield
+    finally:
+        # Let workers finish their current writes before releasing leases. A
+        # cancelled conversion has no terminal success and retains its recovery.
+        pending = [
+            j["task"] for j in jobs.values() if "record" in j and not j["task"].done()
+        ]
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        for job in jobs.values():
+            if record := job.pop("record", None):
+                record.close()
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.include_router(update_router)
 work = tempfile.TemporaryDirectory(prefix="documind-")
 root = Path(work.name)
 jobs = {}
 slots = asyncio.Semaphore(2)
 MB = 1024**2
+
+
+class JobFiles:
+    """Keep job files alive through the last byte, including lazy PDF previews."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        match = (
+            scope["type"] == "http"
+            and scope["method"] in ("GET", "HEAD", "PUT")
+            and re.fullmatch(r"/api/jobs/([^/]+)/(?!status$).+", scope["path"])
+        )
+        job = jobs.get(match[1]) if match else None
+        if not job:
+            await self.app(scope, receive, send)
+            return
+        if job.get("deleting"):
+            await Response(status_code=404)(scope, receive, send)
+            return
+        # The HTTP middleware above the router returns before FileResponse
+        # opens its file. The ASGI call itself includes opening and streaming.
+        drained = job.setdefault("drained", asyncio.Event())
+        drained.clear()
+        job["readers"] = job.get("readers", 0) + 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            job["readers"] -= 1
+            if not job["readers"]:
+                drained.set()
+
+
+app.add_middleware(JobFiles)
 
 
 @app.middleware("http")
@@ -67,7 +128,12 @@ def health():
 
 @app.get("/api/history")
 async def history():
-    return [snapshot(j, v) for j, v in reversed(jobs.items())]
+    previous = []
+    with suppress(OSError, ValueError):
+        previous = await asyncio.to_thread(recoveries.list_saved)
+    return [snapshot(j, v) for j, v in reversed(jobs.items())] + [
+        r for r in previous if r["id"] not in jobs
+    ]
 
 
 def snapshot(j, job):
@@ -75,6 +141,8 @@ def snapshot(j, job):
     for flag in ("canPause", "pausing", "paused", "canResume"):
         if job.get(flag):
             result[flag] = True
+    if "record" in job:
+        result["saved"] = True
     if job.get("error"):
         result["error"] = job["error"]
     return result
@@ -317,8 +385,8 @@ async def edit_document(j: str, number: int, req: Request):
     return {"revision": report["revision"]}
 
 
-# Only local, single-PDF jobs support checkpoints. Keep the exact input and
-# successful OCR in the private temporary directory until retry/delete/exit.
+# Local, single-PDF jobs have temporary checkpoints by default. Persist only
+# after a per-file opt-in, never because of the user's previous selection.
 def allow_resume(cfg, items):
     return (
         len(items) == 1
@@ -330,11 +398,14 @@ def allow_resume(cfg, items):
     )
 
 
-def start_job(j, items, cfg):
-    job = jobs[j] = {"items": items, "done": False}
+def start_job(j, items, cfg, record=None):
+    job = {"items": items, "done": False}
+    if record:
+        job["record"] = record
     if allow_resume(cfg, items):
         job["canPause"] = True
         (root / j / "0" / "resume").mkdir(exist_ok=True)
+    jobs[j] = job
     job["task"] = asyncio.create_task(run(j, cfg))
     return job
 
@@ -350,7 +421,8 @@ async def run(j, cfg):
                 out = folder / "export" / str(i + 1)
                 out.mkdir(parents=True)
                 item["status"] = "正在解析"
-                checkpoint = src / "resume"
+                record = job.get("record")
+                checkpoint = record.cache if record else src / "resume"
                 keep = False
                 proc = None
                 try:
@@ -363,6 +435,10 @@ async def run(j, cfg):
                             stdin=-1,
                             stdout=-1,
                             stderr=-3,
+                            env=dict(
+                                os.environ,
+                                DOCUMIND_OCR_CACHE=str(checkpoint) if record else "",
+                            ),
                             start_new_session=sys.platform != "win32",
                             creationflags=0x08000000 if sys.platform == "win32" else 0,
                         )
@@ -460,6 +536,11 @@ async def run(j, cfg):
                     else:
                         shutil.rmtree(src, ignore_errors=True)
             pack(folder, job["items"])
+            if "record" in job and not job.get("canResume"):
+                try:
+                    job.pop("record").remove()
+                except OSError:
+                    job["error"] = "recoverCleanup"
     except (OSError, ValueError, RuntimeError, zipfile.LargeZipFile):
         job["error"] = "打包失败，请检查磁盘空间"
     finally:
@@ -476,6 +557,7 @@ async def create(req: Request):
     j = uuid.uuid4().hex
     folder = root / j
     items = []
+    record = None
     try:
         async with req.form(max_files=20, max_fields=2) as form:
             cfg = json.loads(form["config"])
@@ -501,6 +583,15 @@ async def create(req: Request):
                 items.append({"name": name, "status": "等待中", "folder": str(i + 1)})
             if not items:
                 raise ValueError()
+            if cfg.pop("saveProgress", False) is True:
+                if not allow_resume(cfg, items) or cfg.get("vision"):
+                    raise HTTPException(400, "recoverLocalOnly")
+                try:
+                    record = recoveries.create(
+                        j, folder / "0" / "source.pdf", items[0]["name"], cfg
+                    )
+                except (OSError, ValueError, TypeError):
+                    raise HTTPException(400, "recoverSaveError") from None
             if (
                 cfg.get("mode") in ("auto", "offline", "faithful")
                 or cfg.get("provider") == "local"
@@ -509,15 +600,16 @@ async def create(req: Request):
                 cfg["key"] = ""
             else:
                 cfg = await connection(cfg)
-    except asyncio.CancelledError:
+        start_job(j, items, cfg, record)
+    except (asyncio.CancelledError, Exception) as e:
+        if record:
+            record.remove()
         shutil.rmtree(folder, ignore_errors=True)
-        raise
-    except Exception as e:
-        shutil.rmtree(folder, ignore_errors=True)
+        if isinstance(e, asyncio.CancelledError):
+            raise
         if isinstance(e, HTTPException):
             raise
         raise HTTPException(400, "文件格式、大小或内容不符合要求，请检查后重试")
-    start_job(j, items, cfg)
     return {"id": j}
 
 
@@ -537,8 +629,35 @@ async def pause(j: str):
     return {"ok": True}
 
 
+def claim(j):
+    try:
+        return recoveries.SavedPDF(j)
+    except FileNotFoundError:
+        raise HTTPException(404, "jobMissing") from None
+    except (OSError, ValueError):
+        raise HTTPException(409, "recoverBusy") from None
+
+
+def restore_saved(j):
+    if len(jobs) >= 15:
+        raise HTTPException(429, "任务过多，请先清理或重启服务")
+    record = claim(j)
+    # The worker will still validate the PDF and the page selection. No
+    # credentials, remote endpoint or file path come from the saved options.
+    try:
+        name, cfg = record.restore(root / j / "0")
+        items = [{"name": name, "status": "等待中", "folder": "1"}]
+        return snapshot(j, start_job(j, items, cfg, record))
+    except (OSError, TypeError, ValueError, RecursionError):
+        record.close()
+        shutil.rmtree(root / j, ignore_errors=True)
+        raise HTTPException(409, "recoverCorrupt") from None
+
+
 @app.post("/api/jobs/{j}/resume")
 async def resume(j: str):
+    if j not in jobs:
+        return restore_saved(j)
     old = get(j)
     if not old["done"] or not old.get("canResume") or old.get("deleting"):
         raise HTTPException(409, "jobMissing")
@@ -557,7 +676,9 @@ async def resume(j: str):
     (src / "resume" / "pause").unlink(missing_ok=True)
     old.pop("canResume")
     items = [{"name": old["items"][0]["name"], "status": "等待中", "folder": "1"}]
-    return snapshot(new_id, start_job(new_id, items, old.pop("options")))
+    return snapshot(
+        new_id, start_job(new_id, items, old.pop("options"), old.pop("record", None))
+    )
 
 
 @app.get("/api/jobs/{j}/status")
@@ -583,6 +704,14 @@ async def events(j: str):
 
 @app.delete("/api/jobs/{j}")
 async def delete(j: str):
+    if j not in jobs:
+        if not re.fullmatch("[a-f0-9]{32}", j):
+            raise HTTPException(404)
+        try:
+            claim(j).remove()
+        except OSError:
+            raise HTTPException(409, "recoverCleanup") from None
+        return {"deleted": True}
     job = get(j)
     job["deleting"] = True
     task = job["task"]
@@ -591,7 +720,14 @@ async def delete(j: str):
     if not task.cancelling():
         task.cancel()
     await asyncio.gather(task, return_exceptions=True)
+    if job.get("readers"):
+        await job["drained"].wait()
     if j in jobs:
+        if record := job.pop("record", None):
+            try:
+                record.remove()
+            except OSError:
+                raise HTTPException(409, "recoverCleanup") from None
         shutil.rmtree(root / j)
         del jobs[j]
     return {"deleted": True}

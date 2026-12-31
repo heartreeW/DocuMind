@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import math
+import os
 import re
 import sys
 import zipfile
@@ -79,28 +80,71 @@ def excel_value(value, fmt):
         if isinstance(value, (datetime, time)) and mask in {"hh:mm", "hh:mm:ss"}:
             return value.strftime("%H:%M" if mask == "hh:mm" else "%H:%M:%S")
         return str(value)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or fmt in {"General", "@"}
+    ):
         return str(value)
     if re.fullmatch(r"0{2,32}", fmt) and int(value) == value:
         return ("-" if value < 0 else "") + str(abs(int(value))).zfill(len(fmt))
-    match = re.fullmatch(r"(#,##)?0(?:\.(0{1,15}))?(%)?", fmt)
+    # Accept explicit currency, percentage and accounting negatives only.
+    # An unknown conditional section can affect every value in the column.
+    sections = fmt.split(";")
+    if len(sections) > 4 or any(re.search(r"\[[<>=]", part) for part in sections):
+        return str(value)
+    negative = value < 0 and len(sections) > 1
+    mask = sections[2 if value == 0 and len(sections) > 2 else int(negative)]
+    mask = re.sub(
+        r"^\[(?:Black|Blue|Cyan|Green|Magenta|Red|White|Yellow)\]",
+        "",
+        mask,
+        flags=re.IGNORECASE,
+    )
+    mask = re.sub(r"_\)$", "", mask)
+    wrapped = negative and mask.startswith("(") and mask.endswith(")")
+    if wrapped:
+        mask = mask[1:-1]
+    elif negative:
+        # Never hide a negative value when Excel indicates it by colour alone.
+        mask = mask.removeprefix("-")
+    match = re.fullmatch(
+        r'(?:"([$€¥£￥])"|([$€¥£￥]))?(#,##)?0(?:\.(0{1,15}))?(%)?', mask
+    )
     if not match:
         return str(value)
-    group, decimals, suffix = match.groups()
+    quoted, symbol, group, decimals, suffix = match.groups()
     # Excel rounds decimal ties away from zero. Formatting binary floats directly
     # can turn a displayed 8.7% into 8.6%.
     with localcontext() as ctx:
         ctx.rounding = ROUND_HALF_UP
-        number = Decimal(str(value))
+        number = Decimal(str(abs(value)))
         if suffix:
             number *= 100
-        return format(number, ("," if group else "") + f".{len(decimals or '')}f") + (
-            suffix or ""
+        shown = (
+            (quoted or symbol or "")
+            + format(number, ("," if group else "") + f".{len(decimals or '')}f")
+            + (suffix or "")
         )
+        if wrapped:
+            return f"({shown})"
+        return ("-" if value < 0 else "") + shown
 
 
 def excel(path, report, t, source, embed, labels, structure):
     import openpyxl
+
+    from office_tables import markdown_rows
+
+    def original(cell):
+        value = cell.value
+        if cell.data_type == "f" and not isinstance(value, str):
+            # Array formulas carry their source in .text. What-if data
+            # tables may only contain XML attributes, with no expression.
+            return getattr(value, "text", None) or " ".join(
+                f"{key}={val}" for key, val in value
+            )
+        return value
 
     raw, cached = [
         openpyxl.load_workbook(path, data_only=d, keep_links=False)
@@ -124,28 +168,28 @@ def excel(path, report, t, source, embed, labels, structure):
         if width * height > 300000:
             raise ValueError()
         notes = []
+        rows = []
         for i, row in enumerate(s.iter_rows(max_row=height, max_col=width), 1):
-            source.append(
-                " | ".join("" if x.value is None else str(x.value) for x in row)
-            )
+            values = [original(cell) for cell in row]
+            source.append(" | ".join("" if v is None else str(v) for v in values))
             labels.sample(source[-1])
             cells = []
-            for c in row:
-                v = c.value
+            for c, v in zip(row, values, strict=True):
                 if c.data_type == "f" and report["native"]:
+                    formula = v
                     v = cached[s.title][c.coordinate].value
                     rec = {
                         "cell": s.title + "!" + c.coordinate,
-                        "formula": c.value,
+                        "formula": formula,
                         "cache": v,
                         "status": "needs_review",
                     }
                     # Save Rate = Saves / Views, or another explicit cell-to-cell division.
                     m = re.fullmatch(
                         r"=\s*([A-Z]+[1-9]\d*)\s*/\s*([A-Z]+[1-9]\d*)",
-                        str(c.value).replace("$", ""),
+                        formula.replace("$", ""),
                     )
-                    if m:
+                    if m and isinstance(c.value, str):
                         try:
                             a, b = [number(s[k].value) for k in m.groups()]
                             x = number(a / b)
@@ -166,7 +210,7 @@ def excel(path, report, t, source, embed, labels, structure):
                         report["warnings"].append(rec["cell"] + " · " + t("公式待复核"))
                     report["formulas"].append(rec)
                     if v is None:
-                        v = c.value
+                        v = formula
                 value = (
                     excel_value(v, c.number_format)
                     .replace("\r\n", "\n")
@@ -181,11 +225,19 @@ def excel(path, report, t, source, embed, labels, structure):
                     if blocks:
                         cells[-1] += " " + blocks[0]
                         notes.extend(blocks[1:])
-            lines.append(
-                "| " + " | ".join(cells) + " |" if structure else "\t".join(cells)
-            )
-            if i == 1 and structure:
-                lines.append("|" + "---|" * len(row))
+            if structure:
+                rows.append(cells)
+            else:
+                lines.append("\t".join(cells))
+        if rows:
+            spans = {
+                (m.min_row - 1, m.min_col - 1): (
+                    m.max_row - m.min_row + 1,
+                    m.max_col - m.min_col + 1,
+                )
+                for m in s.merged_cells.ranges
+            }
+            lines.extend(markdown_rows(rows, spans))
         lines.extend(["", "\n\n".join(notes), ""] if notes else [""])
     return "\n".join(lines)
 
@@ -278,6 +330,7 @@ def convert(path, out, cfg):
         return not probe_error
 
     cache = path.parent / "resume"
+    ocr_cache = Path(os.environ.get("DOCUMIND_OCR_CACHE") or cache)
     resume = path.suffix == ".pdf" and cfg["provider"] == "local" and cache.is_dir()
     reused = set()
 
@@ -292,7 +345,7 @@ def convert(path, out, cfg):
         frame.save(tmp)
         try:
             result, hit = checkpointed_ocr(
-                cache / str(i) if resume else None, tmp, layout, recognize
+                ocr_cache / str(i) if resume else None, tmp, layout, recognize
             )
             if hit:
                 reused.add(i)
@@ -479,7 +532,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     warnings.append(src + " · " + t("转写不符"))
             if text:
                 item.update(
-                    text=text, status="needs_review", checks=review_fragments(text)
+                    text=text,
+                    status="needs_review",
+                    checks=review_fragments(
+                        text, layout if text == local_text else None
+                    ),
                 )
                 labels.sample(text)
                 flow = (
@@ -711,7 +768,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             for n, part in enumerate(parts, 1):
                 if ext == ".pptx":
                     source.append(t("幻灯片") + " " + str(n))
-                for para in fromstring(z.read(part)).iter():
+                document = fromstring(z.read(part))
+                for para in document.iter():
                     if para.tag.endswith("}p"):
                         source.append(
                             "".join(
@@ -727,6 +785,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             .convert(str(path), keep_data_uris=True)
             .text_content
         )
+
+        if ext == ".docx" and structure:
+            from office_tables import restore_word_tables
+
+            md = restore_word_tables(document, md)
 
         def replace(match):
             if not cfg["extract"]:

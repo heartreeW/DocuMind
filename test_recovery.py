@@ -127,7 +127,12 @@ assert len(calls)==(3 if fail else 1),len(calls)
 
         self.assertEqual(read(), ("first", False))
         self.assertEqual(read(), ("first", True))
-        next(cache.glob("*.json")).write_bytes(b"bad")
+        record = next(cache.glob("*.json"))
+        data = json.loads(record.read_bytes())
+        data["text"] = "changed after save"
+        record.write_text(json.dumps(data))
+        self.assertEqual(read(), ("first", False))
+        record.write_bytes(b"bad")
         self.assertEqual(read(), ("first", False))
         image.write_bytes(b"second")
         self.assertEqual(read(), ("second", False))

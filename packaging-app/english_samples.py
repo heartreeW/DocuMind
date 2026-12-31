@@ -61,3 +61,75 @@ def check_english(client):
                     )
     print(f"English OCR exact lines: {matched}/{len(CASES) * 6}", flush=True)
     return matched
+
+
+def check_review(client):
+    """Measure exact and reviewable identifiers separately in the actual app."""
+    labels = [
+        "Room302",
+        "Meeting room 301",
+        "DataCenter101",
+        "TrackingID246",
+        "Room 302",
+        "Station 401",
+    ]
+    files = []
+    expected = []
+    for font in ("helv", "tiro", "cour"):
+        for text in labels:
+            with pymupdf.open() as doc:
+                page = doc.new_page(width=650, height=150)
+                page.insert_text((30, 90), text, fontname=font, fontsize=34)
+                image = page.get_pixmap(matrix=pymupdf.Matrix(2, 2)).tobytes(
+                    "jpeg", jpg_quality=88
+                )
+            expected.append(text)
+            files.append(("files", (f"line-{len(files)}.jpg", image)))
+    j = (
+        client.post(
+            "jobs",
+            files=files,
+            data={
+                "config": json.dumps(
+                    {
+                        "mode": "auto",
+                        "lang": 1,
+                        "includeImages": False,
+                        "labelLanguage": "en",
+                    }
+                )
+            },
+        )
+        .raise_for_status()
+        .json()["id"]
+    )
+    url = "jobs/" + j
+    exact = suggested = flagged = 0
+    try:
+        client.get(url, timeout=240).raise_for_status()
+        for i, target in enumerate(expected, 1):
+            report = client.get(f"{url}/{i}/report.json").raise_for_status().json()
+            image = report["images"][0]
+            result = image["text"]
+            assert image["engine"] == "local"
+            variants = {
+                result.replace(c["text"], c["suggestion"], 1)
+                for c in image.get("checks", [])
+                if c.get("evidence") and c.get("suggestion")
+            }
+            if result == target:
+                exact += 1
+                assert not variants, (
+                    "Incorrect automatic review suggestion for a correct identifier"
+                )
+            elif target in variants:
+                suggested += 1
+            elif image.get("checks"):
+                flagged += 1
+            else:
+                print("Identifier requiring review", json.dumps([target, result]))
+        print(
+            f"Identifier review: {exact}/{len(expected)} exact, {suggested} correct suggestions, {flagged} flagged without matching suggestion."
+        )
+    finally:
+        client.delete(url).raise_for_status()

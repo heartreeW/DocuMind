@@ -48,7 +48,13 @@ Download the ZIP and extract it. Keep each document next to its assets folder. C
 
 ### How do I free a slot?
 
-Open History and delete an unneeded job after downloading it. Closing the browser tab alone does not stop the service. A normal server shutdown clears the entire session.
+Open History and delete an unneeded job after downloading it. Closing the browser tab alone does not stop the service. A normal shutdown clears temporary conversion results. Only PDFs explicitly saved for restart retain their recovery data.
+
+### How do I continue a long PDF after quitting?
+
+In the full workspace, add just one PDF and choose local recognition. Before starting, select **Resume this PDF after a restart**. You can now pause during conversion and resume from History after restarting the service. After an unexpected shutdown, the application rebuilds the layout, reusing saved successful OCR where possible. It does not restore unsaved edits. If a second copy of the application still has this PDF open, use that copy to continue.
+
+Recovery stores the PDF and recognized text unencrypted in the current user account. Do not enable it on shared computers or for sensitive files. Successful completion and deletion clear this copy. Unfinished copies expire after seven days, checked at launch or when you open History. To remove a damaged entry, delete it in History and reselect the source.
 
 ### Can I use another provider?
 

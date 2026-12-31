@@ -48,6 +48,10 @@ jobs:
         run: npm run notes
       - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
       - run: python -m unittest discover
+      - name: Test native credentials with disposable data
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 2
+        run: python check_hosted_vault.py
       - if: runner.os == 'Windows'
         run: |
           python -m pip install rapidocr_onnxruntime==1.4.4

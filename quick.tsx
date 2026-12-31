@@ -13,12 +13,13 @@ import {
 } from "./pictures";
 import { DraftShelf, useDraft, type Note } from "./drafts";
 export type { Note } from "./drafts";
-import { clipboardMarkdown } from "./clipboard";
+import { readClip } from "./clipboard";
 import {
   lazy,
   Suspense,
   type ComponentProps,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -53,6 +54,33 @@ type Translate = (key: string) => string;
 export { readTextNote } from "./portable";
 const accept =
   ".pdf,.docx,.xlsx,.pptx,.jpeg,.png,.jpg,.webp,.md,.markdown,.txt,.zip";
+
+// Keep image bytes out of Markdown and reuse the same generated links when
+// switching between the clipboard's original text and its optional formatting.
+function attach(files: File[], pictures: Pictures = {}) {
+  if (!files.length) return { all: pictures, links: [] as string[] };
+  if (Object.keys(pictures).length + files.length > maxImages)
+    throw Error("bundleLimit");
+  if (
+    files.some(
+      (f) =>
+        !/^image\/(png|jpeg|webp)$/.test(f.type) ||
+        !f.size ||
+        f.size > 30 * MiB,
+    ) ||
+    [...Object.values(pictures), ...files].reduce((n, f) => n + f.size, 0) >
+      100 * MiB
+  )
+    throw Error("pictureLimit");
+  const all = { ...pictures };
+  const links = files.map((f) => {
+    const path =
+      "assets/paste-" + crypto.randomUUID().slice(-12) + "." + f.type.slice(6);
+    all[path] = f;
+    return "![](" + path + ")";
+  });
+  return { all, links };
+}
 
 export function QuickStart({
   t,
@@ -102,11 +130,29 @@ export function QuickStart({
           e.target.closest("textarea,input,select,[contenteditable=true]"))
       )
         return;
-      const text = data.getData("text/plain");
+      const { text, formatted } = readClip(data);
       if (!data.files.length && !text) return;
       e.preventDefault();
-      if (data.files.length && !text.includes("\t")) choose(data.files);
-      else textNote(text, "", clipboardMarkdown(data.getData("text/html")));
+      if (!data.files.length) return textNote(text, "", formatted);
+      const files = Array.from(data.files);
+      // A screenshot alone still starts recognition. Mixed clipboard content
+      // opens as a note so that neither the text nor the local image is lost.
+      if (!text.trim() || files.some((f) => !f.type.startsWith("image/")))
+        return choose(data.files);
+      if (new Blob([text]).size > maxText || text.includes("\0"))
+        return fail("textLimit");
+      try {
+        const { all, links } = attach(files);
+        const tail = "\n\n" + links.join("\n\n");
+        open({
+          name: "",
+          text: text + tail,
+          formatted: formatted && formatted + tail,
+          pictures: all,
+        });
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "pictureLimit");
+      }
     }
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
@@ -390,6 +436,33 @@ export function Writer({
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures, openCopy);
   const [visual, switchView] = useState(false);
+  const cursor = useRef<{
+    value: string;
+    start: number;
+    end: number;
+    top: number;
+  } | null>(null);
+  function view(activate: boolean) {
+    if (activate === visual) return;
+    const el = edit.current;
+    if (el)
+      cursor.current = {
+        value: el.value,
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        top: el.scrollTop,
+      };
+    switchView(activate);
+  }
+  useLayoutEffect(() => {
+    if (visual || !cursor.current || !edit.current) return;
+    const { value, start, end, top } = cursor.current;
+    cursor.current = null;
+    if (edit.current.value === value) {
+      edit.current.setSelectionRange(start, end);
+      edit.current.scrollTop = top;
+    }
+  }, [visual]);
   const [forcePreview, enablePreview] = useState(false);
   const paused =
     !visual &&
@@ -469,24 +542,93 @@ export function Writer({
         size -= history.back.shift()!.length;
       }
     }
-    history.group = group;
+    // Escape, or editing a field back to its original value, leaves no edit.
+    if (group && history.back.at(-1) === v) {
+      history.back.pop();
+      history.group = undefined;
+    } else history.group = group;
     history.forward = [];
     announce("");
     setSavedFolder("");
     set(v);
     draft.save(name, v, all);
   }
+  const surface = useRef<HTMLDivElement>(null);
   function step(redo: boolean) {
     const from = redo ? history.forward : history.back;
     const target = from.pop();
     if (target === undefined) return;
+    // Release the visual Markdown snapshot first, otherwise the next input
+    // could replace an undo with the text from the previously focused field.
+    if (visual && document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
     (redo ? history.back : history.forward).push(md);
     history.group = undefined;
     announce("");
     setSavedFolder("");
     set(target);
     draft.save(name, target);
+    if (visual) surface.current?.focus({ preventScroll: true });
+    else {
+      let end = target.length,
+        old = md.length;
+      while (end > 0 && old > 0 && target[end - 1] === md[old - 1]) {
+        end--;
+        old--;
+      }
+      placeCaret(target, end);
+    }
   }
+  // Restore selection in the commit that replaces the controlled value.
+  // A later animation frame can steal a new caret set by the next click.
+  const pendingSelection = useRef<{ value: string; at: number } | null>(null);
+  function placeCaret(value: string, at: number) {
+    if (edit.current?.value === value) {
+      edit.current.setSelectionRange(at, at);
+      return;
+    }
+    pendingSelection.current = { value, at };
+  }
+  useLayoutEffect(() => {
+    const pending = pendingSelection.current;
+    pendingSelection.current = null;
+    const el = edit.current;
+    if (!pending || !el || el.value !== pending.value) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(pending.at, pending.at);
+  });
+  // Browser undo stacks are local to each textarea/contenteditable and reset
+  // on view changes. Use the same document history as the toolbar buttons.
+  useEffect(() => {
+    const root = surface.current;
+    if (!root || exporting) return;
+    function historyKey(e: KeyboardEvent | InputEvent) {
+      if (e.isComposing || !e.cancelable || e.defaultPrevented) return;
+      if (e.target instanceof HTMLTextAreaElement && e.target !== edit.current)
+        return;
+      if (e instanceof InputEvent) {
+        if (!["historyUndo", "historyRedo"].includes(e.inputType)) return;
+        e.preventDefault();
+        step(e.inputType === "historyRedo");
+      } else {
+        const key = e.key.toLowerCase();
+        if (
+          e.altKey ||
+          !(e.ctrlKey || e.metaKey) ||
+          (key !== "z" && key !== "y")
+        )
+          return;
+        e.preventDefault();
+        step(e.shiftKey || key === "y");
+      }
+    }
+    root.addEventListener("keydown", historyKey);
+    root.addEventListener("beforeinput", historyKey);
+    return () => {
+      root.removeEventListener("keydown", historyKey);
+      root.removeEventListener("beforeinput", historyKey);
+    };
+  });
   async function download() {
     if (!md || exporting) return;
     if (missing.length && !confirm(t("partialNote"))) return;
@@ -505,37 +647,17 @@ export function Writer({
       writing(false);
     }
   }
-  function insertPictures(files: File[]) {
+  function insertContent(files: File[], clip?: ReturnType<typeof readClip>) {
     const el = edit.current;
     if ((!el && !visual) || exporting) return;
-    const total = [...Object.values(pictures), ...files].reduce(
-      (sum, f) => sum + f.size,
-      0,
-    );
-    if (
-      files.some(
-        (f) =>
-          !/^image\/(png|jpeg|webp)$/.test(f.type) ||
-          f.size > 30 * 1024 * 1024 ||
-          !f.size,
-      ) ||
-      total > 100 * 1024 * 1024
-    ) {
-      fail("pictureLimit");
+    let media: ReturnType<typeof attach>;
+    try {
+      media = attach(files, pictures);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : "pictureLimit");
       return;
     }
-    const all = { ...pictures };
-    const links = files
-      .map((f) => {
-        const path =
-          "assets/paste-" +
-          crypto.randomUUID().slice(-12) +
-          "." +
-          f.type.slice(6);
-        all[path] = f;
-        return "![](" + path + ")";
-      })
-      .join("\n\n");
+    const { links, all } = media;
     const {
       selectionStart: start,
       selectionEnd: end,
@@ -543,21 +665,36 @@ export function Writer({
     } = el ?? { selectionStart: md.length, selectionEnd: md.length, value: md };
     const before = value.slice(0, start),
       after = value.slice(end);
-    const inserted =
-      (before && !before.endsWith("\n") ? "\n\n" : "") + links + "\n\n";
-    const result = before + inserted + after;
-    if (Object.keys(all).length > maxImages) return fail("bundleLimit");
+    const inline =
+      !!el &&
+      links.length &&
+      !clip?.text &&
+      !!before &&
+      !before.endsWith("\n") &&
+      !!after &&
+      !after.startsWith("\n");
+    const prefix =
+      (!el || links.length) && !inline && before && !before.endsWith("\n")
+        ? "\n\n"
+        : "";
+    const tail = links.length
+      ? (clip?.text ? "\n\n" : "") +
+        links.join(inline ? " " : "\n\n") +
+        (inline ? "" : "\n\n")
+      : "";
+    const insert = (text: string) => before + prefix + text + tail + after;
+    const result = insert(clip?.text || "");
+    if (clip?.formatted)
+      setPaste({ name: "", text: result, formatted: insert(clip.formatted) });
     fail("");
-    store(all);
+    if (links.length) store(all);
     change(result, undefined, all);
     if (!el) {
-      announce("visualPaste");
+      if (links.length) announce("visualPaste");
+      surface.current?.focus({ preventScroll: true });
       return;
     }
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + inserted.length, start + inserted.length);
-    });
+    placeCaret(result, result.length - after.length);
   }
   return (
     <section className="review card writer">
@@ -665,7 +802,7 @@ export function Writer({
             type="button"
             disabled={exporting}
             aria-pressed={!visual}
-            onClick={() => switchView(false)}
+            onClick={() => view(false)}
           >
             <Columns2 />
             {t("viewSplit")}
@@ -674,7 +811,7 @@ export function Writer({
             type="button"
             disabled={exporting || paused}
             aria-pressed={visual}
-            onClick={() => switchView(true)}
+            onClick={() => view(true)}
           >
             <PenLine />
             {t("viewVisual")}
@@ -694,7 +831,7 @@ export function Writer({
             multiple
             onChange={(e) => {
               if (e.target.files?.length)
-                insertPictures(Array.from(e.target.files));
+                insertContent(Array.from(e.target.files));
               e.target.value = "";
             }}
           />
@@ -726,7 +863,11 @@ export function Writer({
         </div>
       </div>
 
-      <div className={visual ? "writeGrid visualGrid" : "writeGrid"}>
+      <div
+        ref={surface}
+        tabIndex={-1}
+        className={visual ? "writeGrid visualGrid" : "writeGrid"}
+      >
         {!visual && (
           <div>
             <h2>Markdown</h2>
@@ -744,34 +885,40 @@ export function Writer({
                 if (e.dataTransfer.files.length) {
                   e.preventDefault();
                   e.stopPropagation();
-                  insertPictures(Array.from(e.dataTransfer.files));
+                  insertContent(Array.from(e.dataTransfer.files));
                 }
               }}
               onPaste={(e) => {
                 const files = Array.from(e.clipboardData.files);
-                if (
-                  files.length &&
-                  !e.clipboardData.getData("text/plain").includes("\t")
-                ) {
-                  e.preventDefault();
-                  insertPictures(files);
-                  return;
-                }
-                const plain = e.clipboardData
-                  .getData("text/plain")
-                  .replace(/\r\n?/g, "\n");
-                if (md || !plain) return;
-                const styled = clipboardMarkdown(
-                  e.clipboardData.getData("text/html"),
-                );
-                if (styled)
-                  setPaste({ name: "", text: plain, formatted: styled });
+                const clip = readClip(e.clipboardData);
+                if (!files.length && !clip.text) return;
+                e.preventDefault();
+                insertContent(files, clip);
               }}
-              onChange={(e) => change(e.target.value, typing.current)}
+              onCut={() => {
+                typing.current = {};
+              }}
+              onChange={(e) => {
+                const kind = (e.nativeEvent as InputEvent).inputType;
+                const boundary = [
+                  "insertLineBreak",
+                  "insertFromDrop",
+                  "deleteByCut",
+                ].includes(kind);
+                change(e.target.value, boundary ? undefined : typing.current);
+              }}
+              onPointerDown={() => {
+                typing.current = {};
+              }}
               onBlur={() => {
                 typing.current = {};
               }}
               onKeyDown={(e) => {
+                if (
+                  /^(Arrow|Home|End|Page)/.test(e.key) ||
+                  ((e.metaKey || e.ctrlKey) && e.key === "a")
+                )
+                  typing.current = {};
                 if ((e.metaKey || e.ctrlKey) && e.key === "s") {
                   e.preventDefault();
                   download();
@@ -800,13 +947,34 @@ export function Writer({
               e.preventDefault();
               if (document.activeElement instanceof HTMLElement)
                 document.activeElement.blur();
-              insertPictures(files);
+              insertContent(files);
             }}
             onPaste={(e) => {
-              if (!visual || !e.clipboardData.files.length) return;
+              const target = e.target as HTMLElement;
+              if (!visual || target instanceof HTMLTextAreaElement) return;
+              const files = Array.from(e.clipboardData.files);
+              const clip = readClip(e.clipboardData);
+              if (!files.length) {
+                if (
+                  !clip.text ||
+                  (!clip.formatted && e.clipboardData.getData("text/plain"))
+                )
+                  return;
+                // Plain inline edits stay with the caret and native IME.
+                if (
+                  !target.hasAttribute("data-new-paragraph") ||
+                  target.textContent
+                ) {
+                  if (!e.clipboardData.getData("text/plain")) {
+                    e.preventDefault();
+                    document.execCommand("insertText", false, clip.text);
+                  }
+                  return;
+                }
+              }
               e.preventDefault();
-              (e.target as HTMLElement).blur();
-              insertPictures(Array.from(e.clipboardData.files));
+              target.blur();
+              insertContent(files, clip);
             }}
             onKeyDown={(e) => {
               if (

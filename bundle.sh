@@ -16,7 +16,7 @@ cat > "$base/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>local.documind.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.6.0</string>
-<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>CFBundleIconFile</key><string>DocuMind</string>
 <key>LSUIElement</key><true/>
 </dict></plist>

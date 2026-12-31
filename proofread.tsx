@@ -15,6 +15,7 @@ export type Finding = {
   text: string;
   reason: string;
   suggestion?: string;
+  evidence?: "matchingGlyph" | "repeatReading";
   offsets?: number[];
 };
 type Occurrence = Finding & { path: string; at: number; alt: boolean };
@@ -41,13 +42,16 @@ export function collectFindings(images: Options["images"], text: string) {
         )
           continue;
         if (finding.reason === "duplicateLine") {
-          const previous = at - finding.text.length - 1;
+          const separator = text.endsWith("  \n", at) ? "  \n" : "\n";
+          const previous = at - finding.text.length - separator.length;
+          const end = at + finding.text.length;
           if (
             previous < 0 ||
             (previous > 0 && text[previous - 1] !== "\n") ||
-            !text.startsWith(finding.text + "\n", previous) ||
-            (at + finding.text.length < text.length &&
-              text[at + finding.text.length] !== "\n")
+            !text.startsWith(finding.text + separator, previous) ||
+            (end < text.length &&
+              text[end] !== "\n" &&
+              !text.startsWith("  \n", end))
           )
             continue;
         }
@@ -90,7 +94,8 @@ export function patchFindings(
     const value = values.get(at);
     if (value === undefined || value === word) continue;
     const removeLine = reason === "duplicateLine" && value === "";
-    out.push(text.slice(cursor, removeLine ? at - 1 : at), value);
+    const separator = text.endsWith("  \n", at) ? 3 : 1;
+    out.push(text.slice(cursor, removeLine ? at - separator : at), value);
     cursor = at + word.length;
   }
   out.push(text.slice(cursor));
@@ -220,7 +225,7 @@ export default function Proofread({
               </mark>
               {right}
             </div>
-            <small>{t(reason)}</small>
+            <small>{t(item.evidence ?? reason)}</small>
             {!duplicate && (
               <label>
                 {t("proofInput")}

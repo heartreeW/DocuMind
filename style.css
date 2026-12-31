@@ -2233,3 +2233,30 @@ nav {
 .credential small:empty {
   display: none;
 }
+.resumeOption {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin: 13px 0;
+  cursor: pointer;
+  line-height: 1.55;
+}
+.resumeOption input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--blue);
+}
+.resumeOption small {
+  display: block;
+  color: #58667b;
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.recoverOffer {
+  margin-bottom: 16px;
+  max-width: 100%;
+  white-space: normal;
+}

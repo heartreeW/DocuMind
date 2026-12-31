@@ -1,15 +1,19 @@
 // Read a clipboard fragment in an inert template. Never attach it to the page,
 // fetch linked resources, or copy arbitrary attributes into the Markdown.
-export function clipboardMarkdown(html: string): string | undefined {
+export function clipboardMarkdown(
+  html: string,
+  fallback = false,
+): string | undefined {
   if (!html || html.length > 1_000_000) return;
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
   if (
-    root.querySelector("table") ||
-    !root.querySelector(
-      "h1,h2,h3,h4,h5,h6,strong,b,i,em,blockquote,ul,ol,a[href],pre,code",
-    )
+    !fallback &&
+    (root.querySelector("table") ||
+      !root.querySelector(
+        "h1,h2,h3,h4,h5,h6,strong,b,i,em,blockquote,ul,ol,a[href],pre,code",
+      ))
   )
     return;
   const escape = (s: string) => s.replace(/[\\`*_[\]<>]/g, "\\$&");
@@ -41,6 +45,13 @@ export function clipboardMarkdown(html: string): string | undefined {
       ].includes(tag)
     )
       return "";
+    if (tag === "tr") {
+      return (
+        Array.from(el.children, (cell) =>
+          render(cell).trim().replace(/\n/g, " "),
+        ).join("\t") + "\n"
+      );
+    }
     if (tag === "br") return "  \n";
     if (tag === "img") return escape(el.getAttribute("alt") || "");
     if (tag === "hr") return block("---");
@@ -66,8 +77,14 @@ export function clipboardMarkdown(html: string): string | undefined {
               tag === "ol"
                 ? (Number.isSafeInteger(start) ? start + i : i + 1) + ". "
                 : "- ";
+            const check = li.querySelector<HTMLInputElement>(
+              ":scope > input[type=checkbox], :scope > p:first-child > input[type=checkbox]",
+            );
+            const task =
+              check && !check.hidden ? (check.checked ? "[x] " : "[ ] ") : "";
             return (
               marker +
+              task +
               render(li)
                 .trim()
                 .replace(/\n{2,}/g, "\n")
@@ -119,4 +136,16 @@ export function clipboardMarkdown(html: string): string | undefined {
   } catch {
     return;
   }
+}
+
+// Some applications provide HTML alone. In that case, use the same inert
+// parser for ordinary paragraphs and tab-separated table cells too.
+export function readClip(data: DataTransfer) {
+  const plain = data.getData("text/plain").replace(/\r\n?/g, "\n");
+  const html = data.getData("text/html");
+  const formatted = clipboardMarkdown(html, !plain);
+  return {
+    text: plain || formatted || "",
+    formatted: plain ? formatted : undefined,
+  };
 }

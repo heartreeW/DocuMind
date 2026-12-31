@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pymupdf
-from english_samples import check_english
+from english_samples import check_english, check_review
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -256,6 +256,7 @@ try:
             c.delete(url).raise_for_status()
         print("Hidden OCR layer and grouped table with blank cells passed.")
         # Record strict matches independently of whether conversion succeeded.
+        check_review(c)
         exact = check_english(c)
         if sys.platform == "win32":
             assert exact >= 131, "Below the RC1 RapidOCR baseline"

@@ -82,11 +82,11 @@ In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 see
 
 **Limits** · 20 files per batch, 30 MB each, 100 MB total, 300 pages per PDF and 100 images per document. Remove encryption first. Each file has a six-minute timeout.
 
-In the full workspace, enter a PDF range like `2-4, 8` to keep those original page numbers. Pause one local PDF and resume it from History before quitting. A retry reuses successful OCR and keeps the previous result if one exists. Review the detected document type, text and table headings against the original.
+In the full workspace, enter a PDF range like `2-4, 8` to keep those original page numbers. For a single local PDF, select **Resume this PDF after a restart** before conversion to keep progress across restarts. The original and recognized text are stored unencrypted on this device. Open **History** to continue. Completion or deletion clears the recovery copy. Unfinished copies expire after seven days and are removed on startup or when History opens. Recovery is off by default. A retry reuses successful OCR and keeps the previous result if one exists. Review the detected document type, text and table headings against the original.
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.2** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.3** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
 
 Local full-page PDF scans can exceed 100 images, up to 300 images total with at most 100 embedded images. Above 100 images, rendered scan pages must fit in 256 MiB. The 30 MB file limit, six-minute timeout and 100-image limit for external recognition still apply.
 
@@ -100,7 +100,7 @@ See [provider setup](docs/providers.md) before sending images to another service
 
 ## Keep your results
 
-The ZIP maps files through `manifest.json`. Each successful numbered folder contains `document.md`, `report.json` and any images in `assets/`. Keep these paths together. Download before stopping the service. Delete individual jobs in **History**. A normal shutdown with Control+C clears the session. A crash may leave temporary files.
+The ZIP maps files through `manifest.json`. Each successful numbered folder contains `document.md`, `report.json` and any images in `assets/`. Keep these paths together. Download before stopping the service. Delete individual jobs in **History**. A normal shutdown with Control+C clears temporary results. Opted-in recovery copies of unfinished PDFs remain on this device. A crash may leave temporary files.
 
 ## Desktop app
 

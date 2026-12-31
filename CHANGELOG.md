@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.3 · build 22
+
+- Opt in per local PDF to recover progress after restarting the service. The source and OCR data stay unencrypted on the device. Recovery copies are deleted on completion or removal, or collected at startup or in History after seven days. Preview downloads finish before job cleanup.
+- Preserve merged Word columns and hierarchical Excel headers. Keep currency signs, accounting negatives and available array formulas. Avoid joining separate annual PDF tables.
+- Check spacing in short identifiers against the original image. On Windows, supported glyph alternatives remain review suggestions. Markdown hard line breaks no longer prevent repeat-line review.
+- Keep both text and local images when pasting mixed content into notes. Images follow the pasted text. Undo and redo work across source and visual views.
+
+单份本地 PDF 可选择跨重启恢复，默认关闭。修复了 Word 纵向合并导致的错列、Excel 多级表头及金额显示、PDF 跨年度误拼、混合粘贴丢字和撤销后选区错位等问题。编号校对以原图为依据，可疑数字仍由用户确认。
+
 ## v0.6.0-dev.2 · build 21
 
 - Review local document classification, OCR omissions, repeated lines, and numeric discrepancies. Preserve original images and check complex headers against the source. Aligned borderless numeric tables are supported under conservative conditions.

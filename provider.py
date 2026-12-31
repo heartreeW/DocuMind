@@ -14,9 +14,9 @@ from statistics import median
 from urllib.parse import urlsplit
 
 import httpx
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from fidelity import reading_order
+from fidelity import code_alternative, reading_order
 
 BASES = {
     "openai": "https://api.openai.com/v1",
@@ -249,6 +249,120 @@ def windows_ocr():
     return RapidOCR()
 
 
+def identifier_line(image, text, verbatim):
+    """Resolve a Vision word break only on a clean, single-line identifier.
+
+    Preserve every digit. If the two reads disagree about a letter, require
+    a corresponding extra glyph in the original image at both contrasts.
+    """
+    split = re.fullmatch(r"([a-zA-Z]{3,40}) ([A-Z]{0,4})([0-9]{2,12})", text)
+    if not split or not 2 * image.height <= image.width <= 8192 or image.height > 768:
+        return text
+    prefix, ending, digits = split.groups()
+    joined = prefix + ending + digits
+    missing_letter = False
+    if verbatim == text:
+        # One ordinary word followed by a number is not an identifier.
+        if ending or not re.search("[a-z][A-Z]", prefix):
+            return text
+    elif verbatim != joined:
+        if not ending or not re.fullmatch(prefix + "[A-Z]" + ending + digits, verbatim):
+            return text
+        joined = verbatim
+        missing_letter = True
+    image = image.convert("L")
+    exact = 0
+    for threshold in (105, 165):
+        ink = image.point([255] * threshold + [0] * (256 - threshold))
+        bbox = ink.getbbox()
+        if not bbox:
+            return text
+        _, top, _, bottom = bbox
+        height = bottom - top
+        columns, rows = ink.getprojection()
+        if not 18 <= height <= 180 or not all(rows[top:bottom]):
+            return text
+        runs = list(re.finditer(b"\x01+", bytes(columns)))
+        if len(runs) == len(joined):
+            exact += 1
+        elif len(runs) != len(joined) - 1 or missing_letter or verbatim == text:
+            return text
+        gaps = [b.start() - a.end() for a, b in pairwise(runs)]
+        # Anchor at the right to tolerate a pair of touching letters to
+        # the left of the suffix. A distinct word gap always wins.
+        boundary = len(runs) - len(ending) - len(digits) - 1
+        if gaps[boundary] > 0.21 * height or max(gaps) > height / 3:
+            return text
+    return joined if exact else text
+
+
+def _matches_glyph(crop, line, index, replacement):
+    """Corroborate a lookalike with another character on the same baseline."""
+    letters = line.replace(" ", "")
+    index -= line[:index].count(" ")
+    donors = [i for i, c in enumerate(letters) if c == replacement]
+    if not donors:
+        return False
+    for threshold in (105, 165):
+        ink = crop.point([255] * threshold + [0] * (256 - threshold))
+        bbox = ink.getbbox()
+        if not bbox or bbox[3] - bbox[1] < 18:
+            return False
+        columns, _ = ink.getprojection()
+        runs = list(re.finditer(b"\x01+", bytes(columns)))
+        if len(runs) != len(letters):
+            return False
+
+        def glyph(i, ink=ink, runs=runs, bbox=bbox):
+            return ink.crop((runs[i].start(), bbox[1], runs[i].end(), bbox[3]))
+
+        sample = glyph(index)
+        if sample.width < 5:
+            return False
+        support = []
+        for donor in donors:
+            other = glyph(donor)
+            if abs(sample.width - other.width) > 1:
+                continue
+            other = other.resize(sample.size, Image.Resampling.NEAREST)
+            delta = ImageChops.difference(sample, other)
+            if delta.histogram()[255] <= 0.12 * sample.histogram()[255]:
+                support.append(donor)
+        if not support:
+            return False
+        donors = support
+    return True
+
+
+def code_evidence(image, quad, line):
+    """Optional corroboration for review. Never alter the transcription."""
+    if len(line) > 100 or not re.fullmatch(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*", line):
+        return None
+    alternate = code_alternative(line)
+    if not alternate:
+        return None
+    _, index, char = alternate
+    xs, ys = zip(*quad)
+    if abs(ys[0] - ys[1]) > 3 or abs(ys[2] - ys[3]) > 3:
+        return None
+    bounds = (
+        max(0, int(min(xs))),
+        max(0, int(min(ys))),
+        min(image.width, int(max(xs)) + 1),
+        min(image.height, int(max(ys)) + 1),
+    )
+    left, top, right, bottom = bounds
+    height = bottom - top
+    if not 18 <= height <= 256 or not 1.5 * height <= right - left <= 32 * height:
+        return None
+    if _matches_glyph(image.crop(bounds).convert("L"), line, index, char):
+        return "matchingGlyph"
+    proposed = line[:index] + char + line[index + 1 :]
+    if reread_strip(image, bounds, proposed):
+        return "repeatReading"
+    return None
+
+
 def spaced_line(image, quad, text):
     """Recover missing word spaces only on clean, horizontal Latin text lines."""
     if not re.fullmatch(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*", text):
@@ -450,6 +564,25 @@ def recognize(cfg, path, prompt=None, *, layout=None):
                             "y": sum(b["y"] for b in boxes) / len(boxes),
                         }
                     ]
+                if layout is not None:
+                    attempts = 0
+                    for box, (quad, _) in zip(boxes, rows):
+                        if attempts >= 4:
+                            break
+                        if not code_alternative(box["text"]):
+                            continue
+                        attempts += 1
+                        if line:
+                            xs, ys = zip(*(p for coords, _ in rows for p in coords))
+                            quad = [
+                                (min(xs), min(ys)),
+                                (max(xs), min(ys)),
+                                (max(xs), max(ys)),
+                                (min(xs), max(ys)),
+                            ]
+                        evidence = code_evidence(im, quad, box["text"])
+                        if evidence:
+                            box["codeEvidence"] = evidence
             if layout is not None:
                 layout.extend(boxes)
             return reading_order(boxes)
@@ -459,6 +592,11 @@ def recognize(cfg, path, prompt=None, *, layout=None):
         )
         try:
             boxes = json.loads(raw)
+            if len(boxes) == 1 and "verbatim" in boxes[0]:
+                row = boxes[0]
+                raw_text = row.pop("verbatim")
+                with Image.open(path) as image:
+                    row["text"] = identifier_line(image, row["text"], raw_text)
             if layout is not None:
                 layout.extend(boxes)
             return reading_order(boxes)

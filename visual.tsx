@@ -194,6 +194,7 @@ function Field({
       role="textbox"
       aria-label={label}
       data-placeholder={adding ? label : undefined}
+      data-new-paragraph={mark === "" ? "" : undefined}
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       onFocus={() => {

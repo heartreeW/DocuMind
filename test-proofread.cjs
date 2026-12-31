@@ -60,6 +60,65 @@ assert.deepEqual(
   collectFindings(images, stale).map((item) => item.at),
   [year],
 );
+for (const ending of ["", "  \nOther text"]) {
+  const hardBreaks = prefix + [line, line, line].join("  \n") + ending;
+  const secondAt = prefix.length + line.length + 3;
+  const thirdAt = secondAt + line.length + 3;
+  const duplicate = collectFindings(
+    [
+      {
+        path: "assets/1.png",
+        checks: [
+          { text: line, reason: "duplicateLine", offsets: [secondAt, thirdAt] },
+        ],
+      },
+    ],
+    hardBreaks,
+  );
+  const remove = new Map([
+    [secondAt, ""],
+    [thirdAt, ""],
+  ]);
+  assert.equal(
+    patchFindings(hardBreaks, duplicate, remove),
+    prefix + line + ending,
+  );
+  remove.delete(secondAt);
+  assert.equal(
+    patchFindings(hardBreaks, duplicate, remove),
+    prefix + line + "  \n" + line + ending,
+  );
+  remove.clear();
+  assert.equal(patchFindings(hardBreaks, duplicate, remove), hardBreaks);
+}
+const label = prefix + "Bo0k411";
+const evidence = collectFindings(
+  [
+    {
+      path: "assets/1.png",
+      checks: [
+        {
+          text: "Bo0k411",
+          reason: "ambiguousCode",
+          evidence: "matchingGlyph",
+          suggestion: "Book411",
+          offsets: [prefix.length],
+        },
+      ],
+    },
+  ],
+  label,
+);
+assert.equal(evidence[0].evidence, "matchingGlyph");
+assert.equal(patchFindings(label, evidence, new Map()), label);
+assert.equal(
+  patchFindings(
+    label,
+    evidence,
+    new Map([[prefix.length, evidence[0].suggestion]]),
+  ),
+  prefix + "Book411",
+);
 console.log(
   "OCR review verified for adjacent duplicates, undo, stale offsets and non-BMP text.",
 );

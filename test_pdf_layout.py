@@ -290,6 +290,49 @@ class LayoutTests(unittest.TestCase):
         self.assertIn("Cost / FY25 / Q2", md)
         self.assertEqual(self.events, ["pdfTable", "pdfTable"])
 
+    def test_framed_title_does_not_hide_nested_header_or_merge_new_section(self):
+        nested(self.page(), 580)
+        page = self.page()
+        nested(page, 100)
+        for x in (40, 520):
+            page.draw_line((x, 70), (x, 100))
+        page.draw_line((40, 70), (520, 70))
+        page.insert_text((50, 89), "Second section")
+        md = self.convert()
+        self.assertEqual(md.count("Revenue / FY25 / Q2"), 2)
+        self.assertEqual(md.count("Second section"), 1)
+        self.assertEqual(md.count("| East | 1,200 |  | 3 |"), 2)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertLess(md.index("Second section"), md.rindex("Revenue / FY25 / Q2"))
+
+    def test_distinct_year_header_does_not_look_like_numeric_data(self):
+        grid(self.page(), [("Region", "Sales", "Costs"), ("North", "23", "20")], 680)
+        grid(self.page(), [("Region", "2025", "2026"), ("South", "15", "14")], 65)
+        md = self.convert()
+        self.assertIn(
+            "| Region | 2025 | 2026 |\n|---|---|---|\n| South | 15 | 14 |", md
+        )
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+
+    def test_repeated_year_header_joins_only_adjacent_pages(self):
+        header = ("Region", "2025", "2026")
+        grid(self.page(), [header, ("North", "23", "20")], 680)
+        grid(self.page(), [header, ("South", "15", "14")], 65)
+        md = self.convert()
+        self.assertEqual(md.count("| Region | 2025 | 2026 |"), 1)
+        self.assertIn("| North | 23 | 20 |\n| South | 15 | 14 |", md)
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+
+    def test_nonadjacent_selection_preserves_both_headers(self):
+        grid(self.page(), [HEADER, A], 680)
+        self.page().insert_text((45, 75), "Skipped")
+        grid(self.page(), [HEADER, B], 60)
+        md = self.convert(pageNumbers=[1, 3])
+        self.assertEqual(md.count("| Code | Item | Amount |"), 2)
+        self.assertNotIn("Skipped", md)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+
     def test_empty_subheading_is_not_filled_from_its_neighbor(self):
         nested(self.page(), 60, blank=True)
         md = self.convert()

@@ -25,6 +25,48 @@ class ProgressTests(unittest.TestCase):
             )
         )
 
+    def test_deletion_waits_for_opening_preview_and_rejects_late_readers(self):
+        folder = self.root / "demo"
+        folder.mkdir()
+        path = folder / "1.jpg"
+        path.write_bytes(b"fixture")
+
+        async def exercise():
+            opened, proceed = asyncio.Event(), asyncio.Event()
+
+            async def preview(scope, receive, send):
+                opened.set()
+                await proceed.wait()
+                self.assertEqual(path.read_bytes(), b"fixture")
+
+            task = asyncio.create_task(asyncio.sleep(0))
+            await task
+            server.jobs["demo"] = {"done": True, "task": task}
+            app = server.JobFiles(preview)
+            scope = {
+                "type": "http",
+                "method": "GET",
+                "path": "/api/jobs/demo/1/preview/1.jpg",
+            }
+            first = asyncio.create_task(app(scope, None, None))
+            await opened.wait()
+            deleting = asyncio.create_task(server.delete("demo"))
+            await asyncio.sleep(0)
+            self.assertFalse(deleting.done())
+            status = []
+
+            async def receive_status(message):
+                if "status" in message:
+                    status.append(message["status"])
+
+            await asyncio.wait_for(app(scope, None, receive_status), 1)
+            self.assertEqual(status, [404])
+            proceed.set()
+            await asyncio.wait_for(asyncio.gather(first, deleting), 1)
+            self.assertFalse(folder.exists())
+
+        asyncio.run(exercise())
+
     def test_snapshot_history_and_stream_agree_after_pack_failure(self):
         url = "/api/jobs/demo"
         self.assertEqual(self.client.get(url + "/status").status_code, 404)
