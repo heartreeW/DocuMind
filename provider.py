@@ -300,7 +300,7 @@ def _matches_glyph(crop, line, index, replacement):
     """Corroborate a lookalike with another character on the same baseline."""
     letters = line.replace(" ", "")
     index -= line[:index].count(" ")
-    donors = [i for i, c in enumerate(letters) if c == replacement]
+    donors = [i for i, c in enumerate(letters) if i != index and c == replacement]
     if not donors:
         return False
     for threshold in (105, 165):
@@ -343,7 +343,10 @@ def code_evidence(image, quad, line):
         return None
     _, index, char = alternate
     xs, ys = zip(*quad)
-    if abs(ys[0] - ys[1]) > 3 or abs(ys[2] - ys[3]) > 3:
+    # A long strip can have slightly sloping detector edges even when its
+    # printed baseline is level. Bound the tolerance by both width and height.
+    tilt = max(3, min((max(xs) - min(xs)) * 0.02, (max(ys) - min(ys)) * 0.12))
+    if any(abs(ys[i] - ys[i + 1]) > tilt for i in (0, 2)):
         return None
     bounds = (
         max(0, int(min(xs))),
@@ -355,7 +358,12 @@ def code_evidence(image, quad, line):
     height = bottom - top
     if not 18 <= height <= 256 or not 1.5 * height <= right - left <= 32 * height:
         return None
-    if _matches_glyph(image.crop(bounds).convert("L"), line, index, char):
+    crop = image.crop(bounds).convert("L")
+    # The observed character may itself have a matching exemplar. Do not
+    # suggest a different code on the strength of an ambiguous second read.
+    if _matches_glyph(crop, line, index, line[index]):
+        return None
+    if _matches_glyph(crop, line, index, char):
         return "matchingGlyph"
     proposed = line[:index] + char + line[index + 1 :]
     if reread_strip(image, bounds, proposed):
@@ -540,28 +548,34 @@ def single_line(image, rows):
     return " ".join(words)
 
 
+def _rapid_box(quad, text, width, height):
+    """Keep normalized detector edges for source-image review, including rotated boxes."""
+    xs, ys = zip(*quad)
+    edges = (min(xs) / width, min(ys) / height, max(xs) / width, max(ys) / height)
+    return {
+        "text": text,
+        "x": float(sum(xs) / len(xs) / width),
+        "y": float(sum(ys) / len(ys) / height),
+        "bounds": [min(1.0, max(0.0, float(edge))) for edge in edges],
+    }
+
+
 def rapid_text(path, *, layout=None):
     rows, _ = windows_ocr()(path.read_bytes())
     with Image.open(path) as im:
         w, h = im.size
         rows = [(row[0], spaced_line(im, row[0], row[1])) for row in rows or []]
         line = single_line(im, rows)
-        boxes = [
-            {
-                "text": row[1],
-                "x": sum(pt[0] for pt in row[0]) / 4 / w,
-                "y": sum(pt[1] for pt in row[0]) / 4 / h,
-            }
-            for row in rows
-        ]
         if line:
-            boxes = [
-                {
-                    "text": line,
-                    "x": sum(b["x"] for b in boxes) / len(boxes),
-                    "y": sum(b["y"] for b in boxes) / len(boxes),
-                }
+            xs, ys = zip(*(p for coords, _ in rows for p in coords))
+            union = [
+                (min(xs), min(ys)),
+                (max(xs), min(ys)),
+                (max(xs), max(ys)),
+                (min(xs), max(ys)),
             ]
+            rows = [(union, line)]
+        boxes = [_rapid_box(quad, text, w, h) for quad, text in rows]
         if layout is not None:
             attempts = 0
             for box, (quad, _) in zip(boxes, rows):
@@ -570,14 +584,6 @@ def rapid_text(path, *, layout=None):
                 if not code_alternative(box["text"]):
                     continue
                 attempts += 1
-                if line:
-                    xs, ys = zip(*(p for coords, _ in rows for p in coords))
-                    quad = [
-                        (min(xs), min(ys)),
-                        (max(xs), min(ys)),
-                        (max(xs), max(ys)),
-                        (min(xs), max(ys)),
-                    ]
                 evidence = code_evidence(im, quad, box["text"])
                 if evidence:
                     box["codeEvidence"] = evidence

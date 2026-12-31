@@ -53,6 +53,7 @@ type ImageRecord = {
   originalReading?: string;
   chart?: Chart;
   restoredArrows?: number;
+  joinedSigns?: number;
   table?: {
     header: string;
     region: Region;
@@ -530,6 +531,7 @@ export default function Review({
         </p>
       )}
       <Proofread
+        request={request}
         t={t}
         md={md}
         images={images}
@@ -924,6 +926,14 @@ export default function Review({
                         </span>
                         <ArrowUpRight />
                       </button>
+                      {!!im.joinedSigns && (
+                        <small>
+                          {t("signSpacing").replace(
+                            "{n}",
+                            String(im.joinedSigns),
+                          )}
+                        </small>
+                      )}
                       {!!im.restoredArrows && (
                         <small>
                           {t("arrowCount").replace(
@@ -956,7 +966,8 @@ export default function Review({
                           </button>
                         </>
                       )}
-                      {(!!im.restoredArrows ||
+                      {(!!im.joinedSigns ||
+                        !!im.restoredArrows ||
                         !!im.table?.reread ||
                         !!im.table?.recovered) &&
                         im.originalReading && (
@@ -965,7 +976,7 @@ export default function Review({
                             <pre>{im.originalReading}</pre>
                           </details>
                         )}
-                      {im.checks?.map(({ text, reason, offsets }) => (
+                      {im.checks?.map(({ text, reason, offsets, region }) => (
                         <button
                           key={text}
                           className="file warn"
@@ -976,7 +987,13 @@ export default function Review({
                               !report.revision &&
                               md.startsWith(text, offsets[0])
                             ) {
-                              locate(im.path, text, offsets[0]);
+                              locate(
+                                im.path,
+                                text,
+                                offsets[0],
+                                text.length,
+                                region,
+                              );
                               return;
                             }
                             if (offsets?.length) {

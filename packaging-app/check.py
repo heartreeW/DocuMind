@@ -36,6 +36,56 @@ class Catalog(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def check_repeated_record(client):
+    """Two identical page-leading transactions must survive in the saved ZIP."""
+    with pymupdf.open() as pdf:
+        for top, other in (
+            (685, ("SKU 13", "May", "USD 101.53")),
+            (55, ("SKU 14", "June", "USD 230.00")),
+        ):
+            page = pdf.new_page(width=600, height=800)
+            for i in range(3):
+                page.draw_line((40, top + i * 30), (490, top + i * 30))
+            for j in range(4):
+                page.draw_line((40 + 150 * j, top), (40 + 150 * j, top + 60))
+            for i, row in enumerate((("SKU 12", "April", "USD 800.99"), other)):
+                for j, value in enumerate(row):
+                    page.insert_text(
+                        (48 + 150 * j, top + 18 + 30 * i), value, fontsize=10
+                    )
+        data = pdf.tobytes()
+    job = (
+        client.post(
+            "jobs",
+            files={"files": ("billing.pdf", data)},
+            data={
+                "config": json.dumps(
+                    {"mode": "faithful", "joinTables": True, "lang": 1}
+                )
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    url = "jobs/" + job["id"]
+    try:
+        client.get(url).raise_for_status()
+        with zipfile.ZipFile(
+            io.BytesIO(client.get(url + "/DocuMind.zip").raise_for_status().content)
+        ) as archive:
+            body = archive.read("1/document.md").decode()
+            assert (
+                body.count("USD 800.99") == 2
+                and body.count("USD 101.53") == 1
+                and body.count("USD 230.00") == 1
+            ), body
+            events = json.loads(archive.read("1/report.json"))["pdfDetails"]
+            assert not any(x["kind"] == "pdfJoined" for x in events)
+        print("Two identical page-leading amounts retained in the ZIP.")
+    finally:
+        client.delete(url).raise_for_status()
+
+
 def check_catalog(client):
     with HTTPServer(("127.0.0.1", 0), Catalog) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -291,6 +341,7 @@ try:
             timeout=480,
         )
         # Record strict matches independently of whether conversion succeeded.
+        check_repeated_record(c)
         check_review(c)
         exact = check_english(c)
         if sys.platform == "win32":

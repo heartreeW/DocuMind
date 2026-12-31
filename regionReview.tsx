@@ -15,6 +15,52 @@ export type Chart = {
   proposal?: { original: string; replacement: string } | null;
 };
 
+// Compare at Unicode code-point boundaries. Show raw results for whole
+// pages, where the engines may use completely different reading orders.
+export function ComparedText({
+  text,
+  other,
+  t,
+}: {
+  text: string;
+  other?: string;
+  t: Shared["t"];
+}) {
+  if (!other || text === other || text.length > 2048 || other.length > 2048)
+    return <span>{text}</span>;
+  const a = Array.from(text),
+    b = Array.from(other);
+  let start = 0,
+    end = a.length,
+    right = b.length;
+  while (start < end && start < right && a[start] === b[start]) start++;
+  while (end > start && right > start && a[end - 1] === b[right - 1]) {
+    end--;
+    right--;
+  }
+  const diff = a.slice(start, end).join("");
+  const type = /^[0-9]$/.test(diff)
+    ? "readDigit"
+    : /^[A-Z]$/.test(diff)
+      ? "readUpper"
+      : /^[a-z]$/.test(diff)
+        ? "readLower"
+        : "";
+  if (!diff || diff.length > 80) return <span>{text}</span>;
+  return (
+    <span>
+      {a.slice(0, start).join("")}
+      <mark className="readDiff">{diff}</mark>
+      {a.slice(end).join("")}
+      {type && (
+        <small className="glyphName">
+          {t(type).replace("{c}", diff.toUpperCase())}
+        </small>
+      )}
+    </span>
+  );
+}
+
 export function Crop({
   src,
   alt,
@@ -298,7 +344,7 @@ export function RegionReader({
                   {t("regionDiff")}
                 </p>
               )}
-              {results.readings.map(({ engine, text }) => (
+              {results.readings.map(({ engine, text }, index) => (
                 <button
                   key={engine}
                   className="reading"
@@ -309,7 +355,11 @@ export function RegionReader({
                   }}
                 >
                   <b>{engine}</b>
-                  <span>{text}</span>
+                  <ComparedText
+                    text={text}
+                    other={results.readings[1 - index]?.text}
+                    t={t}
+                  />
                 </button>
               ))}
               <textarea

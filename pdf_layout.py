@@ -539,12 +539,16 @@ def header_key(row):
 
 
 def numeric_columns(row):
-    return {
-        i
-        for i, value in enumerate(row)
-        if any(c.isdigit() for c in (value or ""))
-        and re.fullmatch(r"[+−$€¥£%-]?[\d.,/ :–-]+%?", (value or "").strip())
-    }
+    columns = set()
+    for i, value in enumerate(row):
+        text = (value or "").strip()
+        if text.startswith("(") and text.endswith(")"):
+            text = text[1:-1].strip()
+        if any(c.isdigit() for c in text) and re.fullmatch(
+            r"[+−$€¥£%-]?[\d.,/ :–-]+%?", text
+        ):
+            columns.add(i)
+    return columns
 
 
 def year_labels(row):
@@ -556,9 +560,75 @@ def year_labels(row):
         and len(years) < len(row)
         and all(
             any(c.isalpha() for c in v) or re.fullmatch(r"(?:19|20)\d{2}", v)
-            for v in row
+            for v in (row if row[0] else row[1:])
         )
     )
+
+
+def looks_like_amount(value):
+    return bool(re.search(r"(?<!\w)\d+[.,]\d|[$€¥£]\s*\d|\d\s*%", value))
+
+
+def safe_label(value):
+    """Limit the text duplicated across a merged header to short labels."""
+    pieces = value.splitlines()
+    return (
+        0 < len(value) <= 160
+        and len(pieces) <= 3
+        and not looks_like_amount(value)
+        and all(
+            any(c.isalpha() for c in piece)
+            or re.fullmatch(r"(19|20)\d{2}", piece.strip())
+            for piece in pieces
+        )
+    )
+
+
+def resembles_record(header, row):
+    """Never drop a repeated amount or a code matching the record below."""
+    for label, value in zip(header, header_key(row), strict=True):
+        if looks_like_amount(label):
+            return True
+        if (
+            any(c.isdigit() for c in label)
+            and any(c.isalpha() for c in label)
+            and re.sub(r"\d+", "#", label) == re.sub(r"\d+", "#", value)
+        ):
+            return True
+    return False
+
+
+def consistent_units(*bodies):
+    """Look beyond blank boundary cells for explicit unit conflicts."""
+    units = {}
+    for body in bodies:
+        for row in body:
+            for i, value in enumerate(row):
+                marker = re.search(r"[$€¥£%]", value or "")
+                if (
+                    marker
+                    and any(c.isdigit() for c in value)
+                    and units.setdefault(i, marker[0]) != marker[0]
+                ):
+                    return False
+    return True
+
+
+def compatible_records(rows):
+    """Require positive column evidence despite occasionally empty amounts."""
+    common = None
+    types = {}
+    for row in rows:
+        numeric = numeric_columns(row)
+        common = numeric if common is None else common & numeric
+        if not common or sum(bool((v or "").strip()) for v in row) < 2:
+            return False
+        for i, value in enumerate(row):
+            if not (value or "").strip():
+                continue
+            if types.setdefault(i, i in numeric) != (i in numeric):
+                return False
+    return True
 
 
 @dataclass
@@ -575,8 +645,14 @@ class Grid:
     def header(self):
         return header_key(self.rows[0])
 
-    def render(self):
+    @property
+    def has_header(self):
+        return all(self.header) or year_labels(self.header)
+
+    def render(self, *, blank_header=False):
         body = [row_md(row) for row in self.rows]
+        if blank_header or not self.has_header:
+            body.insert(0, row_md([""] * len(self.header)))
         body.insert(1, "|" + "---|" * len(self.header))
         return "\n".join(body)
 
@@ -636,7 +712,7 @@ def grouped_grid(table, blocks):
         if len(rows) == 1:
             # Only propagate a parent label within its actual merged cell.
             group = next((g for g in groups if g[0] <= x0 and x1 <= g[2]), None)
-            if not group:
+            if not group or not safe_label(value):
                 return None
             columns = [
                 i for i, c in enumerate(cells) if group[0] <= c[0] and c[2] <= group[2]
@@ -678,7 +754,7 @@ def grouped_grid(table, blocks):
 def merged_header(bands, rows):
     """Flatten nested ruled headings only when their rectangles tile each level."""
     width = len(rows[0])
-    if len(rows) < 3 or sum(bool(c) for c in bands[0].cells) < 2:
+    if len(rows) < 2 or sum(bool(c) for c in bands[0].cells) < 2:
         return None
     # PyMuPDF marks all but the origin of a spanning cell as None. Use
     # the physical borders, never an empty string, to infer its coverage.
@@ -689,22 +765,28 @@ def merged_header(bands, rows):
     labels = [[] for _ in range(width)]
     bottoms = [bands[0].bbox[1]] * width
     bounds = [width] * width
-    for i, band in enumerate(bands[: min(4, len(rows) - 1)]):
+    for i, band in enumerate(bands[:6]):
         top = band.bbox[1]
         divided = True
         for j, cell in enumerate(band.cells):
             if not cell:
                 continue
             value = (rows[i][j] or "").strip()
+            # Labels can wrap across lines. Never expand an amount into
+            # multiple headings, including when it occurs in a parent.
             end = edges[cell[2]]
             if (
                 cell[0] != xs[j]
                 or cell[1] != top
                 or not j < end <= bounds[j]
-                or not value
-                or "\n" in value
+                or not safe_label(value)
             ):
                 return None
+            # Keep literal spaces. A line wrap between Han characters
+            # should match the same heading on a wider line.
+            value = "\n".join(piece.strip() for piece in value.splitlines())
+            value = re.sub(r"(?<=[\u3400-\u9fff])\n(?=[\u3400-\u9fff])", "", value)
+            value = value.replace("\n", " ")
             divided &= end == j + 1
             for col in range(j, end):
                 if bottoms[col] != top:
@@ -712,17 +794,12 @@ def merged_header(bands, rows):
                 labels[col].append(value)
                 bottoms[col] = cell[3]
                 bounds[col] = end
-        boundary = bands[i + 1].bbox[1]
+        # A complete multi-level header may be stranded at a page break.
+        # write_grid keeps native text unless the next page confirms it.
+        boundary = bands[i + 1].bbox[1] if i + 1 < len(bands) else band.bbox[3]
         if any(y < boundary for y in bottoms):
             return None
         if divided and all(y == boundary for y in bottoms):
-            # A merged section label can also sit directly above data.
-            # Do not turn amounts into headings. Year labels are common.
-            if any(
-                not re.fullmatch(r"(19|20)\d{2}", rows[i][j].strip())
-                for j in numeric_columns(rows[i])
-            ):
-                return None
             header = [" / ".join(parts) for parts in labels]
             if not i or not all(header) or len(set(header)) != width:
                 return None
@@ -772,7 +849,10 @@ def ruled_grids(tables, blocks):
             rect.y0 = title[3]
             bands, rows = bands[1:], rows[1:]
         merged = None
-        if not all(header_key(rows[0])):
+        # A physically divided first row with an empty amount is not a
+        # merged heading. Retain it as data, even if joining is disabled.
+        sparse = all(bands[0].cells) and bool(numeric_columns(rows[0]))
+        if not all(header_key(rows[0])) and not sparse:
             merged = merged_header(bands, rows)
             if not merged:
                 recovered = grouped_grid(table, blocks)
@@ -965,8 +1045,11 @@ class Tail:
             or year_labels(self.header)
         ):
             return None
+        previous_body = (
+            self.grid.rows[1:] if self.grid.header == self.header else self.grid.rows
+        )
         if self.header == grid.header:
-            if len(grid.rows) <= 1:
+            if len(grid.rows) <= 1 or resembles_record(self.header, grid.rows[1]):
                 return None
             if len(self.grid.rows) > 1:
                 left, right = self.grid.rows[-1], grid.rows[1]
@@ -978,17 +1061,19 @@ class Tail:
                     or any(left[i] and right[i] for i in prev ^ current)
                 ):
                     return None
-            return grid.rows[1:]
+            body = grid.rows[1:]
+            return body if consistent_units(previous_body, body) else None
         # No repeated header. Require a consistent numeric data schema. A lone
         # header at a page break needs two corroborating data rows on the next page.
         if grid.borderless or year_labels(grid.header):
             return None
-        pattern = numeric_columns(grid.rows[0])
-        if not pattern or any(numeric_columns(row) != pattern for row in grid.rows):
-            return None
-        if len(self.grid.rows) == 1 and self.grid.header == self.header:
-            return grid.rows if len(grid.rows) > 1 else None
-        if numeric_columns(self.grid.rows[-1]) == pattern:
+        if not previous_body:
+            if len(grid.rows) < 2:
+                return None
+            records = grid.rows
+        else:
+            records = [previous_body[-1], *grid.rows]
+        if compatible_records(records) and consistent_units(previous_body, grid.rows):
             return grid.rows
         return None
 
@@ -1000,15 +1085,13 @@ def write_grid(lines, grid, page, previous, events, original, *, join):
         # A continuation without a repeated header has no column labels.
         # Use an empty Markdown header instead of promoting the first data row.
         if grid.header != previous.header:
-            blank = "| " + " | ".join("" for _ in grid.header) + " |"
-            rows = [row_md(r) for r in continuation]
-            lines.append("\n".join([blank, "|" + "---|" * len(grid.header), *rows]))
+            lines.append(grid.render(blank_header=True))
             events.append(
                 {
                     "page": page,
                     "kind": "pdfTable",
-                    "rows": len(rows),
-                    "anchor": rows[0],
+                    "rows": len(continuation),
+                    "anchor": row_md(continuation[0]),
                     "region": grid.region,
                     "block": len(lines) - 1,
                     "offset": 2,
@@ -1055,7 +1138,8 @@ def write_grid(lines, grid, page, previous, events, original, *, join):
         {
             "page": page,
             "kind": "pdfTable",
-            "rows": len(grid.rows) - 1,
+            "rows": len(grid.rows) - int(grid.has_header),
+            "offset": 0 if grid.has_header else 2,
             "anchor": row_md(grid.rows[0]),
             "region": grid.region,
             "block": len(lines),

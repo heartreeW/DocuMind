@@ -1,0 +1,219 @@
+"""Keep OCR repairs and review highlights tied to the corresponding printed line."""
+
+import math
+import re
+from collections import Counter
+from statistics import median
+
+from fidelity import _ISOLATED, _MISSING, _SUSPECT, _TERM
+
+_SIGNED = re.compile(r"[+−-] [0-9]{1,9}[.,][0-9]{1,6}%?")
+
+
+def _pixels(row, size):
+    bounds = row.get("bounds")
+    if (
+        not isinstance(bounds, (list, tuple))
+        or len(bounds) != 4
+        or not all(type(v) in (int, float) and 0 <= v <= 1 for v in bounds)
+    ):
+        return None
+    x, y, right, bottom = bounds
+    width, height = size
+    if (right - x) * width < 4 or (bottom - y) * height < 4:
+        return None
+    return (
+        math.floor(x * width),
+        math.floor(y * height),
+        math.ceil(right * width),
+        math.ceil(bottom * height),
+    )
+
+
+def _tight_sign(frame, printed):
+    """Two independent ink thresholds must show a tight gap after a real sign."""
+    gray = frame.convert("L")
+    for threshold in (105, 165):
+        ink = gray.point([255] * threshold + [0] * (256 - threshold))
+        bounds = ink.getbbox()
+        if not bounds:
+            return False
+        height = bounds[3] - bounds[1]
+        if height < 18:
+            return False
+        columns, _ = ink.getprojection()
+        runs = list(re.finditer(b"\x01+", bytes(columns)))
+        if len(runs) != len(printed):
+            return False
+        sign = ink.crop((runs[0].start(), 0, runs[0].end(), frame.height))
+        left, top, right, bottom = sign.getbbox()
+        if not (
+            0.2 * height <= right - left <= height
+            and bounds[1] + height * 0.2
+            < (top + bottom) / 2
+            < bounds[1] + height * 0.82
+        ):
+            return False
+        thickness = (bottom - top) / (right - left)
+        if not (0.72 <= thickness <= 1.36 if printed[0] == "+" else thickness <= 0.45):
+            return False
+        # Require comparable pitch to the other digits. A real blank before
+        # the first digit must survive even if the rest of the line is narrow.
+        digits = [i for i, ch in enumerate(printed) if ch.isdigit()]
+        if any(runs[i].end() - runs[i].start() < height * 0.16 for i in digits):
+            return False
+        centers = [(m.end() + m.start()) / 2 for m in runs]
+        pitches = [
+            centers[i] - centers[i - 1] for i in digits if printed[i - 1].isdigit()
+        ]
+        if (
+            not pitches
+            or runs[1].start() - runs[0].end() > height * 0.31
+            or centers[1] - centers[0] > 1.24 * median(pitches)
+        ):
+            return False
+    return True
+
+
+def join_signs(image, layout, text):
+    """Remove only an OCR-invented space in a standalone signed decimal.
+
+    Work on copies: original recognition is retained in the report and cache.
+    Never join separated observations, prose, ranges, equations or two cells.
+    """
+    candidates = [
+        (i, b["text"]) for i, b in enumerate(layout) if _SIGNED.fullmatch(b["text"])
+    ]
+    if not candidates:
+        return layout, text, 0
+    counts = Counter(text.splitlines())
+    seen = Counter(v for _, v in candidates)
+    output = list(layout)
+    replacements = {}
+    for i, value in candidates[:128]:
+        if counts[value] != 1 or seen[value] != 1:
+            continue
+        rect = _pixels(layout[i], image.size)
+        if not rect:
+            continue
+        l, t, r, b = rect
+        if not 18 <= b - t <= 256 or not b - t < r - l <= 2048:
+            continue
+        joined = value.replace(" ", "")
+        if _tight_sign(image.crop(rect), joined):
+            output[i] = {**layout[i], "text": joined}
+            replacements[value] = joined
+    if not replacements:
+        return layout, text, 0
+    body = "\n".join(replacements.get(line, line) for line in text.split("\n"))
+    return output, body, len(replacements)
+
+
+def focus_checks(checks, layout, size):
+    """Attach the padded source row only for unambiguous, positionable findings."""
+    if not checks or not layout:
+        return
+    targets = {c["text"]: c for c in checks if c["reason"] != "duplicateLine"}
+    hits = {}
+    for row in layout:
+        line = row["text"]
+        # Count even rows missing geometry, e.g. from an old checkpoint.
+        for pattern in (_SUSPECT, _MISSING, _TERM, _ISOLATED):
+            for match in pattern.finditer(line):
+                key = match[1] if pattern is _ISOLATED else match[0]
+                if key in targets:
+                    hits[key] = row if key not in hits else None
+    width, height = size
+    for key, row in hits.items():
+        if not row:
+            continue
+        bounds = _pixels(row, size)
+        if not bounds:
+            continue
+        l, t, r, b = bounds
+        pad = max(3, round((b - t) * 0.34))
+        y = max(0, t - pad)
+        h = min(height, b + pad) - y
+        side = max(pad, (3 * h - (r - l)) // 2)
+        x = max(0, l - side)
+        w = min(width, r + side) - x
+        if w / h < 1.1 or w / h > 60:
+            continue
+        # Keep a smaller read rectangle than the preview, so surrounding
+        # text and table rules stay out of a second recognition pass.
+        targets[key]["rect"] = [l / width, t / height, r / width, b / height]
+        targets[key]["region"] = [x / width, y / height, w / width, w / h]
+
+
+def _different_shapes(frame, word, pairs):
+    """A warning only: repeated digits look different within the same identifier."""
+    from PIL import Image, ImageChops
+
+    gray = frame.convert("L")
+    for threshold in (105, 165):
+        ink = gray.point([255] * threshold + [0] * (256 - threshold))
+        columns, _ = ink.getprojection()
+        runs = list(re.finditer(b"\x01+", bytes(columns)))
+        if len(runs) != len(word):
+            return False
+
+        def glyph(i, runs=runs, ink=ink):
+            run = runs[i]
+            piece = ink.crop((run.start(), 0, run.end(), ink.height))
+            return piece.crop(piece.getbbox())
+
+        def distinct(i, j, glyph=glyph):
+            first, other = glyph(i), glyph(j)
+            if (
+                min(first.height, other.height) < 20
+                or min(first.width, other.width) < 4
+            ):
+                return False
+            if first.height / other.height < 0.8 or first.height / other.height > 1.25:
+                return False
+            other = other.resize(first.size, Image.Resampling.NEAREST)
+            delta = ImageChops.difference(first, other).histogram()[255]
+            return delta > 0.19 * max(first.histogram()[255], other.histogram()[255])
+
+        pairs = [(i, j) for i, j in pairs if distinct(i, j)]
+        if not pairs:
+            return False
+    return True
+
+
+def flag_digit_shapes(image, layout, text, checks):
+    """Flag unlike copies of one digit without guessing which one is correct."""
+    counts = Counter(_TERM.findall(text))
+    flagged = {c["text"] for c in checks}
+    occurrences = Counter(row["text"] for row in layout)
+    budget = 32
+    for row in layout:
+        token = row["text"]
+        if (
+            token in flagged
+            or counts[token] != 1
+            or occurrences[token] != 1
+            or not re.fullmatch(r"[A-Za-z]{2,36}[0-9]{3,16}", token)
+        ):
+            continue
+        pairs = [
+            (token.index(c), i)
+            for i, c in enumerate(token)
+            if c in "0185" and token.index(c) != i
+        ]
+        if not pairs:
+            continue
+        rect = _pixels(row, image.size)
+        if not rect:
+            continue
+        l, t, r, b = rect
+        if not 20 <= b - t <= 256 or not b - t < r - l <= 2048:
+            continue
+        if _different_shapes(image.crop(rect), token, pairs):
+            checks.append(
+                {"text": token, "reason": "ambiguousCode", "evidence": "digitShapes"}
+            )
+            flagged.add(token)
+        budget -= 1
+        if budget == 0:
+            break

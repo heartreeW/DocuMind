@@ -2373,3 +2373,63 @@ nav {
   color: #12643c;
   background: #d6f7df;
 }
+
+.proofSource {
+  min-width: 0;
+}
+.proofSource .row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.proofSource .tableCrop {
+  margin: 0;
+  max-width: min(100%, 520px);
+}
+.review .proofSource .tableCrop img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: 0;
+  object-fit: fill;
+}
+.proofReadings {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.proofReadings > div {
+  max-height: 7em;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin-block: 6px;
+  padding: 7px 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.proofReadings span {
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+  font-variant-numeric: slashed-zero;
+}
+.review mark.readDiff {
+  background: #ffe091;
+  color: #502800;
+  padding: 1px 2px;
+  border-radius: 3px;
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+.review small.glyphName {
+  margin-left: 8px;
+  display: inline-block;
+  font:
+    600 12px/1.6 system-ui,
+    sans-serif;
+  color: #73420b;
+}

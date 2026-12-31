@@ -33,6 +33,8 @@ const assert = require("node:assert/strict");
           occurrence(native.length),
           {
             text: "1O0.5%",
+            region: [0.02, 0.4, 0.8, 3.1],
+            rect: [0.1, 0.42, 0.8, 0.57],
             reason: "ambiguousNumber",
             suggestion: "100.5%",
             offsets: [body.indexOf("1O0")],
@@ -61,7 +63,8 @@ const assert = require("node:assert/strict");
       analysis: [],
       warnings: [],
     };
-    let saved = null;
+    let saved = null,
+      read = null;
     await p.goto(
       "http://127.0.0.1:" + (process.env.DOCUMIND_PORT || 8765) + "/",
     );
@@ -75,6 +78,18 @@ const assert = require("node:assert/strict");
           contentType: "text/event-stream",
           body: "data: " + JSON.stringify(job) + "\n\n",
         });
+      if (path.endsWith("/region-ocr")) {
+        read = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            numbersDiffer: true,
+            readings: [
+              { engine: "Apple Vision", text: "Al 1O0.5%" },
+              { engine: "RapidOCR", text: "Al 100.5%" },
+            ],
+          },
+        });
+      }
       if (path.endsWith("report.json")) return route.fulfill({ json: report });
       if (path.endsWith("document.md")) {
         if (route.request().method() === "PUT") {
@@ -102,7 +117,10 @@ const assert = require("node:assert/strict");
     assert.equal(await area.inputValue(), body);
     await input.fill("Custom");
     await btn("仅修改此处").click();
-    assert.equal(await area.inputValue(), native + "Custom 1O0.5%\n\nAl Ro0m302");
+    assert.equal(
+      await area.inputValue(),
+      native + "Custom 1O0.5%\n\nAl Ro0m302",
+    );
     await btn("上一处").click();
     await btn("撤销此处修改").click();
     assert.equal(await area.inputValue(), body);
@@ -111,7 +129,43 @@ const assert = require("node:assert/strict");
     assert.equal(await area.inputValue(), body);
     await btn("保留原文").click();
     assert.equal(await input.inputValue(), "100.5%");
+    assert.equal(read, null);
+    const crop = $(".proofSource .tableCrop");
+    await crop.locator("img").waitFor();
+    await btn("查看整页").click();
+    assert.equal(await crop.count(), 0);
+    await btn("放大原文行").click();
+    const words = require("./languages.json");
+    await p.setViewportSize({ width: 390, height: 800 });
+    for (let i = 6; i >= 0; i--) {
+      await $(".language").selectOption(String(i));
+      await btn(words.proofReread[i]).waitFor();
+      assert(
+        await $(".proofSource").evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1,
+        ),
+      );
+    }
+    await btn("复读这一行").click();
+    await $(".proofReadings .warn").waitFor();
+    assert.deepEqual(read, {
+      path: "assets/1.png",
+      rect: [0.1, 0.42, 0.8, 0.57],
+    });
+    assert.equal(await $(".proofReadings strong").count(), 2);
+    assert.deepEqual(await $(".proofReadings mark").allTextContents(), [
+      "O",
+      "0",
+    ]);
+    assert.deepEqual(await $(".proofReadings .glyphName").allTextContents(), [
+      "大写字母 O",
+      "数字 0",
+    ]);
+    assert.equal(await area.inputValue(), body);
+    assert.equal(await input.inputValue(), "100.5%");
+    await p.setViewportSize({ width: 1250, height: 800 });
     await btn("仅修改此处").click();
+    assert.equal(await $(".proofReadings").count(), 0);
     assert.match(await $(".proofPanel img").getAttribute("src"), /2\.png$/);
     await btn("仅修改此处").click();
     assert.equal(await input.inputValue(), "Ro0m302");

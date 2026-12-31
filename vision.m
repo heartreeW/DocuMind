@@ -42,7 +42,9 @@ int main(int argc, char **argv) {
             NSMutableDictionary *row = [@{
                 @"text": text,
                 @"x": @(b.origin.x + b.size.width / 2),
-                @"y": @(1 - b.origin.y - b.size.height / 2)
+                @"y": @(1 - b.origin.y - b.size.height / 2),
+                @"bounds": @[@(b.origin.x), @(1 - b.origin.y - b.size.height),
+                             @(b.origin.x + b.size.width), @(1 - b.origin.y)]
             } mutableCopy];
             if (request.results.count == 1) {
                 NSString *raw = identifierReading(handler, text);

@@ -73,10 +73,13 @@ def check_review(client):
         "Room 302",
         "Station 401",
     ]
+    # Intentional lookalikes also have to survive an OCR review. Only
+    # corroborated evidence may produce a proposed edit.
+    controls = ["Ro0m302", "DataCenterl01"]
     files = []
     expected = []
     for font in ("helv", "tiro", "cour"):
-        for text in labels:
+        for text in labels + controls if font == "cour" else labels:
             with pymupdf.open() as doc:
                 page = doc.new_page(width=650, height=150)
                 page.insert_text((30, 90), text, fontname=font, fontsize=34)
@@ -117,19 +120,41 @@ def check_review(client):
                 for c in image.get("checks", [])
                 if c.get("evidence") and c.get("suggestion")
             }
+            if target in controls:
+                assert not (result == target and variants), (
+                    "Suggested a change to a real mixed identifier"
+                )
+                if result != target and not image.get("checks"):
+                    print("Mixed identifier needs further review", target, result)
+                print(
+                    "Mixed identifier control",
+                    json.dumps(
+                        [
+                            target,
+                            result,
+                            sorted(variants),
+                            [c.get("evidence") for c in image.get("checks", [])],
+                        ]
+                    ),
+                )
+                continue
             if result == target:
                 exact += 1
                 assert not variants, (
                     "Incorrect automatic review suggestion for a correct identifier"
                 )
             elif target in variants:
+                assert any(
+                    c.get("rect") and c.get("region") and c.get("evidence")
+                    for c in image["checks"]
+                ), "Supported identifier corrections must include source geometry"
                 suggested += 1
             elif image.get("checks"):
                 flagged += 1
             else:
                 print("Identifier requiring review", json.dumps([target, result]))
         print(
-            f"Identifier review: {exact}/{len(expected)} exact, {suggested} correct suggestions, {flagged} flagged without matching suggestion."
+            f"Identifier review: {exact}/{len(expected) - len(controls)} exact, {suggested} correct suggestions, {flagged} flagged without matching suggestion."
         )
     finally:
         client.delete(url).raise_for_status()

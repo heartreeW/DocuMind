@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.6 · build 25
+
+- Keep repeated transactions and incompatible units from being mistaken for repeated headers or continuations. Read wrapped group labels on supported native PDF grids, including Chinese text, blank values and accounting negatives.
+- Zoom to the source line of a uniquely located OCR finding. Reread it locally before changing the selected token. Improve visual evidence for identifier suggestions and preserve the first reading when fixing excess space after a sign.
+- Insert, move and delete rows and columns in regular Markdown tables with outer pipes. Confirm before deleting filled cells and undo the change in a single step.
+
+修复跨页时重复交易被当作表头删掉的问题。校对面板可放大原文行并在本机复读。直接编辑表格支持移动行列和删除前确认。
+
 ## v0.6.0-dev.5 · build 24
 
 - Reread a selected image or PDF area locally. Compare two readings when available, preview an insertion or replacement, and undo it before saving. The Mac build now includes RapidOCR alongside Apple Vision.

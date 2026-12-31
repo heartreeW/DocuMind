@@ -1,5 +1,7 @@
 """Spacing must be supported by the image, not a list of known phrases."""
 
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +10,7 @@ from unittest.mock import patch
 import pymupdf as pdf
 from PIL import Image, ImageDraw
 
-from provider import recognize, single_line, spaced_line
+from provider import code_evidence, rapid_text, recognize, single_line, spaced_line
 
 
 class SpacingTests(unittest.TestCase):
@@ -35,6 +37,73 @@ class SpacingTests(unittest.TestCase):
                 result = recognize({"provider": "local"}, path, layout=layout)
         self.assertEqual(result, "North Station")
         self.assertEqual([b["text"] for b in layout], [result])
+        self.assertEqual(layout[0]["bounds"], [20 / 340, 30 / 120, 194 / 340, 60 / 120])
+
+    def test_clipped_rotated_boxes_are_normalized_and_serializable(self):
+        rows = [
+            ([(-4, -2), (81, 4), (78, 32), (1, 26)], "Alpha", 0.99),
+            ([(90, 58), (205, 52), (198, 95), (98, 101)], "Beta", 0.99),
+        ]
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("provider.windows_ocr") as engine,
+        ):
+            path = Path(tmp) / "labels.png"
+            Image.new("L", (200, 100), 255).save(path)
+            engine.return_value.return_value = (rows, None)
+            boxes = []
+            self.assertEqual(rapid_text(path, layout=boxes), "Alpha\nBeta")
+        self.assertEqual(
+            [box["bounds"] for box in boxes],
+            [[0.0, 0.0, 81 / 200, 32 / 100], [90 / 200, 52 / 100, 1.0, 1.0]],
+        )
+        self.assertTrue(all(type(v) is float for box in boxes for v in box["bounds"]))
+        self.assertEqual(json.loads(json.dumps(boxes, allow_nan=False)), boxes)
+
+    @staticmethod
+    def identifier(text, tilt=4):
+        with pdf.open() as doc:
+            page = doc.new_page(width=650, height=150)
+            page.insert_text((30, 90), text, fontname="cour", fontsize=34)
+            data = page.get_pixmap(matrix=pdf.Matrix(2, 2)).tobytes(
+                "jpeg", jpg_quality=88
+            )
+        image = Image.open(io.BytesIO(data))
+        ink = image.convert("L").point([255] * 165 + [0] * 91)
+        x, y, r, b = ink.getbbox()
+        return image, [
+            (x - 7, y - 5),
+            (r + 7, y - 5 - tilt),
+            (r + 7, b + 6),
+            (x - 7, b + 6 + tilt),
+        ]
+
+    @patch("provider.reread_strip")
+    def test_small_detector_tilt_allows_only_corroborated_suggestions(self, read):
+        image, quad = self.identifier("Book411")
+        self.assertEqual(code_evidence(image, quad, "Bo0k411"), "matchingGlyph")
+        image, quad = self.identifier("Book411", tilt=10)
+        self.assertIsNone(code_evidence(image, quad, "Bo0k411"))
+        # Both zeros in this deliberately mixed code are genuine. Even an
+        # erroneous second reading should not override that visual evidence.
+        image, quad = self.identifier("Bo0k410")
+        read.return_value = "Book410"
+        self.assertIsNone(code_evidence(image, quad, "Bo0k410"))
+        read.assert_not_called()
+
+    @patch("provider.windows_ocr")
+    def test_ambiguous_code_remains_unchanged_in_text_and_layout(self, factory):
+        image, quad = self.identifier("Book411")
+        factory.return_value.return_value = ([(quad, "Bo0k411", 0.97)], None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "label.png"
+            image.save(path)
+            boxes = []
+            self.assertEqual(rapid_text(path, layout=boxes), "Bo0k411")
+            self.assertEqual(rapid_text(path), "Bo0k411")
+        self.assertEqual(boxes[0]["text"], "Bo0k411")
+        self.assertEqual(boxes[0]["codeEvidence"], "matchingGlyph")
+        self.assertEqual(factory.return_value.call_count, 2)
 
     def test_do_not_join_columns_rows_or_diagrams(self):
         for x, dy in [(230, 0), (120, 35), (120, 15), (97, 0)]:

@@ -1,0 +1,166 @@
+"""Source crops and signed amounts use image evidence, not the active locale."""
+
+import io
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import pymupdf as pdf
+from PIL import Image
+
+from convert import convert
+from fidelity import review_fragments
+from ocr_geometry import flag_digit_shapes, focus_checks, join_signs
+
+
+def render(word, font="helv", size=19):
+    with pdf.open() as doc:
+        page = doc.new_page(width=245, height=80)
+        page.insert_text((30, 55), word, fontname=font, fontsize=size)
+        bitmap = page.get_pixmap(matrix=pdf.Matrix(2, 2)).tobytes()
+    image = Image.open(io.BytesIO(bitmap)).convert("RGB")
+    l, t, r, b = image.convert("L").point([255] * 135 + [0] * 121).getbbox()
+    rect = [
+        (l - 4) / image.width,
+        (t - 3) / image.height,
+        (r + 5) / image.width,
+        (b + 4) / image.height,
+    ]
+    return image, {
+        "x": (rect[0] + rect[2]) / 2,
+        "y": (rect[1] + rect[3]) / 2,
+        "bounds": rect,
+        "text": word,
+    }
+
+
+class OcrGeometry(unittest.TestCase):
+    def test_distinct_digit_shapes_never_generate_a_replacement(self):
+        from fidelity import OcrMarks
+
+        for original in ("Group101", "Groupl01", "GroupI01"):
+            with self.subTest(original=original):
+                img, row = render(original, "cour", 34)
+                text = row["text"] = "Group101"
+                checks = []
+                flag_digit_shapes(img, [row], text, checks)
+                focus_checks(checks, [row], img.size)
+                marks = OcrMarks()
+                self.assertEqual(marks.resolve(marks.mark(text, checks)), text)
+                self.assertEqual(len(checks), int(original != text))
+                if checks:
+                    self.assertEqual(checks[0]["evidence"], "digitShapes")
+                    self.assertEqual(checks[0]["offsets"], [0])
+                    self.assertIn("region", checks[0])
+                    self.assertNotIn("suggestion", checks[0])
+
+    def test_signed_decimal_preserves_printed_spaces(self):
+        for font in ("helv", "tiro", "cour"):
+            for printed in ("+12.50", "-18.75", "+20.25"):
+                for gap in ("", " "):
+                    with self.subTest(font=font, printed=printed, gap=gap):
+                        image, row = render(printed[0] + gap + printed[1:], font)
+                        original = row["text"] = printed[0] + " " + printed[1:]
+                        rows, value, n = join_signs(
+                            image, [row], "before\n" + original + "\n"
+                        )
+                        if font == "helv" or gap:
+                            self.assertEqual(n, 0 if gap else 1)
+                        self.assertEqual(value, "before\n" + rows[0]["text"] + "\n")
+                        self.assertEqual(row["text"], original)
+                        self.assertEqual(rows[0]["text"], printed if n else original)
+
+    def test_ambiguous_and_repeated_rows_retained(self):
+        image, row = render("+12.50")
+        row["text"] = "+ 12.50"
+        for word in (
+            "1 + 12.50",
+            "- 12.50",
+            "+ 1,234.56",
+            "+ 12.5",
+            "+ 1250",
+            "=+ 12.50",
+            "+\n12.50",
+        ):
+            self.assertEqual(
+                join_signs(image, [{**row, "text": word}], word)[1:], (word, 0)
+            )
+        for rows, text in (([row, row], row["text"]), ([row], "+ 12.50\n+ 12.50")):
+            self.assertEqual(join_signs(image, rows, text)[1:], (text, 0))
+        for bounds in (
+            [],
+            None,
+            [0, 0, float("nan"), 1],
+            [1, 0, 0, 1],
+            [-1, 0, 1, 1],
+            [True, 0, 1, 1],
+        ):
+            self.assertEqual(
+                join_signs(image, [{**row, "bounds": bounds}], row["text"])[2], 0
+            )
+
+    def test_focused_line_only_when_unique(self):
+        image, row = render("Amount 1O0.50")
+        for layout, visible in (
+            ([row], True),
+            ([row, row], False),
+            ([row, {"text": "1O0.50"}], False),
+            ([{**row, "bounds": None}], False),
+        ):
+            checks = review_fragments(row["text"])
+            focus_checks(checks, layout, image.size)
+            self.assertEqual(len(checks), 1)
+            self.assertEqual("region" in checks[0], visible)
+            self.assertEqual("rect" in checks[0], visible)
+            if visible:
+                x, y, w, aspect = checks[0]["region"]
+                l, t, r, b = checks[0]["rect"]
+                self.assertTrue(0 <= x <= l < r <= x + w <= 1)
+                self.assertTrue(0 <= y <= t < b <= 1)
+                self.assertGreater(aspect, 1)
+                self.assertGreaterEqual(y + w * image.width / aspect / image.height, b)
+
+    def test_conversion_retains_initial_reading_and_faithful_mode(self):
+        image, row = render("+12.50")
+        row["text"] = "+ 12.50"
+
+        def ocr(_config, _file, *, layout):
+            layout.append(row)
+            return row["text"]
+
+        for mode, structure, n in (
+            ("auto", True, 1),
+            ("faithful", True, 0),
+            ("auto", False, 0),
+        ):
+            with (
+                self.subTest(mode=mode, structure=structure),
+                TemporaryDirectory() as tmp,
+            ):
+                p = Path(tmp) / "label.png"
+                image.save(p)
+                out = p.parent / "export" / "1"
+                out.mkdir(parents=True)
+                with patch("convert.recognize", side_effect=ocr):
+                    convert(
+                        p,
+                        out,
+                        {
+                            "name": p.name,
+                            "mode": mode,
+                            "structure": structure,
+                            "lang": 1,
+                        },
+                    )
+                report = json.loads((out / "report.json").read_text(encoding="utf8"))
+                item = report["images"][0]
+                self.assertEqual(item.get("joinedSigns", 0), n)
+                if n:
+                    self.assertEqual(item["originalReading"], "+ 12.50")
+                self.assertEqual(item["text"], "+12.50" if n else "+ 12.50")
+                self.assertIn(
+                    item["text"], (out / "document.md").read_text(encoding="utf8")
+                )
+                self.assertEqual((out / item["path"]).read_bytes(), p.read_bytes())

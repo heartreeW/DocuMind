@@ -158,6 +158,133 @@ async function check(browser, url) {
   await cell(2, 0).waitFor();
   assert.equal(await cell(2, 0).innerText(), "004");
   await split();
+  // Reordering a column also moves its source alignment. A move immediately
+  // after typing must use the just-committed field, even for a keyboard move.
+  const before = [
+    "Intro",
+    "",
+    "| Name | Code | Price |",
+    "| :--- | :---: | ---: |",
+    "| A \\| B | **02** | 12.30 |",
+    "| [Link](https://example.invalid/) | `x\\|y` | 0004 |",
+    "",
+    "End",
+  ].join("\n");
+  await source.fill(before);
+  await visual();
+  await cell(0, 0).click();
+  for (const label of [
+    "Insert row above",
+    "Move row up",
+    "Move row down",
+    "Move column left",
+    "Delete selected row",
+  ]) {
+    assert(await btn(label).isDisabled(), label);
+  }
+  await p.keyboard.press("Alt+Shift+ArrowDown");
+  await focused(0, 0);
+  await cell(1, 2).fill("12.3100");
+  await p.keyboard.press("Alt+Shift+ArrowDown");
+  await focused(2, 2);
+  assert(await btn("Move row down").isDisabled());
+  await btn("Move column left").click();
+  await focused(2, 1);
+  await split();
+  const reordered = [
+    "Intro",
+    "",
+    "| Name | Price | Code |",
+    "| :--- | ---: | :---: |",
+    "| [Link](https://example.invalid/) | 0004 | `x\\|y` |",
+    "| A \\| B | 12.3100 | **02** |",
+    "",
+    "End",
+  ].join("\n");
+  assert.equal(await source.inputValue(), reordered);
+  await source.press("Control+z");
+  await source.press("Control+z");
+  assert.equal(await source.inputValue(), before.replace("12.30", "12.3100"));
+  await source.press("Control+z");
+  assert.equal(await source.inputValue(), before);
+  await visual();
+  await cell(1, 1).click();
+  await btn("Insert row above").click();
+  await focused(1, 1);
+  assert.equal(await cell(1, 1).textContent(), "");
+  await btn("Insert column left").click();
+  await focused(1, 1);
+  assert.equal(await $(".noteTable th").count(), 4);
+  assert.equal(await $(".noteTable tbody tr").count(), 3);
+  await btn("Delete selected column").click();
+  await focused(1, 1);
+  await btn("Delete selected row").click();
+  await focused(1, 1);
+  await split();
+  assert.equal(await source.inputValue(), before);
+  await visual();
+  await cell(1, 0).click();
+  let confirmText = "";
+  p.once("dialog", (dialog) => {
+    confirmText = dialog.message();
+    return dialog.dismiss();
+  });
+  await btn("Delete selected row").click();
+  assert.match(confirmText, /row 2.*3 non-empty/);
+  assert.equal(await $(".noteTable tbody tr").count(), 2);
+  p.once("dialog", (dialog) => {
+    confirmText = dialog.message();
+    return dialog.accept();
+  });
+  await btn("Delete selected column").click();
+  assert.match(confirmText, /column 1.*3 non-empty/);
+  await focused(1, 0);
+  assert.equal(await $(".noteTable th").count(), 2);
+  await p.keyboard.press("Control+z");
+  await split();
+  assert.equal(await source.inputValue(), before);
+  // Controls must fit alongside a horizontally scrolling table on a phone.
+  await p.setViewportSize({ width: 320, height: 800 });
+  await visual();
+  await cell(1, 0).click();
+  for (const lang of ["0", "1", "2", "3", "4", "5", "6"]) {
+    await $(".language").selectOption(lang);
+    assert(
+      await $(".gridCommands").evaluate(
+        (root) =>
+          document.documentElement.scrollWidth <= innerWidth + 1 &&
+          root.scrollWidth <= root.clientWidth + 1 &&
+          [...root.querySelectorAll("button")].every(
+            (el) =>
+              el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 40,
+          ),
+      ),
+      "table controls overflow locale " + lang,
+    );
+  }
+  await $(".language").selectOption("1");
+  await btn("Move column right").click();
+  await focused(1, 1);
+  await p.keyboard.press("Alt+Shift+ArrowLeft");
+  await focused(1, 0);
+  await split();
+  assert.equal(await source.inputValue(), before);
+  await p.setViewportSize({ width: 1200, height: 850 });
+  await source.fill("| Heading |\n| --- |\n| Value |");
+  await visual();
+  await cell(1, 0).click();
+  assert(await btn("Delete selected column").isDisabled());
+  assert(await btn("Move row up").isDisabled());
+  assert(await btn("Move row down").isDisabled());
+  p.once("dialog", (dialog) => dialog.accept());
+  await btn("Delete selected row").click();
+  await focused(0, 0);
+  assert(await btn("Delete selected row").isDisabled());
+  await btn("Insert row below").click();
+  await focused(1, 0);
+  await split();
+  assert.equal(await source.inputValue(), "| Heading |\n| --- |\n|   |");
+
   await source.fill("Before\n\n|   |   |\n| :--- | ---: |\n|   |   |\n\nAfter");
   await visual();
   await cell(0, 0).click();

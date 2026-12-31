@@ -1,0 +1,229 @@
+"""Page-break regressions built as actual ruled PDF pages."""
+
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pymupdf as pdf
+
+from convert import convert
+from inspection import inspect_file
+from test_pdf_layout import grid
+
+REGIONAL = ("Area", "Sales", "Costs")
+WEST = ("West", "1,200.50", "811.25")
+EAST = ("East", "991.12", "220.15")
+DATA = [
+    ("West", "1,200.50", "811.25", "723", "250.00"),
+    ("East", "991.12", "220.15", "100", "610.13"),
+]
+
+
+def quarterly(page, top, data, *, wrap=False, groups=("Sales 2025", "Sales 2026")):
+    """Two horizontal year groups and one stub spanning the two headings."""
+    stop = top + 60 + len(data) * 30
+    for y in [top, *range(top + 60, stop + 1, 30)]:
+        page.draw_line((40, y), (540, y))
+    page.draw_line((140, top + 30), (540, top + 30))
+    for i in range(6):
+        x = 40 + i * 100
+        page.draw_line((x, top + (30 if i in (2, 4) else 0)), (x, stop))
+    page.insert_text((48, top + 33), "Area", fontsize=10)
+    for x, label in zip((148, 348), groups, strict=True):
+        page.insert_text(
+            (x, top + 12), label.replace(" ", "\n") if wrap else label, fontsize=9
+        )
+    for j, label in enumerate(("Gross", "Net", "Gross", "Net")):
+        page.insert_text((148 + 100 * j, top + 48), label, fontsize=10)
+    for i, row in enumerate(data):
+        for j, cell in enumerate(row):
+            if cell:
+                page.insert_text((48 + j * 100, top + 78 + i * 30), cell, fontsize=10)
+
+
+class ContinuationTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.pdf = self.enterContext(pdf.open())
+
+    def page(self):
+        return self.pdf.new_page(width=600, height=800)
+
+    def output(self, *, join=True):
+        path = self.root / "test.pdf"
+        self.pdf.save(path)
+        out = self.root / "export/1"
+        out.mkdir(parents=True)
+        convert(path, out, {"mode": "faithful", "name": path.name, "joinTables": join})
+        self.inventory = inspect_file(path)
+        events = json.loads((out / "report.json").read_bytes())["pdfDetails"]
+        self.details = events
+        self.events = [e["kind"] for e in events]
+        md = (out / "document.md").read_text(encoding="utf-8")
+        for event in events:
+            if "line" in event:
+                self.assertEqual(md.splitlines()[event["line"] - 1], event["anchor"])
+        return md
+
+    def test_wrapped_parent_heading_repeats_with_single_line_on_next_page(self):
+        quarterly(self.page(), 625, DATA[:1], wrap=True)
+        quarterly(self.page(), 60, DATA[1:])
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertEqual(md.count("Sales 2025 / Gross"), 1)
+        self.assertIn(
+            "| West | 1,200.50 | 811.25 | 723 | 250.00 |\n| East | 991.12 | 220.15 | 100 | 610.13 |",
+            md,
+        )
+
+    def test_merged_header_alone_at_bottom_of_first_page(self):
+        quarterly(self.page(), 670, [])
+        page = self.page()
+        for i in range(3):
+            page.draw_line((40, 50 + i * 30), (540, 50 + i * 30))
+        for i in range(6):
+            page.draw_line((40 + 100 * i, 50), (40 + 100 * i, 110))
+        for i, row in enumerate(DATA):
+            for j, value in enumerate(row):
+                page.insert_text((48 + j * 100, 68 + i * 30), value, fontsize=10)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertIn(
+            "| Area | Sales 2025 / Gross | Sales 2025 / Net | Sales 2026 / Gross | Sales 2026 / Net |",
+            md,
+        )
+        self.assertIn(
+            "|---|---|---|---|---|\n| West | 1,200.50 | 811.25 | 723 | 250.00 |", md
+        )
+
+    def test_empty_continuation_cell_does_not_hide_the_first_record(self):
+        grid(self.page(), [REGIONAL, WEST], 685)
+        grid(self.page(), [("North", "", "120.35"), EAST], 55)
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertIn(
+            "| West | 1,200.50 | 811.25 |\n| North |  | 120.35 |\n| East | 991.12 | 220.15 |",
+            md,
+        )
+
+    def test_interior_blank_amount_and_accounting_loss(self):
+        grid(self.page(), [REGIONAL, WEST], 685)
+        grid(
+            self.page(),
+            [EAST, ("North", "(1,022.29)", ""), ("South", "32.12", "0.00")],
+            55,
+        )
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertIn("| North | (1,022.29) |  |\n| South | 32.12 | 0.00 |", md)
+
+    def test_headerless_change_from_currency_to_percent_is_not_continuation(self):
+        grid(self.page(), [REGIONAL, ("West", "$1,200", "$500")], 685)
+        grid(self.page(), [("North", "8.6%", "11%"), ("East", "5.0%", "2%")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertNotIn("pdfJoined", self.events)
+        self.assertIn("8.6%", md)
+
+    def test_duplicate_record_with_codes_and_amount_is_not_a_header(self):
+        record = ("SKU 12", "April", "USD 800.99")
+        grid(self.page(), [record, ("SKU 13", "May", "USD 101.53")], 685)
+        grid(self.page(), [record, ("SKU 14", "June", "USD 230.00")], 55)
+        md = self.output()
+        self.assertEqual(md.count("USD 800.99"), 2)
+        self.assertNotIn("pdfJoined", self.events)
+
+    def test_grouped_parent_amount_is_not_replicated_as_a_heading(self):
+        quarterly(self.page(), 110, DATA, groups=("100.50", "200.35"))
+        md = self.output()
+        self.assertEqual(md.count("100.50"), 1)
+        self.assertEqual(md.count("200.35"), 1)
+
+    def test_different_year_in_wrapped_heading_breaks_continuation(self):
+        quarterly(self.page(), 625, DATA[:1], wrap=True)
+        quarterly(self.page(), 60, DATA[1:], groups=("Sales 2025", "Sales 2027"))
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertIn("Sales 2026 / Gross", md)
+        self.assertIn("Sales 2027 / Gross", md)
+
+    def test_unconfirmed_merged_header_preserves_native_text(self):
+        quarterly(self.page(), 670, [], wrap=True)
+        self.page().insert_text((50, 40), "Next section")
+        md = self.output()
+        self.assertNotIn("pdfTable", self.events)
+        self.assertEqual(md.count("2025"), 1)
+        self.assertEqual(md.count("2026"), 1)
+        self.assertIn("Next section", md)
+
+    def test_blank_first_record_stays_below_separator_on_an_isolated_page(self):
+        grid(self.page(), [("North", "", "120.35"), EAST], 55)
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable"])
+        self.assertEqual(self.details[0]["rows"], 2)
+        self.assertIn("|---|---|---|\n| North |  | 120.35 |", md)
+
+    def test_blank_first_record_is_data_when_joining_disabled(self):
+        grid(self.page(), [REGIONAL, WEST], 685)
+        grid(self.page(), [("North", "", "120.35"), EAST], 55)
+        md = self.output(join=False)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertEqual(self.details[1]["rows"], 2)
+        self.assertIn("|---|---|---|\n| North |  | 120.35 |", md)
+
+    def test_sparse_rows_need_common_numeric_column(self):
+        grid(self.page(), [REGIONAL, WEST], 685)
+        grid(self.page(), [("North", "", "120.35"), ("East", "291.10", "")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertIn("| North |  | 120.35 |\n| East | 291.10 |  |", md)
+
+    def test_same_header_different_currency_is_not_continuation(self):
+        grid(self.page(), [REGIONAL, ("West", "$500", "100")], 685)
+        grid(self.page(), [REGIONAL, ("North", "8.6%", "70")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 2)
+
+    def test_duplicate_product_identifiers_are_kept(self):
+        record = ("SKU 12", "Stock", "Available")
+        grid(self.page(), [record, ("SKU 13", "Stock", "Reserved")], 685)
+        grid(self.page(), [record, ("SKU 14", "Stock", "Reserved")], 55)
+        md = self.output()
+        self.assertEqual(md.count("SKU 12"), 2)
+        self.assertNotIn("pdfJoined", self.events)
+
+    def test_blank_year_stub_does_not_merge_into_data(self):
+        grid(self.page(), [REGIONAL, WEST], 685)
+        grid(self.page(), [("", "2025", "2026"), EAST], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertIn("|  | 2025 | 2026 |\n|---|---|---|", md)
+
+    def test_wrapped_chinese_groups_do_not_gain_a_space(self):
+        for i, top in enumerate((625, 60)):
+            p = self.page()
+            quarterly(p, top, [DATA[i]], groups=("", ""))
+            for x, label in ((148, "去年\n销售收入"), (348, "今年\n销售收入")):
+                p.insert_text(
+                    (x, top + 12),
+                    label if not i else label.replace("\n", ""),
+                    fontname="china-s",
+                    fontsize=9,
+                )
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertEqual(md.count("去年销售收入 / Gross"), 1)
+        self.assertEqual(md.count("今年销售收入 / Net"), 1)
+
+    def test_blank_last_amount_cannot_hide_currency_change(self):
+        grid(self.page(), [REGIONAL, ("West", "$300", "18"), ("Sale", "", "23")], 650)
+        grid(self.page(), [("East", "11%", "28"), ("South", "12%", "35")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertNotIn("pdfJoined", self.events)
+        self.assertEqual(md.count("$300"), 1)
+        self.assertEqual(md.count("11%"), 1)

@@ -79,3 +79,104 @@
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+
+.visualGrid .noteTable :is(th, td)[data-current-cell] {
+  background: #f2f4ff;
+  box-shadow: inset 0 0 0 1px #9faeff;
+}
+.visualGrid .gridCommands {
+  flex: 1 0 100%;
+  container-type: inline-size;
+  padding-top: 3px;
+  min-width: 0;
+}
+.visualGrid .tableAxis {
+  display: grid;
+  grid-template-columns: minmax(100px, 1.2fr) repeat(4, minmax(0, 1fr)) 40px;
+  gap: 4px;
+  align-items: stretch;
+}
+.visualGrid .tableAxis + .tableAxis {
+  margin-top: 5px;
+}
+.visualGrid .tableAxis > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #414e6b;
+  font-size: 13px;
+  font-weight: 600;
+}
+.visualGrid .tableAxis button {
+  background: #f6f8fd;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  min-width: 0;
+  min-height: 34px;
+}
+.visualGrid .tableAxis button:disabled {
+  cursor: default;
+}
+.visualGrid .tableAxis .removeAxis:enabled:hover {
+  color: #ba3932;
+  background: #fff0eb;
+}
+@container (max-width: 570px) {
+  .visualGrid .tableAxis {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 36px;
+  }
+  .visualGrid .tableAxis > span {
+    grid-column: 1 / -1;
+  }
+  .visualGrid .tableAxis button {
+    flex-direction: column;
+    min-height: 44px;
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .visualGrid .expandTable button {
+    min-height: 44px;
+  }
+  .visualGrid .gridGuide span {
+    display: none;
+  }
+}
+.visualGrid .tableAxis > small {
+  display: none;
+}
+/* On phones, a shared label keeps each arrow pair readable. */
+@container (max-width: 340px) {
+  .visualGrid .tableAxis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    row-gap: 3px;
+  }
+  .visualGrid .tableAxis > small {
+    display: block;
+    color: #586883;
+    text-align: center;
+    font-size: 12px;
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .visualGrid .tableAxis button {
+    grid-row: 3;
+  }
+  .visualGrid .tableAxis button span {
+    display: none;
+  }
+  .visualGrid .tableAxis .removeAxis {
+    grid-column: 5;
+    grid-row: 2/4;
+  }
+}
+@media (max-width: 500px) {
+  .visualGrid .expandTable > button {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

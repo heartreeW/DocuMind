@@ -25,6 +25,7 @@ from fidelity import (
 )
 from markdown_output import LOCALES, Labels, simple_flow
 from markdown_output import page_label as format_page
+from ocr_geometry import flag_digit_shapes, focus_checks, join_signs
 from provider import diagnose, recognize
 
 Image.MAX_IMAGE_PIXELS = 24000000
@@ -622,13 +623,18 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     and not layer
                     and not header
                 ):
+                    layout, text, joined = join_signs(im, layout, text)
+                    if joined:
+                        item.update(joinedSigns=joined, originalReading=local_text)
                     try:
                         table = read_table(im, layout)
                     except Exception:  # noqa: BLE001 - a failed optional cell read must not discard whole-page OCR
                         warnings.append(src + " · " + t("gridFallback"))
                     if table:
                         item.update(
-                            layout="table", table=table.details(), originalReading=text
+                            layout="table",
+                            table=table.details(),
+                            originalReading=local_text,
                         )
                         text = table.text()
                         if inventory is not None:
@@ -637,9 +643,17 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                     text=text,
                     status="needs_review",
                     checks=review_fragments(
-                        text, layout if text == local_text or table else None
+                        text,
+                        layout
+                        if text == local_text or table or item.get("joinedSigns")
+                        else None,
                     ),
                 )
+                if item["engine"] == "local" and (
+                    text == local_text or table or item.get("joinedSigns")
+                ):
+                    flag_digit_shapes(im, layout, text, item["checks"])
+                    focus_checks(item["checks"], layout, im.size)
                 labels.sample(text)
                 flow = (
                     simple_flow(layout, im)

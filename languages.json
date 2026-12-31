@@ -1799,6 +1799,159 @@
     "Ersten OCR-Text anzeigen",
     "檢視首次辨識的文字"
   ],
+  "aboveRow": [
+    "上方插入行",
+    "Insert row above",
+    "上に行を挿入",
+    "Insérer une ligne au-dessus",
+    "Inserisci riga sopra",
+    "Zeile darüber einfügen",
+    "上方插入列"
+  ],
+  "leftCol": [
+    "左侧插入列",
+    "Insert column left",
+    "左に列を挿入",
+    "Insérer une colonne à gauche",
+    "Inserisci colonna a sinistra",
+    "Spalte links einfügen",
+    "左側插入欄"
+  ],
+  "moveRowUp": [
+    "上移当前行",
+    "Move row up",
+    "行を上に移動",
+    "Monter la ligne",
+    "Sposta riga in alto",
+    "Zeile nach oben",
+    "上移目前列"
+  ],
+  "moveRowDown": [
+    "下移当前行",
+    "Move row down",
+    "行を下に移動",
+    "Descendre la ligne",
+    "Sposta riga in basso",
+    "Zeile nach unten",
+    "下移目前列"
+  ],
+  "moveColLeft": [
+    "左移当前列",
+    "Move column left",
+    "列を左に移動",
+    "Déplacer la colonne à gauche",
+    "Sposta colonna a sinistra",
+    "Spalte nach links",
+    "左移目前欄"
+  ],
+  "moveColRight": [
+    "右移当前列",
+    "Move column right",
+    "列を右に移動",
+    "Déplacer la colonne à droite",
+    "Sposta colonna a destra",
+    "Spalte nach rechts",
+    "右移目前欄"
+  ],
+  "gridRowLabel": [
+    "第 {n} 行",
+    "Row {n}",
+    "{n} 行目",
+    "Ligne {n}",
+    "Riga {n}",
+    "Zeile {n}",
+    "第 {n} 列"
+  ],
+  "gridColLabel": [
+    "第 {n} 列",
+    "Column {n}",
+    "{n} 列目",
+    "Colonne {n}",
+    "Colonna {n}",
+    "Spalte {n}",
+    "第 {n} 欄"
+  ],
+  "gridInsert": [
+    "插入",
+    "Insert",
+    "挿入",
+    "Insérer",
+    "Inserisci",
+    "Einfügen",
+    "插入"
+  ],
+  "gridMove": [
+    "移动",
+    "Move",
+    "移動",
+    "Déplacer",
+    "Sposta",
+    "Verschieben",
+    "移動"
+  ],
+  "gridDeleteRow": [
+    "删除第 {n} 行？其中有 {count} 个非空单元格。",
+    "Delete row {n}? It contains {count} non-empty cells.",
+    "{n} 行目を削除しますか？入力済みのセルが {count} 個あります。",
+    "Supprimer la ligne {n} avec {count} cellules remplies ?",
+    "Eliminare la riga {n} con {count} celle compilate?",
+    "Zeile {n} mit {count} ausgefüllten Zellen löschen?",
+    "刪除第 {n} 列？其中有 {count} 個非空儲存格。"
+  ],
+  "gridDeleteCol": [
+    "删除第 {n} 列？其中有 {count} 个非空单元格。",
+    "Delete column {n}? It contains {count} non-empty cells.",
+    "{n} 列目を削除しますか？入力済みのセルが {count} 個あります。",
+    "Supprimer la colonne {n} avec {count} cellules remplies ?",
+    "Eliminare la colonna {n} con {count} celle compilate?",
+    "Spalte {n} mit {count} ausgefüllten Zellen löschen?",
+    "刪除第 {n} 欄？其中有 {count} 個非空儲存格。"
+  ],
+  "gridMoveHelp": [
+    "Alt + Shift + 方向键移动整行或整列。",
+    "Alt + Shift + arrow keys move rows or columns.",
+    "Alt + Shift + 矢印キーで行や列を移動します。",
+    "Alt + Maj + flèches pour déplacer une ligne ou une colonne.",
+    "Alt + Maiusc + frecce per spostare righe o colonne.",
+    "Alt + Umschalt + Pfeiltasten zum Verschieben von Zeilen oder Spalten.",
+    "Alt + Shift + 方向鍵移動整列或整欄。"
+  ],
+  "signSpacing": [
+    "根据原图字距，去掉了 {n} 处正负号后的多余空格",
+    "Removed {n} extra spaces after signs using the spacing in the image",
+    "原図の字間に基づき符号後の余分な空白を {n} 件削除",
+    "Espaces superflus supprimés après les signes selon l’image · {n}",
+    "Spazi in eccesso dopo i segni rimossi in base all’immagine · {n}",
+    "Anhand der Bildabstände entfernte Leerzeichen nach Vorzeichen · {n}",
+    "依原圖字距移除了 {n} 處正負號後的多餘空格"
+  ],
+  "proofZoom": [
+    "放大原文行",
+    "Zoom to source line",
+    "原文の行を拡大",
+    "Agrandir la ligne source",
+    "Ingrandisci la riga originale",
+    "Originalzeile vergrößern",
+    "放大原文行"
+  ],
+  "proofReread": [
+    "复读这一行",
+    "Read line again",
+    "この行を再読取",
+    "Relire cette ligne",
+    "Rileggi questa riga",
+    "Zeile erneut lesen",
+    "重讀這一行"
+  ],
+  "proofHint": [
+    "下方是本机复读的整行。请核对原图，只在输入框中修改标出的部分。",
+    "Local results show the full line. Check the image and edit only the highlighted part in the field.",
+    "端末で読み取った行全体です。原図と照合し、強調部分だけを入力欄で修正してください。",
+    "Résultats locaux de la ligne entière. Vérifiez l’image et ne modifiez que le passage surligné dans le champ.",
+    "Risultati locali della riga intera. Confronta con l’immagine e modifica solo la parte evidenziata nel campo.",
+    "Lokal erkannte ganze Zeile. Mit dem Bild vergleichen und nur den markierten Teil im Feld ändern.",
+    "下方是本機重讀的整行。請核對原圖，只在輸入框中修改標示的部分。"
+  ],
   "gridHeaders": [
     "首行作为表头",
     "Use first row as headers",
@@ -4507,6 +4660,42 @@
     "Pulizia non riuscita. Controlla i permessi e riapri la cronologia.",
     "Bereinigung fehlgeschlagen. Rechte prüfen und Verlauf neu öffnen.",
     "本機復原副本未能完全清除。請檢查檔案權限並重新開啟任務紀錄。"
+  ],
+  "readDigit": [
+    "数字 {c}",
+    "Digit {c}",
+    "数字 {c}",
+    "Chiffre {c}",
+    "Cifra {c}",
+    "Ziffer {c}",
+    "數字 {c}"
+  ],
+  "readUpper": [
+    "大写字母 {c}",
+    "Uppercase {c}",
+    "大文字 {c}",
+    "Majuscule {c}",
+    "Maiuscola {c}",
+    "Großbuchstabe {c}",
+    "大寫字母 {c}"
+  ],
+  "readLower": [
+    "小写字母 {c}",
+    "Lowercase {c}",
+    "小文字 {c}",
+    "Minuscule {c}",
+    "Minuscola {c}",
+    "Kleinbuchstabe {c}",
+    "小寫字母 {c}"
+  ],
+  "digitShapes": [
+    "同一编号中，读成相同数字的字符形状不同。请逐位核对原图。",
+    "Two characters read as the same digit look different. Check the identifier against the image.",
+    "同じ数字と認識された文字の形が異なります。原図の番号と照合してください。",
+    "Deux caractères reconnus comme un même chiffre diffèrent. Vérifiez l’identifiant sur l’image.",
+    "Due caratteri letti come la stessa cifra hanno forme diverse. Verifica il codice nell’immagine.",
+    "Zwei als gleiche Ziffer erkannte Zeichen sehen unterschiedlich aus. Kennung im Bild prüfen.",
+    "同一編號中，讀成相同數字的字元形狀不同。請逐位核對原圖。"
   ],
   "matchingGlyph": [
     "建议字符与原图同一行的另一个字符形状相似。请核对字母和数字后再修改。",

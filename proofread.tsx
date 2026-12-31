@@ -1,5 +1,6 @@
 // Corrections are patches to the original conversion. Never search and replace
 // the same label in unrelated native paragraphs, file paths or other images.
+import { Crop, ComparedText } from "./regionReview";
 import { useState, useMemo, useEffect } from "react";
 import {
   ChevronLeft,
@@ -15,11 +16,14 @@ export type Finding = {
   text: string;
   reason: string;
   suggestion?: string;
-  evidence?: "matchingGlyph" | "repeatReading";
+  evidence?: "matchingGlyph" | "repeatReading" | "digitShapes";
   offsets?: number[];
+  region?: [number, number, number, number];
+  rect?: [number, number, number, number];
 };
 type Occurrence = Finding & { path: string; at: number; alt: boolean };
 type Options = {
+  request: (a: string, b?: string, c?: BodyInit) => Promise<any>;
   url: string;
   t: (key: string) => string;
   md: string;
@@ -102,7 +106,86 @@ export function patchFindings(
   return out.join("");
 }
 
+// Remount for each finding. A delayed local response must not cross to
+// another line, even when the two lines contain exactly the same token.
+function SourceLine({
+  item,
+  url,
+  t,
+  request,
+}: Pick<Options, "url" | "t" | "request"> & { item: Occurrence }) {
+  const [full, showFull] = useState(false);
+  const [phase, setPhase] = useState("");
+  const [result, showResult] = useState<{
+    readings: { engine: string; text: string }[];
+    numbersDiffer: boolean;
+  }>();
+  const { region, rect, path } = item;
+  async function read() {
+    if (!rect || phase === "正在处理…") return;
+    setPhase("正在处理…");
+    try {
+      const data = await request(
+        url + "region-ocr",
+        "POST",
+        JSON.stringify({ path, rect }),
+      );
+      showResult(data);
+      setPhase("");
+    } catch {
+      setPhase("ocrFailed");
+    }
+  }
+  const src = url + path,
+    alt = t("原图") + " · " + path;
+  return (
+    <div className="proofSource">
+      <a href={src} target="_blank" rel="noreferrer">
+        {region && !full ? (
+          <Crop src={src} alt={alt} region={region} />
+        ) : (
+          <img src={src} alt={alt} />
+        )}
+      </a>
+      {region && (
+        <div className="row">
+          <button className="small" onClick={() => showFull(!full)}>
+            {t(full ? "proofZoom" : "pageFull")}
+          </button>
+          {rect && !result && (
+            <button
+              className="small"
+              onClick={read}
+              disabled={phase === "正在处理…"}
+            >
+              {t("proofReread")}
+            </button>
+          )}
+          {phase && <small role="status">{t(phase)}</small>}
+        </div>
+      )}
+      {result && (
+        <div className="proofReadings" role="status">
+          <small>{t("proofHint")}</small>
+          {result.numbersDiffer && <p className="warn">{t("regionDiff")}</p>}
+          {result.readings.map(({ engine, text }, index) => (
+            <div key={engine}>
+              <strong>{engine}</strong>{" "}
+              <ComparedText
+                t={t}
+                text={text}
+                other={result.readings[1 - index]?.text}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Proofread({
+  request,
   url,
   t,
   md,
@@ -188,9 +271,13 @@ export default function Proofread({
       </div>
       {open && (
         <div className="proofPanel">
-          <a href={url + path} target="_blank" rel="noreferrer">
-            <img key={path} src={url + path} alt={t("原图") + " · " + path} />
-          </a>
+          <SourceLine
+            key={url + path + ":" + at}
+            item={item}
+            url={url}
+            t={t}
+            request={request}
+          />
           <div>
             <div className="proofNav">
               <button

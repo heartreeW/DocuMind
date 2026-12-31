@@ -1,6 +1,7 @@
 import {
   createContext,
   type ClipboardEvent,
+  type KeyboardEvent,
   useContext,
   useLayoutEffect,
   useRef,
@@ -10,6 +11,10 @@ import type { Root, Element } from "hast";
 import type { Components } from "react-markdown";
 import {
   Heading2,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
   List,
   ListChecks,
   ListOrdered,
@@ -359,6 +364,12 @@ function cells(line: string) {
   return cuts.slice(1).map((end, i) => line.slice(cuts[i] + 1, end));
 }
 
+type Axis = "row" | "col";
+type Action = "append" | "before" | "after" | "previous" | "next" | "remove";
+function lineWithCells(values: string[], line = "") {
+  return "|" + values.join("|") + "|" + line.slice(line.lastIndexOf("|") + 1);
+}
+
 export const VisualTable: NonNullable<Components["table"]> = ({
   node,
   children,
@@ -368,6 +379,13 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   const ref = useRef<HTMLTableElement>(null);
   const [blocked, warn] = useState(false);
   const [selection, select] = useState<{ row: number; col: number }>();
+  useLayoutEffect(() => {
+    const cell =
+      selection && ref.current?.rows[selection.row]?.cells[selection.col];
+    if (!cell) return;
+    cell.setAttribute("data-current-cell", "");
+    return () => cell.removeAttribute("data-current-cell");
+  }, [selection, session?.source]);
   function identify(target: EventTarget) {
     if (!session || !(target instanceof HTMLElement)) return;
     const cell = target.closest("td, th") as HTMLTableCellElement | null;
@@ -379,6 +397,7 @@ export const VisualTable: NonNullable<Components["table"]> = ({
       ref={ref}
       {...props}
       onPasteCapture={session ? pasteCells : undefined}
+      onKeyDownCapture={session ? shortcut : undefined}
       onFocusCapture={(e) => {
         warn(false);
         identify(e.target);
@@ -461,63 +480,195 @@ export const VisualTable: NonNullable<Components["table"]> = ({
       )
     )
       return;
-    const updated = next.map((row, i) => {
-      const old = lines[i] || "";
-      return "|" + row.join("|") + "|" + old.slice(old.lastIndexOf("|") + 1);
-    });
+    const updated = next.map((row, i) => lineWithCells(row, lines[i]));
     warn(false);
     target.blur();
     change(
       source.slice(0, start.offset) + updated.join("\n") + source.slice(end),
     );
-    focusAfterRender(() =>
-      ref.current?.rows[top]?.cells[left]
-        ?.querySelector<HTMLElement>(".visualText")
-        ?.focus(),
-    );
+    focusAfterRender(() => focusCell(top, left));
   }
-  function update(row: boolean, index: number, remove = false) {
-    if (
-      !safe ||
-      !start ||
-      index < 0 ||
-      (remove && (row ? !index : columns < 2))
-    )
-      return;
-    // Row zero is the header, the following source line is the alignment rule.
-    const at = row ? index + 1 : index;
+  function focusCell(row: number, col: number) {
+    const cell = ref.current?.rows[row]?.cells[col];
+    if (!cell) return;
+    const text = cell.querySelector<HTMLElement>(".visualText");
+    if (text) text.focus();
+    else {
+      // A code-only cell is readable but not directly editable. Keep it
+      // selected so the next row/column action still has a clear target.
+      cell.tabIndex = -1;
+      cell.focus();
+    }
+  }
+
+  // Visible row 0 is the header. Source row 1 is the alignment rule and
+  // travels with columns only. Work on copies so cancel and undo stay exact.
+  function edit(axis: Axis, action: Action) {
+    if (!safe || !start || !allowed(axis, action)) return;
+    const row = axis === "row";
+    const from = current?.[axis] ?? 0;
+    const count = row ? lines.length - 1 : columns;
+    const to =
+      action === "append"
+        ? count
+        : action === "after" || action === "next"
+          ? from + 1
+          : action === "previous"
+            ? from - 1
+            : from;
+    const remove = action === "remove";
+    const move = action === "previous" || action === "next";
     if (remove) {
       const values = row
-        ? grid[at]
-        : grid.flatMap((r, i) => (i === 1 ? [] : [r[at]]));
-      if (values.some((v) => v.trim()) && !confirm(t("confirmRemove"))) return;
+        ? grid[from + 1]
+        : grid.flatMap((r, i) => (i === 1 ? [] : [r[from]]));
+      const filled = values.filter((v) => v.trim()).length;
+      if (
+        filled &&
+        !confirm(
+          t(row ? "gridDeleteRow" : "gridDeleteCol")
+            .replace("{n}", String(from + 1))
+            .replace("{count}", String(filled)),
+        )
+      )
+        return;
     }
-    const updated = lines.slice();
-    if (row) {
-      if (remove) updated.splice(at, 1);
-      else updated.splice(at, 0, "|" + "   |".repeat(columns));
-    } else {
-      grid.forEach((r, i) => {
-        if (remove) r.splice(at, 1);
-        else r.splice(at, 0, i === 1 ? " --- " : "   ");
-        updated[i] =
-          "|" +
-          r.join("|") +
-          "|" +
-          lines[i].slice(lines[i].lastIndexOf("|") + 1);
-      });
+    function modify(input: string[], offset: number, blank: string) {
+      const result = input.slice();
+      const a = from + offset,
+        b = to + offset;
+      if (remove) result.splice(a, 1);
+      else if (move) [result[a], result[b]] = [result[b], result[a]];
+      else result.splice(b, 0, blank);
+      return result;
     }
-    select(undefined);
+    const updated = row
+      ? modify(lines, 1, "|" + "   |".repeat(columns))
+      : grid.map((cells, i) =>
+          lineWithCells(modify(cells, 0, i === 1 ? " --- " : "   "), lines[i]),
+        );
+    const target = remove ? Math.min(from, count - 2) : to;
+    const other =
+      action === "append" ? 0 : ((row ? current?.col : current?.row) ?? 0);
+    const position = row
+      ? { row: target, col: other }
+      : { row: other, col: target };
+    warn(false);
+    select(position);
     change(
       source.slice(0, start.offset) + updated.join("\n") + source.slice(end),
     );
-    if (!remove)
-      focusAfterRender(() => {
-        const target =
-          ref.current?.rows[row ? index : 0]?.cells[row ? 0 : index];
-        target?.querySelector<HTMLElement>(".visualText")?.focus();
-      });
+    focusAfterRender(() => focusCell(position.row, position.col));
   }
+
+  function allowed(axis: Axis, action: Action) {
+    if (action === "append") return true;
+    if (!current) return false;
+    const index = current[axis];
+    const row = axis === "row";
+    const size = row ? lines.length - 1 : columns;
+    if (action === "after") return true;
+    if (row && index === 0) return false;
+    if (action === "previous") return index > (row ? 1 : 0);
+    if (action === "next") return index < size - 1;
+    if (action === "remove") return size > 1;
+    return true;
+  }
+
+  function shortcut(e: KeyboardEvent<HTMLTableElement>) {
+    if (
+      !safe ||
+      !current ||
+      !e.altKey ||
+      !e.shiftKey ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.nativeEvent.isComposing ||
+      e.keyCode === 229 ||
+      !/^Arrow(Up|Down|Left|Right)$/.test(e.key)
+    )
+      return;
+    const cell = ref.current?.rows[current.row]?.cells[current.col];
+    const field = e.target;
+    if (
+      !(field instanceof HTMLElement) ||
+      !cell?.contains(field) ||
+      (field !== cell && !field.classList.contains("visualText"))
+    )
+      return;
+    const toolbar = ref.current?.closest(".noteTable");
+    const key = e.key;
+    const button = () =>
+      toolbar?.querySelector<HTMLButtonElement>(`button[data-move="${key}"]`);
+    e.preventDefault();
+    if (e.repeat || button()?.disabled !== false) return;
+    // Blur first to release the frozen Markdown snapshot. If typing changed
+    // the field, dispatch against the newly rendered controls, not stale text.
+    const dirty = field.hasAttribute("data-cell-edit");
+    field.blur();
+    if (dirty) focusAfterRender(() => button()?.click());
+    else button()?.click();
+  }
+
+  function controls(axis: Axis) {
+    if (!current) return null;
+    const row = axis === "row";
+    const label = t(row ? "gridRowLabel" : "gridColLabel").replace(
+      "{n}",
+      String(current[axis] + 1),
+    );
+    const commands = [
+      ["before", row ? "aboveRow" : "leftCol", row ? ArrowUp : ArrowLeft, ""],
+      [
+        "after",
+        row ? "belowRow" : "rightCol",
+        row ? ArrowDown : ArrowRight,
+        "",
+      ],
+      [
+        "previous",
+        row ? "moveRowUp" : "moveColLeft",
+        row ? ArrowUp : ArrowLeft,
+        row ? "ArrowUp" : "ArrowLeft",
+      ],
+      [
+        "next",
+        row ? "moveRowDown" : "moveColRight",
+        row ? ArrowDown : ArrowRight,
+        row ? "ArrowDown" : "ArrowRight",
+      ],
+      ["remove", row ? "removeRow" : "removeCol", Trash2, ""],
+    ] as const;
+    return (
+      <div className="tableAxis" role="group" aria-label={label}>
+        <span>
+          {row ? <Rows3 /> : <Columns3 />}
+          {label}
+        </span>
+        <small aria-hidden="true">{t("gridInsert")}</small>
+        <small aria-hidden="true">{t("gridMove")}</small>
+        {commands.map(([action, name, Icon, key]) => (
+          <button
+            key={action}
+            type="button"
+            aria-label={t(name)}
+            title={t(name)}
+            aria-keyshortcuts={key ? "Alt+Shift+" + key : undefined}
+            data-move={key || undefined}
+            className={action === "remove" ? "removeAxis" : undefined}
+            disabled={!allowed(axis, action)}
+            onClick={() => edit(axis, action)}
+          >
+            {action !== "remove" && (
+              <span>{t(key ? "gridMove" : "gridInsert")}</span>
+            )}
+            <Icon />
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="noteTable">
       <div>{table}</div>
@@ -526,51 +677,28 @@ export const VisualTable: NonNullable<Components["table"]> = ({
           {t("gridBlocked")}
         </small>
       ) : (
-        safe && current && <small className="gridGuide">{t("gridHelp")}</small>
+        safe &&
+        current && (
+          <small className="gridGuide">
+            {t("gridHelp")} <span>{t("gridMoveHelp")}</span>
+          </small>
+        )
       )}
       {safe && (
         <div className="expandTable">
-          <button type="button" onClick={() => update(true, lines.length - 1)}>
+          <button type="button" onClick={() => edit("row", "append")}>
             <Plus />
             {t("addNoteRow")}
           </button>
-          <button type="button" onClick={() => update(false, columns)}>
+          <button type="button" onClick={() => edit("col", "append")}>
             <Plus />
             {t("addNoteCol")}
           </button>
           {current && (
-            <>
-              <button
-                type="button"
-                onClick={() => update(true, current.row + 1)}
-              >
-                <Rows3 />
-                {t("belowRow")}
-              </button>
-              <button
-                type="button"
-                onClick={() => update(false, current.col + 1)}
-              >
-                <Columns3 />
-                {t("rightCol")}
-              </button>
-              <button
-                type="button"
-                disabled={!current.row}
-                onClick={() => update(true, current.row, true)}
-              >
-                <Trash2 />
-                {t("removeRow")}
-              </button>
-              <button
-                type="button"
-                disabled={columns < 2}
-                onClick={() => update(false, current.col, true)}
-              >
-                <Trash2 />
-                {t("removeCol")}
-              </button>
-            </>
+            <div className="gridCommands">
+              {controls("row")}
+              {controls("col")}
+            </div>
           )}
         </div>
       )}

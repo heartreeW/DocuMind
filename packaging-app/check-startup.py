@@ -11,6 +11,14 @@ from pathlib import Path
 import httpx
 
 command = [sys.executable, "desktop.py"] if len(sys.argv) == 1 else [sys.argv[1]]
+if sys.platform == "win32" and len(sys.argv) > 1:
+    # Check the installed executable, since the installer stub may be 32-bit.
+    with Path(command[0]).open("rb") as binary:
+        binary.seek(0x3C)
+        binary.seek(int.from_bytes(binary.read(4), "little"))
+        if binary.read(6) != b"PE\0\0\x64\x86":
+            raise RuntimeError("Expected an x64 DocuMind executable")
+    print("Verified installed DocuMind.exe x64", flush=True)
 command.append("--launcher-pipe")
 with socket.socket() as listener:
     listener.bind(("127.0.0.1", 0))
