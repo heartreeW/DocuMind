@@ -1,7 +1,7 @@
 // Corrections are patches to the original conversion. Never search and replace
 // the same label in unrelated native paragraphs, file paths or other images.
 import { Crop, ComparedText } from "./regionReview";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,6 +16,7 @@ export type Finding = {
   text: string;
   reason: string;
   suggestion?: string;
+  arrow?: "→" | "←";
   evidence?: "matchingGlyph" | "repeatReading" | "digitShapes";
   offsets?: number[];
   region?: [number, number, number, number];
@@ -313,6 +314,8 @@ export default function Proofread({
 
   const [values, setValues] = useState(new Map<number, string>());
   const [input, setInput] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
+  const [placed, place] = useState(false);
   const rendered = useMemo(
     () => patchFindings(text, items, values),
     [text, items, values],
@@ -322,11 +325,12 @@ export default function Proofread({
       setValues(new Map());
       move(0);
       setInput(undefined);
+      place(false);
     }
   }, [md, text, rendered]);
   if (!items.length || md !== rendered) return null;
   const item = items[index];
-  const { at, path, reason, text: word, suggestion, alt } = item;
+  const { at, path, reason, text: word, suggestion, alt, arrow } = item;
   const replacement = values.get(at);
   const duplicate = reason === "duplicateLine";
   const value = input ?? replacement ?? suggestion ?? word;
@@ -338,7 +342,22 @@ export default function Proofread({
     .slice(at + word.length, at + word.length + 48)
     .split("\n")[0];
   const done = values.size === items.length;
+  function insertArrow() {
+    const el = field.current;
+    if (!el || !arrow || !placed || saving || value.includes(arrow)) return;
+    const from = el.selectionStart ?? 0,
+      to = el.selectionEnd ?? from;
+    if (value.length - (to - from) >= 180) return;
+    setInput(value.slice(0, from) + arrow + value.slice(to));
+    requestAnimationFrame(() => {
+      if (el.isConnected) {
+        el.focus();
+        el.setSelectionRange(from + 1, from + 1);
+      }
+    });
+  }
   function go(to: number) {
+    place(false);
     move(to);
     setInput(undefined);
   }
@@ -351,6 +370,7 @@ export default function Proofread({
       patchFindings(text, items, next),
       next.size ? remainingFindings(text, items, next) : undefined,
     );
+    place(false);
     setValues(next);
     setInput(undefined);
     if (value !== undefined && next.size < items.length) {
@@ -418,16 +438,40 @@ export default function Proofread({
                 </>
               )}
               {left}
-              <mark>
-                {replacement === "" ? <del>{word}</del> : (replacement ?? word)}
-              </mark>
+              {arrow ? (
+                <ComparedText
+                  t={t}
+                  text={replacement ?? word}
+                  other={replacement === undefined ? value : word}
+                />
+              ) : (
+                <mark>
+                  {replacement === "" ? (
+                    <del>{word}</del>
+                  ) : (
+                    (replacement ?? word)
+                  )}
+                </mark>
+              )}
               {right}
             </div>
-            <small>{t(item.evidence ?? reason)}</small>
+            <small>
+              {arrow
+                ? t(suggestion ? "arrowProposed" : "arrowPlace").replace(
+                    "{arrow}",
+                    arrow,
+                  )
+                : t(item.evidence ?? reason)}
+            </small>
             {!duplicate && (
               <label>
                 {t("proofInput")}
                 <input
+                  key={at}
+                  ref={field}
+                  onClick={() => arrow && place(true)}
+                  onSelect={() => arrow && place(true)}
+                  onKeyUp={() => arrow && place(true)}
                   disabled={saving}
                   value={value}
                   onChange={(e) => setInput(e.target.value)}
@@ -435,7 +479,26 @@ export default function Proofread({
                 />
               </label>
             )}
+            {arrow && value !== word && (
+              <div className="proofLine arrowPreview">
+                <ComparedText t={t} text={value} other={word} />
+              </div>
+            )}
             <div className="proofButtons">
+              {arrow && !suggestion && (
+                <button
+                  className="small"
+                  disabled={
+                    saving ||
+                    !placed ||
+                    value.includes(arrow) ||
+                    value.length >= 180
+                  }
+                  onClick={insertArrow}
+                >
+                  {t("arrowInsert").replace("{arrow}", arrow)}
+                </button>
+              )}
               {duplicate ? (
                 <button
                   className="small"

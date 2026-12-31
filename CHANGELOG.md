@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.9 · build 28
+
+- Check paper and contract evidence across selected pages. Separate blank dividers from scans and flag visible text over a full-page hidden OCR layer.
+- Review possible horizontal arrows in local structured OCR. Compare the source row and preview the edit before confirming. Keep numbers and ambiguous positions out of replacement suggestions.
+- Keep Word continuation rows aligned under wrapped or italic headings. Avoid copying merged currency and percentage amounts across Word and Excel headings.
+- Use Tab and Shift+Tab to move between table cells. Use F2 or Shift+F2 for separate text runs within the same cell. Code-only cells show a read-only hint.
+
+长文档分类覆盖所选页面。行内箭头可对照原图再确认。修复 Word 表头换行后金额错列、Word 与 Excel 合并金额重复，以及表格连续录入时光标走错列的问题。
+
 ## v0.6.0-dev.8 · build 27
 
 - Keep both versions and all conflict actions readable in narrow windows in all seven languages. Highlight the edited area of each version against the last shared save and move the view to that area. Overlapping edits still require a manual decision.

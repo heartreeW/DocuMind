@@ -123,26 +123,31 @@ def focus_checks(checks, layout, size):
                 key = match[1] if pattern is _ISOLATED else match[0]
                 if key in targets:
                     hits[key] = row if key not in hits else None
-    width, height = size
     for key, row in hits.items():
         if not row:
             continue
         bounds = _pixels(row, size)
         if not bounds:
             continue
-        l, t, r, b = bounds
-        pad = max(3, round((b - t) * 0.34))
-        y = max(0, t - pad)
-        h = min(height, b + pad) - y
-        side = max(pad, (3 * h - (r - l)) // 2)
-        x = max(0, l - side)
-        w = min(width, r + side) - x
-        if w / h < 1.1 or w / h > 60:
-            continue
-        # Keep a smaller read rectangle than the preview, so surrounding
-        # text and table rules stay out of a second recognition pass.
-        targets[key]["rect"] = [l / width, t / height, r / width, b / height]
-        targets[key]["region"] = [x / width, y / height, w / width, w / h]
+        source_region(targets[key], bounds, size)
+
+
+def source_region(target, bounds, size):
+    """Keep the region displayed for review aligned with its local OCR crop."""
+    width, height = size
+    l, t, r, b = bounds
+    pad = max(3, round((b - t) * 0.34))
+    y = max(0, t - pad)
+    h = min(height, b + pad) - y
+    side = max(pad, (3 * h - (r - l)) // 2)
+    x = max(0, l - side)
+    w = min(width, r + side) - x
+    if w / h < 1.1 or w / h > 60:
+        return
+    # Keep a smaller read rectangle than the preview, so surrounding
+    # text and table rules stay out of a second recognition pass.
+    target["rect"] = [l / width, t / height, r / width, b / height]
+    target["region"] = [x / width, y / height, w / width, w / h]
 
 
 def _different_shapes(frame, word, pairs):

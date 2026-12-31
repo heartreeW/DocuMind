@@ -2,12 +2,23 @@
 
 import re
 
+_CURRENCY = r"(?:USD|EUR|GBP|CNY|RMB|JPY|HKD|CAD|AUD|人民币|人民幣|[$¥￥€£])"
+_AMOUNT = re.compile(
+    rf"(?<![a-z\d])\d+[.,]\d|{_CURRENCY}\s*[-−+(（]?\s*\d"
+    rf"|\d\s*(?:[%％]|[亿億万萬千百]?元|{_CURRENCY})",
+    re.IGNORECASE,
+)
+
 
 def heading_label(value):
+    # Emphasis can surround a year in Word. An amount with alphabetic units
+    # is still data: never duplicate it across a merged group's children.
+    value = value.strip().strip("*").strip()
     return (
         len(value) <= 160
         and not value.startswith("=")
         and "![" not in value
+        and not _AMOUNT.search(value)
         and (
             any(c.isalpha() for c in value)
             or bool(re.fullmatch(r"(?:19|20)\d\d", value))
@@ -84,6 +95,7 @@ def markdown_rows(rows, spans, *, blank_header=False):
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 TABLE = re.compile(r"(?m)^(?:\|[^\n]*\|[ \t]*(?:\n|$)){2,}")
+_SEPARATORS = {W + tag for tag in ("p", "br", "cr", "tab")}
 
 
 def _word_rows(table, markdown):
@@ -114,26 +126,33 @@ def _word_rows(table, markdown):
             if count > 300000:
                 return None
             merge = tc.find(f"{W}tcPr/{W}vMerge")
-            if len(tc.findall(W + "p")) != 1 or any(
-                node.tag in {W + "tab", W + "br", W + "drawing", W + "hyperlink"}
+            if not tc.findall(W + "p") or any(
+                node.tag in {W + "tbl", W + "drawing", W + "hyperlink"}
                 for node in tc.iter()
             ):
                 return None
-            value = "".join(t.text or "" for t in tc.iter(W + "t")).strip()
+            # Match the converter's single-line table cells while keeping
+            # digits on either side of explicit Word breaks separate.
+            value = "".join(
+                " " if node.tag in _SEPARATORS else node.text or ""
+                for node in tc.iter()
+                if node.tag == W + "t" or node.tag in _SEPARATORS
+            ).strip()
             if "\n" in value or "\r" in value:
                 return None
             # MarkItDown escapes literal emphasis characters but leaves
             # pipes unescaped. Match its text before adding GFM escapes.
             output = re.sub(r"([\\|*_])", r"\\\1", value)
             value = re.sub(r"([*_])", r"\\\1", value)
-            bold = tc.find(f".//{W}b")
-            if (
-                value
-                and bold is not None
-                and bold.get(W + "val", "1") not in ("0", "false")
-            ):
-                value = "**" + value + "**"
-                output = "**" + output + "**"
+            for tag, marker in (("b", "**"), ("i", "*")):
+                flag = tc.find(f".//{W}{tag}")
+                if (
+                    value
+                    and flag is not None
+                    and flag.get(W + "val", "1") not in ("0", "false")
+                ):
+                    value = marker + value + marker
+                    output = marker + output + marker
             changed |= width > 1 or merge is not None or "|" in value
             if merge is not None and merge.get(W + "val", "continue") == "continue":
                 if value or x not in active or spans[active[x]][1] != width:

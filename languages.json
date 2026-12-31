@@ -4760,6 +4760,60 @@
     "Kleinbuchstabe {c}",
     "小寫字母 {c}"
   ],
+  "gridReadOnly": [
+    "此单元格为只读。按 Tab 继续，或切换到双栏编辑修改原文。",
+    "Read-only cell. Press Tab to continue or edit the source in Split view.",
+    "このセルは読み取り専用です。Tab で移動するか、分割表示で原文を編集してください。",
+    "Cellule en lecture seule. Appuyez sur Tab pour continuer ou modifiez le texte source en vue fractionnée.",
+    "Cella di sola lettura. Premi Tab per continuare o modifica il testo nella vista divisa.",
+    "Schreibgeschützte Zelle. Mit Tab weiter oder den Quelltext in der geteilten Ansicht bearbeiten.",
+    "此儲存格為唯讀。按 Tab 繼續，或切換到雙欄編輯修改原文。"
+  ],
+  "gridParts": [
+    "Tab 切换单元格，F2 切换本格内不同格式的文字。",
+    "Tab moves between cells. F2 cycles through text sections in this cell.",
+    "Tab でセル間を移動、F2 でセル内のテキスト部分を切り替えます。",
+    "Tab change de cellule. F2 parcourt les portions de texte de cette cellule.",
+    "Tab cambia cella. F2 scorre le parti di testo nella cella.",
+    "Tab wechselt die Zelle. F2 wechselt zwischen Textabschnitten dieser Zelle.",
+    "Tab 切換儲存格，F2 切換同格內不同格式的文字。"
+  ],
+  "inlineArrow": [
+    "核对行内箭头",
+    "Check the arrow in this line",
+    "行内の矢印を確認",
+    "Vérifier la flèche de cette ligne",
+    "Verifica la freccia nella riga",
+    "Pfeil in dieser Zeile prüfen",
+    "核對行內箭頭"
+  ],
+  "arrowProposed": [
+    "原图可能是 {arrow}。请对照方向和两侧文字，确认后才会修改。",
+    "The image may show {arrow}. Check its direction and both labels before applying.",
+    "原画像では {arrow} の可能性があります。方向と前後の文字を確認してから適用してください。",
+    "L’image semble indiquer {arrow}. Vérifiez le sens et les deux libellés avant de valider.",
+    "L’immagine potrebbe mostrare {arrow}. Verifica la direzione e le due diciture prima di confermare.",
+    "Im Bild ist eventuell {arrow} zu sehen. Vor dem Übernehmen Richtung und beide Beschriftungen prüfen.",
+    "原圖可能是 {arrow}。請比對方向和兩側文字，確認後才會修改。"
+  ],
+  "arrowPlace": [
+    "原图可能有 {arrow}，位置不确定。在下方文字中点选插入位置，或选中要替换的字符。",
+    "The image may contain {arrow}. Click where it belongs in the text below or select a character to replace.",
+    "原画像には {arrow} があるかもしれません。下の欄で挿入位置を指定するか、置き換える文字を選んでください。",
+    "La position de {arrow} est incertaine. Cliquez à l’endroit voulu dans le texte ou sélectionnez le caractère à remplacer.",
+    "La posizione di {arrow} è incerta. Indica dove inserirla nel testo o seleziona il carattere da sostituire.",
+    "Die Position von {arrow} ist unklar. Unten die Einfügestelle anklicken oder das zu ersetzende Zeichen markieren.",
+    "原圖可能有 {arrow}，位置不確定。請在下方文字中點選插入位置，或選取要替換的字元。"
+  ],
+  "arrowInsert": [
+    "插入 {arrow}",
+    "Insert {arrow}",
+    "{arrow} を挿入",
+    "Insérer {arrow}",
+    "Inserisci {arrow}",
+    "{arrow} einfügen",
+    "插入 {arrow}"
+  ],
   "digitShapes": [
     "同一编号中，读成相同数字的字符形状不同。请逐位核对原图。",
     "Two characters read as the same digit look different. Check the identifier against the image.",

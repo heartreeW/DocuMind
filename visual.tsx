@@ -236,25 +236,7 @@ function Field({
           e.currentTarget.blur();
         } else if (e.key === "Enter" && (!e.shiftKey || cell)) {
           e.preventDefault();
-          if (cell) {
-            const box = e.currentTarget.closest<HTMLTableCellElement>("td,th");
-            const row = box?.parentElement;
-            const table = box?.closest("table");
-            if (box && row instanceof HTMLTableRowElement && table) {
-              const col = box.cellIndex,
-                current = row.rowIndex;
-              const next = current + (e.shiftKey ? -1 : 1);
-              e.currentTarget.blur();
-              focusAfterRender(() => {
-                const get = (index: number) =>
-                  table.rows[index]?.cells[col]?.querySelector<HTMLElement>(
-                    ".visualText",
-                  );
-                (get(next) || get(current))?.focus();
-              });
-            }
-            return;
-          }
+          if (cell) return;
           proceed.current = adding && !!e.currentTarget.innerText.trim();
           e.currentTarget.blur();
           if (adding) session.append();
@@ -379,13 +361,57 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   const ref = useRef<HTMLTableElement>(null);
   const [blocked, warn] = useState(false);
   const [selection, select] = useState<{ row: number; col: number }>();
+  const [hint, setHint] = useState("");
+  // Keep native Tab and Shift+Tab, including their normal exit from the
+  // table. A formatted cell can contain several separate editing hosts;
+  // only one belongs in the tab sequence. Image controls keep their own stops.
+  const readOnly = session?.t("gridReadOnly");
+  useLayoutEffect(() => {
+    if (!ref.current || !readOnly) return;
+    for (const row of ref.current.rows) {
+      for (const cell of row.cells) {
+        const fields = cell.querySelectorAll<HTMLElement>(".visualText");
+        if (
+          !fields.length &&
+          !cell.querySelector("button,input,textarea,a,img")
+        ) {
+          cell.tabIndex = 0;
+          cell.setAttribute("data-grid-readonly", "");
+          cell.setAttribute("aria-description", readOnly);
+        } else if (cell.hasAttribute("data-grid-readonly")) {
+          cell.removeAttribute("tabindex");
+          cell.removeAttribute("data-grid-readonly");
+          cell.removeAttribute("aria-description");
+        }
+        fields.forEach((field, i) => {
+          if (i) field.tabIndex = -1;
+          else if (field.hasAttribute("tabindex"))
+            field.removeAttribute("tabindex");
+        });
+      }
+    }
+  }, [session?.source, readOnly]);
   useLayoutEffect(() => {
     const cell =
       selection && ref.current?.rows[selection.row]?.cells[selection.col];
-    if (!cell) return;
+    if (!cell) return setHint("");
     cell.setAttribute("data-current-cell", "");
+    const fields = cell.querySelectorAll<HTMLElement>(".visualText");
+    if (fields.length > 1) {
+      const active = cell.querySelector(".visualText:focus") || fields[0];
+      fields.forEach((field) => {
+        field.tabIndex = field === active ? 0 : -1;
+      });
+    }
+    setHint(
+      cell.hasAttribute("data-grid-readonly")
+        ? "gridReadOnly"
+        : fields.length > 1
+          ? "gridParts"
+          : "",
+    );
     return () => cell.removeAttribute("data-current-cell");
-  }, [selection, session?.source]);
+  }, [selection, session?.source, readOnly]);
   function identify(target: EventTarget) {
     if (!session || !(target instanceof HTMLElement)) return;
     const cell = target.closest("td, th") as HTMLTableCellElement | null;
@@ -496,7 +522,7 @@ export const VisualTable: NonNullable<Components["table"]> = ({
     else {
       // A code-only cell is readable but not directly editable. Keep it
       // selected so the next row/column action still has a clear target.
-      cell.tabIndex = -1;
+      if (!cell.hasAttribute("data-grid-readonly")) cell.tabIndex = -1;
       cell.focus();
     }
   }
@@ -576,15 +602,48 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   }
 
   function shortcut(e: KeyboardEvent<HTMLTableElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    const target = e.target;
+    if (
+      e.key === "Enter" &&
+      target instanceof HTMLElement &&
+      (target.classList.contains("visualText") ||
+        target.hasAttribute("data-grid-readonly"))
+    ) {
+      const box = target.closest<HTMLTableCellElement>("td,th");
+      const row = box?.parentElement;
+      if (!box || !(row instanceof HTMLTableRowElement)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const col = box.cellIndex;
+      const currentRow = row.rowIndex;
+      const next = currentRow + (e.shiftKey ? -1 : 1);
+      target.blur();
+      focusAfterRender(() => {
+        const destination = ref.current?.rows[next]?.cells[col];
+        focusCell(destination ? next : currentRow, col);
+      });
+      return;
+    }
+    if (e.metaKey || e.ctrlKey) return;
+    if (e.key === "F2" && !e.altKey && target instanceof HTMLElement) {
+      const fields = Array.from(
+        target.closest("td,th")?.querySelectorAll<HTMLElement>(".visualText") ||
+          [],
+      );
+      const index = fields.indexOf(target);
+      if (index < 0 || fields.length < 2) return;
+      e.preventDefault();
+      fields[
+        (index + (e.shiftKey ? -1 : 1) + fields.length) % fields.length
+      ].focus();
+      return;
+    }
     if (
       !safe ||
       !current ||
       !e.altKey ||
       !e.shiftKey ||
-      e.metaKey ||
-      e.ctrlKey ||
-      e.nativeEvent.isComposing ||
-      e.keyCode === 229 ||
       !/^Arrow(Up|Down|Left|Right)$/.test(e.key)
     )
       return;
@@ -672,6 +731,11 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   return (
     <div className="noteTable">
       <div>{table}</div>
+      {hint && (
+        <small className="gridGuide gridHint" role="status">
+          {t(hint)}
+        </small>
+      )}
       {blocked ? (
         <small className="gridGuide warn" role="alert">
           {t("gridBlocked")}

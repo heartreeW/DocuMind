@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pymupdf as pdf
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from convert import convert
 from fidelity import OcrMarks, differences, prefer_rescan, review_fragments
@@ -21,6 +21,133 @@ class ClassificationTests(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+
+    def pdf_pages(self, *pages):
+        path = self.root / "sample.pdf"
+        with pdf.open() as doc:
+            for text in pages:
+                page = doc.new_page(width=600, height=800)
+                if callable(text):
+                    text(page)
+                elif text:
+                    page.insert_text((40, 38), text, fontsize=10)
+            doc.save(path)
+        return path
+
+    @staticmethod
+    def preface():
+        return [
+            "This page lists prior account information and includes a private total.\n"
+            * 48
+        ] * 8
+
+    def test_late_evidence_across_selected_pages(self):
+        for first, last, kind in (
+            ("Abstract\nResearch text", "References", "docPaper"),
+            ("Service Agreement\nBetween A and B", "Signatures", "docContract"),
+        ):
+            with self.subTest(kind=kind):
+                path = self.pdf_pages(*self.preface(), first, "Appendix", last)
+                for tables in (False, True):
+                    result = inspect_file(path, count_tables=tables)
+                    self.assertGreater(result["characters"], 24000)
+                    self.assertEqual(result["documentType"], kind)
+                    self.assertEqual(classification(result)["documentType"], kind)
+                    self.assertEqual(result["suggestedMode"], "faithful")
+                    self.assertFalse(result["ocr"])
+                    self.assertNotIn("private", json.dumps(result))
+                for omitted in (9, 11):
+                    selected = [p for p in range(1, 12) if p != omitted]
+                    self.assertEqual(
+                        inspect_file(path, pages=selected)["documentType"], "docText"
+                    )
+
+    def test_contract_with_signature_beyond_prefix(self):
+        path = self.pdf_pages(
+            "Service Agreement\nBetween A and B", *self.preface(), "Signatures"
+        )
+        self.assertEqual(inspect_file(path)["documentType"], "docContract")
+        path = self.pdf_pages(
+            "The agreement between clients includes termination conditions."
+        )
+        self.assertEqual(inspect_file(path)["documentType"], "docText")
+
+    def test_table_with_nonacademic_caption(self):
+        def art(page):
+            page.insert_text(
+                (40, 55), "Abstract art collection\nReferences available on request"
+            )
+            for i in range(4):
+                page.draw_line((40, 110 + i * 30), (490, 110 + i * 30))
+                page.draw_line((40 + i * 150, 110), (40 + i * 150, 200))
+            for row, cells in enumerate(
+                (
+                    ("Code", "Item", "Amount"),
+                    ("01", "Alpha", "1200"),
+                    ("02", "Beta", "900"),
+                )
+            ):
+                for col, value in enumerate(cells):
+                    page.insert_text(
+                        (48 + col * 150, 128 + row * 30), value, fontsize=10
+                    )
+
+        path = self.pdf_pages(art)
+        info = inspect_file(path)
+        self.assertEqual(info["tables"], 1)
+        self.assertEqual(info["documentType"], "docTable")
+        self.assertFalse(info["ocr"])
+        self.assertEqual(
+            inspect_file(path, count_tables=False)["documentType"], "docText"
+        )
+        # Auto conversion counts grids in its own pass. The final report must
+        # agree with the preflight without a second table scan or model calls.
+        out = self.root / "export/1"
+        out.mkdir(parents=True)
+        with patch("convert.recognize") as ocr:
+            convert(path, out, {"name": path.name, "mode": "auto"})
+        ocr.assert_not_called()
+        report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["classification"]["documentType"], "docTable")
+        path = self.pdf_pages("Abstract", art, "6. References")
+        self.assertEqual(inspect_file(path)["documentType"], "docPaper")
+
+    @staticmethod
+    def overlay(page, *, hidden=True):
+        stream = io.BytesIO()
+        image = Image.new("RGB", (600, 800), "white")
+        ImageDraw.Draw(image).text((42, 200), "Scanned body", fill="black")
+        image.save(stream, format="PNG")
+        page.insert_image(page.rect, stream=stream.getvalue())
+        page.insert_text((44, 35), "Title")
+        page.insert_text((42, 212), "Scanned body", render_mode=3 if hidden else 0)
+
+    def test_annotation_over_hidden_body(self):
+        path = self.pdf_pages(
+            self.overlay, lambda page: self.overlay(page, hidden=False)
+        )
+        annotated = inspect_file(path, pages=[1])
+        visible = inspect_file(path, pages=[2])
+        self.assertEqual(annotated["documentType"], "docMixed")
+        self.assertEqual(annotated["mixedOverlays"], 1)
+        self.assertEqual(visible["documentType"], "docText")
+        for info in (annotated, visible):
+            self.assertTrue(info["ocr"])
+            self.assertEqual(info["suggestedMode"], "auto")
+            self.assertEqual(info["pdfMixed"], 0)
+            self.assertEqual(info["scans"], 0)
+            self.assertNotIn("ocrLayers", info)
+
+    def test_empty_separator_does_not_change_native_type_or_ocr_policy(self):
+        path = self.pdf_pages("Abstract\nPrivate text", "", "References", self.overlay)
+        info = inspect_file(path, pages=[1, 2, 3])
+        self.assertEqual(info["documentType"], "docPaper")
+        self.assertEqual(info["scans"], 1)
+        self.assertTrue(info["ocr"])
+        self.assertTrue(info["canAnalyze"])
+        self.assertFalse(HeaderOCR(info).enabled)
+        self.assertEqual(inspect_file(path, pages=[1, 2])["documentType"], "docText")
+        self.assertEqual(inspect_file(path)["documentType"], "docMixed")
 
     def test_paper_across_pages(self):
         path = self.root / "pages.pdf"
@@ -69,16 +196,21 @@ class ClassificationTests(unittest.TestCase):
                 "word/document.xml",
                 '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
                 "<w:p><w:r><w:t>采购合</w:t><w:t>同</w:t></w:r></w:p>"
-                "<w:p><w:r><w:t>甲方与乙方 第一条 违约条款</w:t></w:r></w:p></w:document>",
+                "<w:p><w:r><w:t>甲方与乙方</w:t></w:r></w:p>"
+                "<w:p><w:r><w:t>" + "其他内容" * 6500 + "</w:t></w:r></w:p>"
+                "<w:p><w:r><w:t>第一条 违约条款</w:t></w:r></w:p></w:document>",
             )
         data = inspect_file(path)
         self.assertEqual(data["documentType"], "docContract")
-        self.assertEqual(data["paragraphs"], 2)
+        self.assertEqual(data["paragraphs"], 4)
         self.assertNotIn("违约", str(data))
 
     def test_multi_signal_and_locale(self):
         for text in (
             "Rental agreement\nBetween two parties\nTermination",
+            "Service Agreement between Buyer and Seller\nSignatures",
+            "This agreement is made between Buyer and Seller\nTermination",
+            "Agreement No. 001\nParty A and Party B\nEffective date",
             "Contrat\nEntre les parties\nRésiliation",
             "Mietvertrag\nzwischen A und B\nKündigung",
             "Contratto\ntra le parti\nFirma",
@@ -90,6 +222,15 @@ class ClassificationTests(unittest.TestCase):
             self.assertEqual(classification({}, text)["documentType"], "docText")
         self.assertEqual(classification({"sheets": 1})["documentType"], "docTable")
         self.assertEqual(classification({"slides": 1})["documentType"], "docSlides")
+        for text in (
+            "Abstract\n7. References",
+            "Résumé\nBibliographie",
+            "Abstract\nBibliography",
+            "摘要\n關鍵字：文字辨識",
+            "摘 要\n参考文献 [1]",
+            "抄録\nキーワード: OCR",
+        ):
+            self.assertEqual(classification({}, text)["documentType"], "docPaper")
 
     def test_image_refinement_reuses_ocr(self):
         path = self.root / "image.png"

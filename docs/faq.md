@@ -34,6 +34,8 @@ The guide covers up to 5,000 occurrences. **Save and update ZIP** also records d
 
 When a second window has saved changes, compare both texts and download your Markdown before discarding edits. For separate changes, preview the merge, open it in the editor, then save. Overlapping edits require manual comparison. The Markdown download contains text only. Keep a ZIP for images.
 
+For structured local scans, the guide can also flag a horizontal arrow that may be missing from the OCR line. Check the direction and both labels. If the location is uncertain, place the cursor in the input or select the character to replace and choose **Insert**. The preview changes first. Confirm the edit to change the document. A repeated line, a table cell or a faint mark may have no hint.
+
 The quality report retains the initial readings. If local OCR fails, restart DocuMind and use the image recognition test. An empty reading means the engine ran but found no text.
 
 ### Why do some PDF images appear together?

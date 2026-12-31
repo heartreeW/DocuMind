@@ -313,6 +313,17 @@ class OcrMarks:
         by_text = {check["text"]: check for check in checks}
 
         matches = []
+        if any(c["reason"] == "inlineArrow" for c in checks):
+            # Bind a suggestion only to the entire local row. Native prose
+            # and matching substrings inside other lines must remain intact.
+            cursor = 0
+            for raw in text.splitlines(keepends=True):
+                line = raw.strip()
+                check = by_text.get(line)
+                if check and check["reason"] == "inlineArrow":
+                    start = cursor + len(raw) - len(raw.lstrip())
+                    matches.append((start, start + len(line), check))
+                cursor += len(raw)
         for start, line in _repetitions(text):
             check = by_text.get(line)
             if check and check["reason"] == "duplicateLine":

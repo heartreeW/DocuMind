@@ -86,6 +86,41 @@ def check_repeated_record(client):
         client.delete(url).raise_for_status()
 
 
+def check_late_contract(client):
+    """Check inventory and conversion agree even after a long preface."""
+    with pymupdf.open() as doc:
+        for _ in range(8):
+            page = doc.new_page(width=600, height=800)
+            page.insert_text(
+                (40, 38),
+                "Account information and supporting details for the upcoming section.\n"
+                * 48,
+                fontsize=10,
+            )
+        for text in ("Service Agreement\nBetween Alice and Bob", "Signatures"):
+            doc.new_page().insert_text((40, 38), text, fontsize=10)
+        file = ("long.pdf", doc.tobytes())
+    inventory = client.post("inspect", files={"file": file}).raise_for_status().json()
+    assert (
+        inventory["characters"] > 24000 and inventory["documentType"] == "docContract"
+    )
+    assert not inventory["ocr"]
+    job = (
+        client.post("jobs", files={"files": file}, data={"config": '{"mode":"auto"}'})
+        .raise_for_status()
+        .json()
+    )
+    url = "jobs/" + job["id"]
+    try:
+        client.get(url).raise_for_status()
+        view = client.get(url + "/1/review.json").raise_for_status().json()
+        assert view["report"]["classification"]["documentType"] == "docContract"
+        assert "Signatures" in view["text"] and not view["report"]["images"]
+        print("Late contract evidence matched in inspection and conversion.")
+    finally:
+        client.delete(url).raise_for_status()
+
+
 def check_catalog(client):
     with HTTPServer(("127.0.0.1", 0), Catalog) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -350,6 +385,7 @@ try:
             timeout=480,
         )
         # Record strict matches independently of whether conversion succeeded.
+        check_late_contract(c)
         check_repeated_record(c)
         check_review(c)
         exact = check_english(c)

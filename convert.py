@@ -698,6 +698,23 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             chart = None
                         if chart:
                             item["chart"] = chart
+                    if item["engine"] == "local":
+                        try:
+                            from scan_arrows import inline_checks
+
+                            item["checks"].extend(
+                                inline_checks(im, layout, text, item["checks"])
+                            )
+                        except (
+                            ValueError,
+                            TypeError,
+                            KeyError,
+                            ArithmeticError,
+                            IndexError,
+                        ):
+                            # A malformed region in an older checkpoint must not
+                            # prevent the original OCR text from being exported.
+                            pass
                 text = marks.mark(text, item["checks"])
                 if cfg.get("ocrLabel"):
                     text = "**" + labels.token("ocrHeading") + "**\n\n" + text

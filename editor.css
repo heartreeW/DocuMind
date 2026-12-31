@@ -84,6 +84,15 @@
   background: #f2f4ff;
   box-shadow: inset 0 0 0 1px #9faeff;
 }
+.visualGrid .noteTable :is(th, td)[data-grid-readonly]:focus {
+  outline: 2px solid #966006;
+  outline-offset: -2px;
+  background: #fff7df;
+}
+.visualGrid .noteTable .gridGuide.gridHint {
+  color: #424f9b;
+  font-weight: 600;
+}
 .visualGrid .gridCommands {
   flex: 1 0 100%;
   container-type: inline-size;

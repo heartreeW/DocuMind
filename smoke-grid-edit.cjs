@@ -285,6 +285,95 @@ async function check(browser, url) {
   await split();
   assert.equal(await source.inputValue(), "| Heading |\n| --- |\n|   |");
 
+  // One logical cell per Tab, even with multiple Markdown spans or no
+  // editable text. A keyboard-only user can still reach every text span.
+  const mixed = [
+    "| ID | Price | Code | Count |",
+    "| --- | ---: | :--- | --- |",
+    "| 001 | **22.00** USD | `A\\|9` | 003 |",
+    "| 002 | 55.00 | Plain | 004 |",
+  ].join("\n");
+  await source.fill(mixed);
+  await visual();
+  const key = (value) => p.keyboard.press(value);
+  const codeFocus = () =>
+    p.waitForFunction(
+      () =>
+        document.activeElement ===
+        document.querySelector(".noteTable table").rows[1].cells[2],
+    );
+  await cell(1, 0).fill("00001");
+  await key("Tab");
+  await focused(1, 1);
+  await $(".gridHint").filter({ hasText: "F2" }).waitFor();
+  await cell(1, 1).fill("22.3000");
+  await key("F2");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.textContent),
+    " USD",
+  );
+  await key("Shift+F2");
+  await focused(1, 1);
+  await key("Tab");
+  await codeFocus();
+  await $(".gridHint").filter({ hasText: "Read-only" }).waitFor();
+  await key("Tab");
+  await focused(1, 3);
+  await cell(1, 3).fill("00003");
+  await key("Tab");
+  await focused(2, 0);
+  await key("Shift+Tab");
+  await focused(1, 3);
+  await key("Shift+Tab");
+  await codeFocus();
+  await key("Enter");
+  await focused(2, 2);
+  await key("Shift+Enter");
+  await codeFocus();
+  await key("Shift+Tab");
+  await focused(1, 1);
+  await key("F2");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.textContent),
+    " USD",
+  );
+  await key("Shift+F2");
+  await focused(1, 1);
+  await key("F2");
+  await key("Tab");
+  await codeFocus();
+  await split();
+  assert.equal(
+    await source.inputValue(),
+    mixed
+      .replace("001", "00001")
+      .replace("22.00", "22.3000")
+      .replace("003", "00003"),
+  );
+  for (let i = 0; i < 3; i++) await btn("Undo").click();
+  assert.equal(await source.inputValue(), mixed);
+  // A table without outer pipes still supports cell navigation. Keyboard
+  // focus must leave the table at either end without adding a row.
+  const compact = "ID | Account\n--- | ---\n001 | user@example.invalid";
+  await source.fill(compact);
+  await visual();
+  await cell(1, 0).click();
+  await key("Tab");
+  await $(".gridHint").filter({ hasText: "Read-only" }).waitFor();
+  await key("Tab");
+  assert.equal(
+    await p.evaluate(() => !!document.activeElement.closest("table")),
+    false,
+  );
+  await cell(0, 0).click();
+  await key("Shift+Tab");
+  assert.equal(
+    await p.evaluate(() => !!document.activeElement.closest("table")),
+    false,
+  );
+  await split();
+  assert.equal(await source.inputValue(), compact);
+
   await source.fill("Before\n\n|   |   |\n| :--- | ---: |\n|   |   |\n\nAfter");
   await visual();
   await cell(0, 0).click();
