@@ -86,7 +86,11 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.12** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.13** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+
+**Reopen a conversion ZIP** · Drop the entire DocuMind ZIP onto either workspace or open it in the offline editor. Pick a document by its original name and number. This opens a separate note with its linked images. To resume a review with the original PDF and checks, use History while the service is running. Keep the original ZIP for reports.
+
+**Read small text** · In Compare original, open the region tool and zoom up to 800%. Drag to select, use the arrow keys to move the selection and Shift + arrows to resize. Press 0 to reset the zoom.
 
 **Check a code or a missing space** · In image proofreading, compare the current text and the preview. The ␣ symbol marks a space in the preview only. For a possible gap before digits, choose **Insert space**, check capitalization, then apply the change to this occurrence. Keep the original if the mixed letters and digits are intentional.
 

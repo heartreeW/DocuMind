@@ -1,6 +1,7 @@
 // Regression fixture for editing a single OCR result without touching adjacent text.
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
+const words = require("./languages.json");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
@@ -20,7 +21,7 @@ const assert = require("node:assert/strict");
       };
     const report = {
       revision: 0,
-      pages: 1,
+      pages: 2,
       analysis: [],
       formulas: [],
       warnings: [],
@@ -108,7 +109,7 @@ const assert = require("node:assert/strict");
     assert.equal(await btn("采用右侧数字分组").count(), 0);
     await md.fill(body);
     await btn("对照原文").click();
-    await btn("框选复读").click();
+    await btn("框选复读").first().click();
     const surface = $(".regionSurface");
     await surface.locator("img").waitFor();
     await surface.scrollIntoViewIfNeeded();
@@ -135,20 +136,111 @@ const assert = require("node:assert/strict");
     assert.equal(await md.inputValue(), body.slice(0, -5) + "52347");
     await btn("撤销此处修改").click();
     assert.equal(await md.inputValue(), body);
+    // At phone width, all localized controls must stay in the scroll pane.
+    const frame = $(".regionViewport");
+    const selection = () =>
+      surface
+        .locator("span")
+        .evaluate(({ style }) =>
+          [style.left, style.top, style.width, style.height].map(parseFloat),
+        );
+    await p.setViewportSize({ width: 375, height: 812 });
+    for (let i = words.regionLarger.length - 1; i >= 0; i--) {
+      await $(".language").selectOption(String(i));
+      await btn(words.regionLarger[i]).waitFor();
+      assert(await $(".regionSyncPause").isDisabled());
+      assert(
+        await $(".regionZoom").evaluate(
+          (el) => el.scrollWidth <= el.clientWidth,
+        ),
+      );
+    }
+    await $(".regionReader .row button").first().click();
+    await btn(words.regionLarger[0]).click();
+    await btn(words.regionLarger[0]).click();
+    await frame.press("=");
+    assert.equal(await $(".regionFit").textContent(), "300%");
+    await frame.press("ArrowRight");
+    const first = await selection();
+    await frame.press("Shift+ArrowRight");
+    const resized = await selection();
+    assert(first[2] < resized[2]);
+    await frame.press("ArrowRight");
+    const moved = await selection();
+    assert(resized[0] < moved[0]);
+
+    await btn(words.regionPan[0]).click();
+    await frame.evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const drag = async (box, a, b, c, d) => {
+      await p.mouse.move(box.x + a * box.width, box.y + b * box.height);
+      await p.mouse.down();
+      await p.mouse.move(box.x + c * box.width, box.y + d * box.height, {
+        steps: 4,
+      });
+      await p.mouse.up();
+    };
+    const beforePan = await frame.evaluate((el) => el.scrollLeft);
+    await drag(await frame.boundingBox(), 0.6, 0.5, 0.3, 0.5);
+    assert((await frame.evaluate((el) => el.scrollLeft)) > beforePan);
+    assert.deepEqual(await selection(), moved);
+    await btn(words.regionSelect[0]).click();
+    // Coordinates refer to the entire image even during a second drag over old results.
+    for (const left of [0.3, 0.45]) {
+      await frame.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      const box = await frame.boundingBox();
+      const area = await surface.boundingBox();
+      const expected = [
+        (box.x + left * box.width - area.x) / area.width,
+        (box.y + 0.4 * box.height - area.y) / area.height,
+        (box.x + 0.7 * box.width - area.x) / area.width,
+        (box.y + 0.6 * box.height - area.y) / area.height,
+      ];
+      await drag(box, left, 0.4, 0.7, 0.6);
+      await btn(words.regionRun[0]).click();
+      await $(".reading").first().waitFor();
+      assert(
+        sent.rect.every((v, i) => Math.abs(v - expected[i]) < 0.01),
+        JSON.stringify({ sent, expected }),
+      );
+    }
+    const after = await selection();
+    await frame.press("0");
+    assert.equal(await $(".regionFit").textContent(), "100%");
+    assert.deepEqual(await selection(), after);
     delay = true;
     const started = p.waitForRequest("**/region-ocr");
     await btn("本机识别选区").click();
     await started;
     await $(".regionReader button").first().click();
+    assert.equal(await $(".regionSyncPause").count(), 0);
     const done = p.waitForResponse("**/region-ocr");
     release();
     await done;
-    await btn("框选复读").click();
+    await btn("框选复读").first().click();
     assert.equal(await $(".reading").count(), 0);
+    await btn("框选复读").click();
+    assert.equal(await frame.count(), 2);
+    await $(".regionReader button").first().click();
+    assert(await $(".regionSyncPause").isDisabled());
+    await $(".pageNavigator select").selectOption("1");
+    assert.equal(await frame.count(), 0);
+    await btn("框选复读").click();
+    await btn(words.regionLarger[0]).click();
+    await $(".regionReader .row button").first().click();
+    assert.equal(await $(".regionFit").textContent(), "100%");
+    assert.deepEqual(await selection(), [0, 0, 100, 100]);
+    await $(".pageNavigator select").selectOption("2");
+    assert.equal(await frame.count(), 0);
+    await $(".pageNavigator select").selectOption("0");
+    assert(await btn(words.sync[0]).isEnabled());
     assert.equal(saved, null);
     assert.deepEqual(errors, []);
     console.log(
-      "Region OCR, conflict, preview, undo, stale response and chart guards passed.",
+      "Region OCR, zoom, keyboard, pan, 375px, conflict, preview, undo, stale response and chart guards passed.",
     );
   } finally {
     await browser.close();

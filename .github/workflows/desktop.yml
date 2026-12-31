@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node test-portable.cjs
+      - run: node test-note-archive.cjs
       - run: node test-update.cjs
       - run: node test-proofread.cjs
       - run: npm run build

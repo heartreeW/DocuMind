@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.13 · build 32
+
+- Reopen a conversion ZIP as a note from either workspace or the offline editor. Choose by document number and filename. Read the selected Markdown and linked images locally, checking their sizes and CRCs.
+- Zoom and pan the original, adjust the selected region with the keyboard and repeat a reading without shifting the source page.
+- Compare similar characters against other glyphs on the same line to reduce unnecessary review prompts. Preserve the original transcription.
+
+完整任务 ZIP 可在两个工作台和离线编辑器中打开。选择一篇即可继续编辑正文和图片。框选时支持放大、平移和键盘微调。利用同一行的字形减少多余提醒，保留原始识别文字。
+
 ## v0.6.0-dev.12 · build 31
 
 - Check letter and digit shapes against the source line. Flag likely missing spaces and review ambiguous trailing letters on Mac. Keep OCR text intact until the user confirms a correction.

@@ -2,7 +2,8 @@ import { DraftShelf } from "./drafts";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Plus, FolderOpen } from "lucide-react";
-import { Writer, readTextNote, type Note } from "./quick";
+import { useNoteOpen } from "./bundlePicker";
+import { Writer, type Note } from "./quick";
 import { locales, names, translate } from "./i18n";
 import "./style.css";
 
@@ -51,16 +52,7 @@ function Notes() {
     fail("");
     load((prev) => ({ note, id: prev.id + 1 }));
   }
-  async function open(files: FileList) {
-    if (files.length !== 1 || !/\.(md|txt|markdown|zip)$/i.test(files[0].name))
-      return fail("oneText");
-    const file = files[0];
-    try {
-      swap(await readTextNote(file));
-    } catch {
-      fail(/\.zip$/i.test(file.name) ? "badBundle" : "textLimit");
-    }
-  }
+  const { choose: open, dialog } = useNoteOpen(t, swap, fail);
   return (
     <div
       className="offlinePad"
@@ -70,6 +62,7 @@ function Notes() {
         open(e.dataTransfer.files);
       }}
     >
+      {dialog}
       <header>
         <div className="wrap row">
           <div className="brand">

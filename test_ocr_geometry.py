@@ -148,8 +148,51 @@ class OcrGeometry(unittest.TestCase):
                     checks, [{"text": detected.split()[0], "reason": "ambiguousCode"}]
                 )
 
-    def test_mixed_zero_cannot_clear_repeated_or_unlocated_warning(self):
-        token = "Mo0n03"
+    def test_intentional_mixed_codes_need_matching_and_contrasting_glyphs(self):
+        for token, font, size, printed_variants in (
+            ("Platel01", "cour", 27, ("Plate101", "PlateI01", "Platel0I", "Platel0l")),
+            ("Travell01", "coit", 27, ("Travel101", "TravelI01", "Travell0I")),
+            ("Co0k201", "heit", 22, ("Cook201", "C00k201", "CoOk201", "Ca0k201")),
+        ):
+            for printed in (token, *printed_variants):
+                image, row = render(printed, font, size)
+                row["text"] = token
+                for blur in (False, True):
+                    with self.subTest(token=token, printed=printed, blur=blur):
+                        frame = (
+                            image.filter(ImageFilter.GaussianBlur(1.05))
+                            if blur
+                            else image
+                        )
+                        checks = review_fragments(token, [row])
+                        expected = [{"text": token, "reason": "ambiguousCode"}]
+                        self.assertEqual(checks, expected)
+                        flag_digit_shapes(frame, [row], token, checks)
+                        self.assertEqual(checks, [] if printed == token else expected)
+                        self.assertEqual(row["text"], token)
+
+    def test_inconclusive_l_controls_keep_the_warning(self):
+        for text, font in (
+            ("Reportl01", "cour"),  # no other lowercase l
+            ("Platel02", "cour"),  # no contrasting digit 1
+            ("Platel02 10", "cour"),  # digit from another token
+            ("PlateI01", "cour"),  # OCR returned a capital I
+            ("Platel01", "helv"),  # undifferentiated vertical stem
+        ):
+            with self.subTest(text=text, font=font):
+                image, row = render(text, font, 27)
+                checks = review_fragments(text, [row])
+                flag_digit_shapes(image, [row], text, checks)
+                self.assertEqual(
+                    checks, [{"text": text.split()[0], "reason": "ambiguousCode"}]
+                )
+
+    def test_mixed_codes_cannot_clear_repeated_or_unlocated_warning(self):
+        for token, suggestion in (("Mo0n03", "Moon03"), ("Platel01", "Plate101")):
+            with self.subTest(token=token):
+                self.check_unconfirmed_code(token, suggestion)
+
+    def check_unconfirmed_code(self, token, suggestion):
         image, row = render(token, "cour", 34)
         for layout, reading in (
             ([row], token + "\n" + token),
@@ -161,11 +204,12 @@ class OcrGeometry(unittest.TestCase):
             checks = review_fragments(reading)
             flag_digit_shapes(image, layout, reading, checks)
             self.assertEqual(len(checks), 1)
-        proposal = {"text": token, "reason": "ambiguousCode", "suggestion": "Moon03"}
+        proposal = {"text": token, "reason": "ambiguousCode", "suggestion": suggestion}
+        evidence = {"text": token, "reason": "ambiguousCode", "evidence": "digitShapes"}
         unrelated = {"text": token, "reason": "duplicateLine"}
-        checks = [*review_fragments(token), proposal, unrelated]
+        checks = [*review_fragments(token), proposal, unrelated, evidence]
         flag_digit_shapes(image, [row], token, checks)
-        self.assertEqual(checks, [proposal, unrelated])
+        self.assertEqual(checks, [proposal, unrelated, evidence])
 
     def test_distinct_digit_shapes_never_generate_a_replacement(self):
         from fidelity import OcrMarks

@@ -1,3 +1,4 @@
+import { openNoteArchive, type NoteArchive } from "./noteArchive";
 import { strToU8, zipSync, unzipSync } from "fflate";
 export type Pictures = Record<string, Blob>;
 export const MiB = 1024 * 1024;
@@ -11,7 +12,8 @@ export const imagePath =
 // Keep the Markdown (including the user's optional title) untouched.
 export function references(text: string) {
   const refs = new Set<string>();
-  const inline = /\]\(\s*(?:<((?:\.\/)?assets\/[^<>\s)]+)>|((?:\.\/)?assets\/[^<>\s)]+))(?=\s*\)|\s+["'(])/g;
+  const inline =
+    /\]\(\s*(?:<((?:\.\/)?assets\/[^<>\s)]+)>|((?:\.\/)?assets\/[^<>\s)]+))(?=\s*\)|\s+["'(])/g;
   for (const match of text.matchAll(inline)) {
     const path = (match[1] || match[2]).replace(/^\.\//, "");
     if (imagePath.test(path)) refs.add(path);
@@ -46,7 +48,7 @@ export function picture(path: string, bytes: Uint8Array) {
   });
 }
 
-// Only stored entries in the specific layouts written by DocuMind are accepted.
+// Draft backups remain restricted to the stored layout written by DocuMind.
 export async function storedFiles(
   file: File,
   maxSize: number,
@@ -74,27 +76,172 @@ export async function storedFiles(
   });
 }
 
-export async function importNote(file: File) {
-  let title = "";
-  const entries = await storedFiles(
-    file,
-    maxPayload,
-    maxImages + 1,
-    (name, size) => {
-      if (imagePath.test(name)) return true;
-      if (title || size > maxText || !/^[^/\\\x00-\x1f]+\.md$/i.test(name))
-        return false;
-      title = name;
-      return true;
-    },
-  );
-  if (!title) throw Error("badBundle");
-  const text = decodeText(entries[title]);
-  const pictures: Pictures = {};
-  for (const path of references(text)) {
-    if (entries[path]) pictures[path] = picture(path, entries[path]);
+export type BundleItem = {
+  name: string;
+  unavailable?: "bundleFailed" | "textLimit" | "bundleMissing";
+  open: (
+    signal?: AbortSignal,
+  ) => Promise<{ name: string; text: string; pictures: Pictures }>;
+};
+
+// A Finder or Explorer archive may add a containing folder and metadata.
+// Never take the Markdown path or an image path from a manifest field.
+function bundlePaths(archive: NoteArchive) {
+  const files = new Map<string, number>();
+  for (const { name, size } of archive.entries) {
+    const directory = name.endsWith("/");
+    const path = directory ? name.slice(0, -1) : name;
+    if (
+      !path ||
+      path.length > 1024 ||
+      /[\\:\x00-\x1f\x7f]/.test(path) ||
+      path.split("/").some((s) => !s || s === "." || s === "..")
+    )
+      throw Error("badBundle");
+    if (directory) {
+      if (size) throw Error("badBundle");
+      continue;
+    }
+    if (path.startsWith("__MACOSX/") || /(^|\/)\.DS_Store$/.test(path))
+      continue;
+    files.set(path, size);
   }
-  return { name: title.slice(0, -3), text, pictures };
+  const all = Array.from(files.keys());
+  const first = all[0]?.split("/")[0];
+  const prefix =
+    all.length && all.every((p) => p.startsWith(first + "/"))
+      ? first + "/"
+      : "";
+  const paths = new Map(
+    all.map((p) => [p.slice(prefix.length), files.get(p)!]),
+  );
+  return {
+    paths,
+    read: (name: string, signal?: AbortSignal) =>
+      archive.read(prefix + name, signal),
+  };
+}
+
+const maxBatch = 512 * MiB;
+
+export async function openNoteBundle(
+  file: File,
+  signal?: AbortSignal,
+): Promise<BundleItem[]> {
+  if (file.size > maxBatch + 5 * MiB) throw Error("bundleArchiveLimit");
+  const archive = await openNoteArchive(
+    file,
+    maxBatch,
+    20 * (maxImages + 6) + 2,
+    signal,
+  );
+  const { paths, read } = bundlePaths(archive);
+  if (paths.has("DocuMind.json")) throw Error("bundleBackup");
+
+  function entry(
+    name: string,
+    document: string,
+    dir = "",
+    problem?: BundleItem["unavailable"],
+  ): BundleItem {
+    const size = paths.get(document);
+    const unavailable =
+      problem ??
+      (size === undefined
+        ? "bundleMissing"
+        : size > maxText
+          ? "textLimit"
+          : undefined);
+    return {
+      name,
+      unavailable,
+      async open(signal) {
+        if (unavailable) throw Error(unavailable);
+        const text = decodeText(await read(document, signal));
+        const links = Array.from(references(text)).filter((p) =>
+          paths.has(dir + p),
+        );
+        if (
+          links.length > maxImages ||
+          links.reduce((n, p) => n + paths.get(dir + p)!, size!) > maxPayload
+        )
+          throw Error("bundleLimit");
+        const pictures: Pictures = {};
+        for (const path of links) {
+          pictures[path] = picture(path, await read(dir + path, signal));
+        }
+        return { name, text, pictures };
+      },
+    };
+  }
+
+  if (!paths.has("manifest.json")) {
+    const titles = [...paths.keys()].filter((path) => !imagePath.test(path));
+    const [title] = titles;
+    if (titles.length !== 1 || !/^[^/]+\.md$/i.test(title))
+      throw Error("badBundle");
+    if (
+      paths.size > maxImages + 1 ||
+      [...paths.values()].reduce((n, size) => n + size, 0) > maxPayload
+    )
+      throw Error("bundleLimit");
+    return [entry(title.slice(0, -3), title)];
+  }
+
+  // The full download may contain failed documents or repeated filenames.
+  // Numbered folders, never original filenames, identify a result.
+  if (paths.get("manifest.json")! > MiB) throw Error("badBundle");
+  let batch: unknown;
+  try {
+    batch = JSON.parse(decodeText(await read("manifest.json", signal)));
+  } catch {
+    throw Error("badBundle");
+  }
+  if (!Array.isArray(batch) || !batch.length || batch.length > 20)
+    throw Error("badBundle");
+  const folders = new Set<string>();
+  const choices = batch.map((item) => {
+    if (
+      !item ||
+      typeof item.name !== "string" ||
+      !item.name.trim() ||
+      item.name.length > 1024 ||
+      /[\/\\\x00-\x1f\x7f]/.test(item.name) ||
+      typeof item.folder !== "string" ||
+      !/^(?:[1-9]|1[0-9]|20)$/.test(item.folder) ||
+      folders.has(item.folder) ||
+      typeof item.ok !== "boolean"
+    )
+      throw Error("badBundle");
+    folders.add(item.folder);
+    const dir = item.folder + "/";
+    const name = item.name.replace(/\.[^.]+$/, "") || item.name;
+    const note = entry(
+      name,
+      dir + "document.md",
+      dir,
+      !item.ok || item.status === "failed" ? "bundleFailed" : undefined,
+    );
+    return { ...note, name: item.name };
+  });
+  for (const path of paths.keys()) {
+    if (path === "manifest.json") continue;
+    const [folder, ...parts] = path.split("/");
+    const relative = parts.join("/");
+    if (
+      !folders.has(folder) ||
+      (!["document.md", "report.json"].includes(relative) &&
+        !imagePath.test(relative))
+    )
+      throw Error("badBundle");
+  }
+  return choices;
+}
+
+export async function importNote(file: File) {
+  const choices = await openNoteBundle(file);
+  if (choices.length !== 1) throw Error("oneText");
+  return choices[0].open();
 }
 
 export async function readTextNote(file: File) {

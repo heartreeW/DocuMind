@@ -2781,13 +2781,13 @@
     "請使用不超過 10 MB 的 UTF-8 文字。"
   ],
   "oneText": [
-    "一次只能打开一份笔记（MD、TXT 或图文包）。",
-    "Open one note at a time (MD, TXT or note ZIP).",
-    "ノートは1件ずつ開いてください（MD、TXT、ZIP）。",
-    "Ouvrez une seule note à la fois (MD, TXT ou ZIP).",
-    "Apri una nota alla volta (MD, TXT o ZIP).",
-    "Notizen einzeln öffnen (MD, TXT oder ZIP).",
-    "一次只能開啟一篇筆記（MD、TXT 或圖文包）。"
+    "每次请打开一个 MD、TXT 或 DocuMind ZIP 文件。",
+    "Open one MD, TXT or DocuMind ZIP at a time.",
+    "MD、TXT、DocuMind ZIP は 1 回に 1 ファイルずつ開いてください。",
+    "Ouvrez un seul fichier MD, TXT ou ZIP DocuMind à la fois.",
+    "Apri un solo file MD, TXT o ZIP DocuMind alla volta.",
+    "Jeweils eine MD-, TXT- oder DocuMind-ZIP-Datei öffnen.",
+    "每次請開啟一個 MD、TXT 或 DocuMind ZIP 檔案。"
   ],
   "copyMd": [
     "复制 Markdown",
@@ -2979,13 +2979,13 @@
     "開啟筆記"
   ],
   "writerHint": [
-    "打开 MD、TXT 或图文包，也可以直接粘贴文字和截图。",
-    "Open an MD, TXT or note ZIP, or paste text and screenshots.",
-    "MD・TXT・ノート ZIP を開くか、テキストや画像を貼り付けます。",
-    "Ouvrez un MD, TXT ou ZIP de note, ou collez du texte et des captures.",
-    "Apri file MD, TXT o ZIP di note, oppure incolla testo e schermate.",
-    "MD, TXT oder Notiz-ZIP öffnen oder Text und Screenshots einfügen.",
-    "開啟 MD、TXT 或圖文包，也可以直接貼上文字及螢幕截圖。"
+    "打开 MD、TXT 或 DocuMind ZIP，也可粘贴文字和截图。",
+    "Open an MD, TXT or DocuMind ZIP, or paste text and screenshots.",
+    "MD、TXT、DocuMind ZIP を開くか、テキストや画像を貼り付けます。",
+    "Ouvrez un fichier MD, TXT ou ZIP DocuMind, ou collez du texte et des captures.",
+    "Apri un file MD, TXT o ZIP DocuMind, oppure incolla testo e schermate.",
+    "MD, TXT oder DocuMind-ZIP öffnen oder Text und Screenshots einfügen.",
+    "開啟 MD、TXT 或 DocuMind ZIP，也可貼上文字和螢幕截圖。"
   ],
   "autoDraft": [
     "自动保存本机草稿",
@@ -3168,13 +3168,13 @@
     "收起"
   ],
   "badBundle": [
-    "单篇图文包请选原始 ZIP。草稿备份请点“导入备份”，完整任务包请先解压。",
-    "Choose the original single-note ZIP. Use Import backup for drafts. Extract batch archives first.",
-    "単体ノートの ZIP を選択してください。下書きはバックアップから読み込み、一括 ZIP は先に展開してください。",
-    "Choisissez le ZIP original d’une note. Importez les sauvegardes séparément et décompressez les lots.",
-    "Seleziona lo ZIP originale di una nota. Importa i backup separatamente ed estrai prima gli archivi multipli.",
-    "Original-ZIP einer Notiz auswählen. Sicherungen separat importieren und Sammlungen zuerst entpacken.",
-    "請選單篇筆記的原始 ZIP。草稿備份請點「匯入備份」，批次檔案請先解壓縮。"
+    "无法读取，请使用完整的 DocuMind 笔记或转换任务 ZIP。",
+    "Cannot read this archive. Choose an intact DocuMind note or conversion ZIP.",
+    "読み込めません。DocuMind の完全なノートまたは変換 ZIP を選択してください。",
+    "Archive illisible. Choisissez un ZIP de note ou de conversion DocuMind intact.",
+    "Archivio illeggibile. Scegli uno ZIP integro di una nota o conversione DocuMind.",
+    "Archiv nicht lesbar. Eine vollständige Notiz- oder Konvertierungs-ZIP von DocuMind auswählen.",
+    "無法讀取，請使用完整的 DocuMind 筆記或轉換工作 ZIP。"
   ],
   "makeNote": [
     "转为笔记",
@@ -4939,5 +4939,113 @@
     "L’ultimo carattere potrebbe essere la cifra 1. Verifica il carattere e lo spazio nell’immagine.",
     "Das letzte Zeichen könnte die Ziffer 1 sein. Bitte Zeichen und Leerzeichen im Bild prüfen.",
     "最後一位也可能是數字 1。請核對原圖中的字元和空格。"
+  ],
+  "regionLarger": [
+    "放大原图",
+    "Zoom in",
+    "拡大",
+    "Agrandir",
+    "Ingrandisci",
+    "Vergrößern",
+    "放大原圖"
+  ],
+  "regionSmaller": [
+    "缩小原图",
+    "Zoom out",
+    "縮小",
+    "Réduire",
+    "Riduci",
+    "Verkleinern",
+    "縮小原圖"
+  ],
+  "regionFit": [
+    "适应宽度",
+    "Fit width",
+    "幅に合わせる",
+    "Ajuster à la largeur",
+    "Adatta alla larghezza",
+    "An Breite anpassen",
+    "符合寬度"
+  ],
+  "regionPan": [
+    "拖动原图",
+    "Pan image",
+    "画像を移動",
+    "Déplacer l’image",
+    "Sposta immagine",
+    "Bild verschieben",
+    "拖曳原圖"
+  ],
+  "regionSelect": [
+    "框选文字",
+    "Select text",
+    "範囲を選択",
+    "Sélectionner le texte",
+    "Seleziona testo",
+    "Text auswählen",
+    "框選文字"
+  ],
+  "regionSyncPaused": [
+    "框选时暂停同步",
+    "Sync paused during selection",
+    "範囲選択中は同期を停止",
+    "Synchro suspendue pendant la sélection",
+    "Sincronizzazione sospesa durante la selezione",
+    "Beim Auswählen pausiert",
+    "框選時暫停同步"
+  ],
+  "regionKeys": [
+    "方向键移动选区，Shift + 方向键调整大小。用 + 和 − 缩放，按 0 恢复。",
+    "Arrow keys move the selection. Shift + arrows resize it. Use + or − to zoom, 0 to reset.",
+    "矢印キーで移動、Shift + 矢印でサイズ変更。+ と − でズーム、0 でリセット。",
+    "Flèches pour déplacer la sélection, Maj + flèches pour la redimensionner. Zoom avec + et −, 0 pour réinitialiser.",
+    "Frecce per spostare la selezione, Maiusc + frecce per ridimensionarla. Zoom con + e −, 0 per ripristinare.",
+    "Pfeiltasten verschieben die Auswahl, Umschalt + Pfeiltasten ändern die Größe. Mit + und − zoomen, mit 0 zurücksetzen.",
+    "方向鍵移動選區，Shift + 方向鍵調整大小。用 + 和 − 縮放，按 0 還原。"
+  ],
+  "bundleChoose": [
+    "选择要编辑的文档",
+    "Choose a document to edit",
+    "編集する文書を選択",
+    "Choisir un document à modifier",
+    "Scegli un documento da modificare",
+    "Dokument zum Bearbeiten auswählen",
+    "選擇要編輯的文件"
+  ],
+  "bundleFailed": [
+    "转换未成功",
+    "Conversion failed",
+    "変換に失敗しました",
+    "Échec de la conversion",
+    "Conversione non riuscita",
+    "Konvertierung fehlgeschlagen",
+    "轉換失敗"
+  ],
+  "bundleMissing": [
+    "缺少 Markdown 文件",
+    "Markdown file missing",
+    "Markdown ファイルがありません",
+    "Fichier Markdown manquant",
+    "File Markdown mancante",
+    "Markdown-Datei fehlt",
+    "缺少 Markdown 檔案"
+  ],
+  "bundleBackup": [
+    "这是草稿备份，请使用「导入备份」。",
+    "Use Import backup to restore this draft backup.",
+    "下書きの復元にはバックアップの読み込みを使ってください。",
+    "Utilisez l’import de sauvegarde pour restaurer ces brouillons.",
+    "Usa Importa backup per ripristinare le bozze.",
+    "Zum Wiederherstellen der Entwürfe „Sicherung importieren“ wählen.",
+    "這是草稿備份，請使用「匯入備份」。"
+  ],
+  "bundleArchiveLimit": [
+    "任务包解压后不能超过 512 MB。",
+    "Uncompressed batches cannot exceed 512 MB.",
+    "展開後の上限は 512 MB です。",
+    "Limite de 512 Mo après décompression.",
+    "Massimo 512 MB dopo la decompressione.",
+    "Entpackt sind maximal 512 MB zulässig.",
+    "工作壓縮檔解壓縮後不可超過 512 MB。"
   ]
 }

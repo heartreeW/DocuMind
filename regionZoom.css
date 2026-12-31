@@ -1,0 +1,70 @@
+.regionZoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.regionZoom button {
+  flex: none;
+  height: 34px;
+  min-width: 34px;
+  color: #35435e;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.regionZoom button.regionFit {
+  min-width: 58px;
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+}
+.regionZoom button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.regionZoom button[aria-pressed="true"],
+.regionZoom button:hover:not(:disabled) {
+  background: #edf0ff;
+  border-color: #d1d7ff;
+  color: var(--blue);
+}
+.regionZoom button.regionHand {
+  margin-inline-start: auto;
+}
+.review button.regionSyncPause {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.regionViewport {
+  overflow: auto;
+  width: 100%;
+  overflow-anchor: none;
+}
+.regionViewport.magnified {
+  max-height: 36vh;
+}
+.regionViewport:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.regionViewport .regionSurface.panning {
+  cursor: grab;
+}
+.regionViewport .regionSurface.panning:active {
+  cursor: grabbing;
+}
+.regionViewport:not(:focus-visible) + .regionKeys {
+  display: none;
+}
+.regionViewport + .regionKeys {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 820px) {
+  .regionViewport.magnified {
+    max-height: 25vh;
+  }
+}

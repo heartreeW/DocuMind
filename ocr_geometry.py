@@ -152,20 +152,24 @@ def source_region(target, bounds, size):
 
 def aligned_glyph(first, other):
     """Compare two masks on the same baseline, tolerating one edge pixel."""
-    from PIL import Image, ImageChops
-
     if (
         first.height != other.height
         or min(first.width, other.width) < 5
         or abs(first.width - other.width) > 1
     ):
         return False
+    return _glyphs_close(first, other, 0.06)
+
+
+def _glyphs_close(first, other, tolerance):
+    from PIL import Image, ImageChops
+
     size = (max(first.width, other.width) + 2, first.height)
     sample = Image.new("L", size)
     sample.paste(first, (1, 0))
     # A one-pixel edge caused by antialiasing can stretch the entire shape
     # under nearest-neighbour resizing. Compare at native resolution as well.
-    limit = 0.06 * first.histogram()[255]
+    limit = tolerance * first.histogram()[255]
     for shift in (1, 0, 2):
         candidate = Image.new("L", size)
         candidate.paste(other, (shift, 0))
@@ -174,51 +178,141 @@ def aligned_glyph(first, other):
     return False
 
 
-def _printed_zero(frame, line, index):
-    """Require both a matching numeric zero and a distinctly shorter o."""
-    if not 0 < index < len(line) - 1 or line[index] != "0":
-        return False
-    letters = line.replace(" ", "")
-    index -= line[:index].count(" ")
-    if not 0 < index < len(letters) - 1:
-        return False
-    suffix = re.search(r"[0-9]{2,12}$", letters)
-    if not suffix or index >= suffix.start() or "0" not in suffix[0]:
-        return False
-    donor = letters.index("0", suffix.start())
-    adjacent = [j for j in (index - 1, index + 1) if letters[j] == "o"]
-    if not adjacent:
-        return False
-    gray = frame.convert("L")
-    for threshold in (105, 165):
-        ink = gray.point([255] * threshold + [0] * (256 - threshold))
-        runs = list(re.finditer(b"\x01+", bytes(ink.getprojection()[0])))
-        if len(runs) != len(letters):
-            return False
+def _same_zero(first, other):
+    """Allow a thin antialiased outline to move by one pixel, never rescale it."""
+    from PIL import Image, ImageChops, ImageFilter
 
-        def glyph(j, ink=ink, runs=runs):
-            return ink.crop((runs[j].start(), 0, runs[j].end(), ink.height))
-
-        zero = glyph(index)
-        _, top, _, bottom = zero.getbbox()
-        height = bottom - top
-        if height < 22 or not aligned_glyph(zero, glyph(donor)):
+    if aligned_glyph(first, other):
+        return True
+    if abs(first.width - other.width) > 1:
+        return False
+    size = (max(first.width, other.width), first.height)
+    for a, b in ((first, other), (other, first)):
+        _, top, _, end = a.getbbox()
+        _, y, _, bottom = b.getbbox()
+        height = end - top
+        mass = a.histogram()[255]
+        if (
+            abs(top - y) > 1
+            or abs(end - bottom) > 1
+            or not 0.5 * height <= a.width <= height
+            or not 0.2 <= mass / (a.width * height) <= 0.55
+            or abs(mass - b.histogram()[255]) > 0.09 * mass
+        ):
             return False
-        for j in adjacent:
-            _, y, _, end = glyph(j).getbbox()
-            if not (
-                0.55 * height <= end - y <= 0.82 * height and abs(end - bottom) <= 2
-            ):
-                return False
+        src, ref = Image.new("L", size), Image.new("L", size)
+        src.paste(a)
+        ref.paste(b)
+        if ImageChops.subtract(src, ref.filter(ImageFilter.MaxFilter(3))).getbbox():
+            return False
     return True
 
 
-def _keep_confirmed_zeros(image, layout, text, counts, checks):
+def _distinct_lower_l(letter, one):
+    """A serif l needs a left shoulder, wide foot and a visibly different 1."""
+    _, top, w, end = letter.getbbox()
+    _, y, _, bottom = one.getbbox()
+    height = end - top
+    if (
+        height < 20
+        or abs(y - top) > 2
+        or abs(bottom - end) > 2
+        or abs(one.width - w) > 0.3 * w
+    ):
+        return False
+    shoulder = letter.crop((0, top, w, top + height // 4)).getbbox()
+    left, _, right, _ = letter.crop((0, end - height // 4, w, end)).getbbox()
+    # A capital I in the putative numeric suffix is not a reference 1.
+    # Require a diagonal flag descending to the left from the stem.
+    flag = one.crop((0, y, one.width, y + height // 4))
+    tip = flag.crop((0, 0, flag.width, 1)).getbbox()[0]
+    return (
+        shoulder[2] <= 0.8 * w
+        and right - left >= 0.8 * w
+        and tip - flag.getbbox()[0] >= 0.22 * one.width
+        and flag.getbbox()[2] <= 0.8 * one.width
+        and not _glyphs_close(one, letter, 0.14)
+    )
+
+
+def _round_o(control):
+    """An a may enclose a hole but lacks the half-turn symmetry of an italic o."""
+    from PIL import Image, ImageChops
+
+    loop = control.crop(control.getbbox())
+    flipped = loop.transpose(Image.Transpose.ROTATE_180)
+    delta = ImageChops.difference(loop, flipped).histogram()[255]
+    return delta <= 0.4 * loop.histogram()[255]
+
+
+def _confirmed_mask(gray, letters, index, donor, controls, threshold):
+    ink = gray.point([255] * threshold + [0] * (256 - threshold))
+    runs = list(re.finditer(b"\x01+", bytes(ink.getprojection()[0])))
+    if len(runs) != len(letters):
+        return False
+
+    def glyph(j):
+        return ink.crop((runs[j].start(), 0, runs[j].end(), ink.height))
+
+    target = glyph(index)
+    if letters[index] == "l":
+        return aligned_glyph(target, glyph(donor)) and all(
+            _distinct_lower_l(target, glyph(j)) for j in controls
+        )
+    _, top, _, bottom = target.getbbox()
+    height = bottom - top
+    if height < 22 or not _same_zero(target, glyph(donor)):
+        return False
+    for j in controls:
+        oval = _oval_extent(ink, runs[j])
+        if not oval:
+            return False
+        y, end = oval
+        if not (0.55 * height <= end - y <= 0.82 * height and abs(end - bottom) <= 2):
+            return False
+        if threshold == 165 and not _round_o(glyph(j)):
+            return False
+    return True
+
+
+def _printed_code(frame, line, index):
+    """Require a matching glyph and a contrasting one from this printed line."""
+    letters = line.replace(" ", "")
+    index -= line[:index].count(" ")
+    suffix = re.search(r"[0-9]{2,12}$", letters)
+    if not suffix or not 0 < index < suffix.start():
+        return False
+    if letters[index] == "0" and "0" in suffix[0]:
+        donor = letters.index("0", suffix.start())
+        controls = [j for j in (index - 1, index + 1) if letters[j] == "o"]
+    elif (
+        letters[index] == "l" and index + 1 == suffix.start() and "l" in letters[:index]
+    ):
+        donor = letters.index("l")
+        controls = [j for j in range(suffix.start(), len(letters)) if letters[j] == "1"]
+    else:
+        return False
+    if not controls:
+        return False
+
+    def confirmed(gray):
+        def matches(threshold):
+            return _confirmed_mask(gray, letters, index, donor, controls, threshold)
+
+        # A blurred thin stroke can disappear in the darkest mask.
+        return matches(165) and (matches(105) or matches(130))
+
+    gray = frame.convert("L")
+    return confirmed(gray) or confirmed(_upright(gray))
+
+
+def _keep_confirmed_codes(image, layout, text, counts, checks):
     pending = {
         c["text"]
         for c in checks
         if c["reason"] == "ambiguousCode"
         and not c.get("suggestion")
+        and not c.get("evidence")
         and counts[c["text"]] == 1
         and "0" in c["text"]
     }
@@ -235,12 +329,13 @@ def _keep_confirmed_zeros(image, layout, text, counts, checks):
         alternate = code_alternative(line)
         if not alternate:
             continue
-        match, index, replacement = alternate
+        match, index, _ = alternate
         token = match[0]
         if (
             token not in pending
             or seen[token] != 1
-            or replacement != "o"
+            or line[index] not in "0l"
+            or (line[index] == "l" and line != token)
             or not re.fullmatch(r"(?: [0-9]{2,12})?", line[match.end() :])
         ):
             continue
@@ -250,7 +345,7 @@ def _keep_confirmed_zeros(image, layout, text, counts, checks):
         l, t, r, b = rect
         if not 22 <= b - t <= 256 or not b - t < r - l <= 2048:
             continue
-        if _printed_zero(image.crop(rect), line, index):
+        if _printed_code(image.crop(rect), line, index):
             verified.add(token)
         budget -= 1
         if not budget:
@@ -262,6 +357,7 @@ def _keep_confirmed_zeros(image, layout, text, counts, checks):
             if c["text"] not in verified
             or c["reason"] != "ambiguousCode"
             or c.get("suggestion")
+            or c.get("evidence")
         ]
 
 
@@ -370,26 +466,29 @@ def _mismatched_ovals(gray, token, double):
     return True
 
 
-def _oval_warning(frame, token, double):
+def _upright(gray):
     from PIL import Image
 
-    gray = frame.convert("L")
-    if _mismatched_ovals(gray, token, double):
-        return True
     # Separate slanted stems on the analysis copy only, preserving heights.
-    upright = gray.transform(
+    return gray.transform(
         (gray.width + math.ceil(0.18 * gray.height), gray.height),
         Image.Transform.AFFINE,
         (1, -0.18, 0, 0, 1, 0),
         fillcolor=255,
     )
-    return _mismatched_ovals(upright, token, double)
+
+
+def _oval_warning(frame, token, double):
+    gray = frame.convert("L")
+    return _mismatched_ovals(gray, token, double) or _mismatched_ovals(
+        _upright(gray), token, double
+    )
 
 
 def flag_digit_shapes(image, layout, text, checks):
     """Refine digit warnings from printed shapes without changing the OCR."""
     counts = Counter(_TERM.findall(text))
-    _keep_confirmed_zeros(image, layout, text, counts, checks)
+    _keep_confirmed_codes(image, layout, text, counts, checks)
     flagged = {c["text"] for c in checks}
     occurrences = Counter(t for row in layout for t in _TERM.findall(row["text"]))
     lines = set(text.splitlines())

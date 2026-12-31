@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { useUpdateNotice, UpdateCheck } from "./UpdateCheck";
 import Review from "./review";
 import { pageNumbers } from "./page_range";
-import { QuickStart, Writer, type Note } from "./quick";
+import { acceptsNote, useNoteOpen } from "./bundlePicker";
+import { accept, QuickStart, Writer, type Note } from "./quick";
 import {
   LayoutGrid,
   History,
@@ -804,7 +805,14 @@ function App() {
     );
     if (invalid) throw Error(invalid.name + " · " + t("格式或大小不符合要求"));
   }
+  function openLocal(n: Note) {
+    U("");
+    setDirty(!n.draft && !!n.text && !n.name);
+    setNote(n);
+  }
+  const opening = useNoteOpen(t, openLocal, U);
   function add(list: FileList) {
+    if (Array.from(list).some(acceptsNote)) return opening.choose(list);
     const all = [...files, ...Array.from(list)];
     try {
       validate(all);
@@ -989,6 +997,7 @@ function App() {
   const selected = job?.items[idx];
   return (
     <>
+      {opening.dialog}
       <header>
         <div className="wrap flex items-center">
           <div className="brand">
@@ -1324,12 +1333,9 @@ function App() {
         ) : quick ? (
           <QuickStart
             t={t}
-            busy={busy}
-            open={(n) => {
-              U("");
-              setDirty(!n.draft && !!n.text && !n.name);
-              setNote(n);
-            }}
+            busy={busy || opening.reading}
+            open={openLocal}
+            chooseNote={opening.choose}
             fail={U}
             convert={(batch) =>
               act(() =>
@@ -1358,7 +1364,7 @@ function App() {
                   ref={input}
                   type="file"
                   multiple
-                  accept=".pdf,.docx,.xlsx,.pptx,.jpeg,.png,.jpg,.webp"
+                  accept={accept}
                   onChange={(e) => {
                     if (e.target.files) add(e.target.files);
                     e.target.value = "";
@@ -1393,6 +1399,7 @@ function App() {
                       {t(f)}
                     </span>
                   ))}
+                  <span><FileText />MD · TXT · ZIP</span>
                 </div>
               </section>
               <section className="card grow">

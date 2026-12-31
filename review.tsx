@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import "./regionZoom.css";
 import { AddToLibrary } from "./drafts";
 import {
   RegionReader,
@@ -220,6 +221,7 @@ export default function Review({
   const [find, Q] = useState(""),
     [replace, W] = useState(""),
     [sync, Y] = useState(true),
+    [openReaders, setOpenReaders] = useState(0),
     [pin, pinImage] = useState(""),
     [anchorMiss, setAnchorMiss] = useState(false),
     [crop, setCrop] = useState<Region>();
@@ -371,6 +373,7 @@ export default function Review({
   function linkScroll(a: HTMLElement, b: HTMLElement | null) {
     if (
       !sync ||
+      openReaders > 0 ||
       pin ||
       !b ||
       locked.current ||
@@ -438,6 +441,7 @@ export default function Review({
     return (
       <RegionReader
         key={url + path}
+        setOpenReaders={setOpenReaders}
         {...shared}
         path={path}
         edit={edit}
@@ -787,12 +791,13 @@ export default function Review({
           </button>
           {tab === "对照原文" && !pin && (
             <button
-              aria-pressed={sync}
-              className={sync ? "active" : ""}
+              aria-pressed={sync && !openReaders}
+              disabled={openReaders > 0}
+              className={openReaders ? "regionSyncPause" : sync ? "active" : ""}
               onClick={() => Y(!sync)}
             >
               <Link2 />
-              {t("sync")}
+              {t(sync && openReaders ? "regionSyncPaused" : "sync")}
             </button>
           )}
         </div>

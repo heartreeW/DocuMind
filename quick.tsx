@@ -3,7 +3,6 @@ import { saveFolder, foldersAvailable } from "./folder";
 import {
   linkedPictures,
   missingPictures,
-  readTextNote,
   maxText,
   maxImages,
   noteLimit,
@@ -51,8 +50,8 @@ import {
 } from "lucide-react";
 
 type Translate = (key: string) => string;
-export { readTextNote } from "./portable";
-const accept =
+import { acceptsNote } from "./bundlePicker";
+export const accept =
   ".pdf,.docx,.xlsx,.pptx,.jpeg,.png,.jpg,.webp,.md,.markdown,.txt,.zip";
 
 // Keep image bytes out of Markdown and reuse the same generated links when
@@ -86,38 +85,30 @@ export function QuickStart({
   t,
   busy,
   open,
+  chooseNote,
   convert,
   fail,
 }: {
   t: Translate;
   busy: boolean;
   open: (note: Note) => void;
+  chooseNote: (list: FileList) => void;
   convert: (files: File[]) => void;
   fail: (message: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  const [reading, setReading] = useState(false);
-  const locked = reading || busy;
+  const locked = busy;
   function textNote(text: string, name = "", formatted?: string) {
     if (new Blob([text]).size > maxText || text.includes("\0"))
       return fail("textLimit");
     open({ name, text: text.replace(/\r\n?/g, "\n"), formatted });
   }
-  async function choose(list: FileList) {
+  function choose(list: FileList) {
     if (locked || !list.length) return;
     const files = Array.from(list);
-    const note = files.find((f) => /\.(md|markdown|txt|zip)$/i.test(f.name));
-    if (!note) return convert(files);
-    if (files.length !== 1) return fail("oneText");
-    setReading(true);
-    try {
-      open(await readTextNote(note));
-    } catch {
-      fail(/\.zip$/i.test(note.name) ? "badBundle" : "textLimit");
-    } finally {
-      setReading(false);
-    }
+    if (files.some(acceptsNote)) return chooseNote(list);
+    convert(files);
   }
   useEffect(() => {
     function paste(e: ClipboardEvent) {

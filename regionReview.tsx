@@ -1,5 +1,15 @@
-import { useState, useRef, type ReactNode, type PointerEvent } from "react";
-import { ScanText, Undo2 } from "lucide-react";
+import {
+  useState,
+  useRef,
+  useId,
+  useLayoutEffect,
+  type Dispatch,
+  type SetStateAction,
+  type KeyboardEvent,
+  type ReactNode,
+  type PointerEvent,
+} from "react";
+import { ScanText, Undo2, Minus, Plus, Hand } from "lucide-react";
 type Rect = [number, number, number, number];
 type Shared = {
   t: (key: string) => string;
@@ -39,13 +49,16 @@ export function ComparedText({
     right--;
   }
   const diff = a.slice(start, end).join("");
-  const type = diff === " " ? "readSpace" : /^[0-9]$/.test(diff)
-    ? "readDigit"
-    : /^[A-Z]$/.test(diff)
-      ? "readUpper"
-      : /^[a-z]$/.test(diff)
-        ? "readLower"
-        : "";
+  const type =
+    diff === " "
+      ? "readSpace"
+      : /^[0-9]$/.test(diff)
+        ? "readDigit"
+        : /^[A-Z]$/.test(diff)
+          ? "readUpper"
+          : /^[a-z]$/.test(diff)
+            ? "readLower"
+            : "";
   if (!diff || diff.length > 80) return <span>{text}</span>;
   return (
     <span>
@@ -53,9 +66,7 @@ export function ComparedText({
       <mark className="readDiff">{diff === " " ? "␣" : diff}</mark>
       {a.slice(end).join("")}
       {type && (
-        <small className="glyphName">
-          {t(type).replace("{c}", diff)}
-        </small>
+        <small className="glyphName">{t(type).replace("{c}", diff)}</small>
       )}
     </span>
   );
@@ -180,6 +191,233 @@ export function ChartReview({
 }
 
 const full: Rect = [0, 0, 1, 1];
+const scales = [1, 1.5, 2, 3, 4, 6, 8];
+const clamp = (n: number, max = 1) => Math.min(max, Math.max(0, n));
+type Drag = { pointer: number; bounds: DOMRect; x: number; y: number };
+
+// Measure once per drag. Clearing the previous OCR output can shrink the
+// scrollable pane by hundreds of pixels, so only commit on pointer release.
+function SelectionSurface({
+  src,
+  path,
+  rect,
+  select,
+  t,
+}: {
+  src: string;
+  path: string;
+  rect: Rect;
+  select: (rect: Rect) => void;
+  t: Shared["t"];
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const start = useRef<Drag | null>(null);
+  const [draft, setDraft] = useState<Rect>();
+  const [level, setLevel] = useState(0);
+  const [pan, setPan] = useState(false);
+  const [l, top, r, b] = draft ?? rect;
+  const keys = useId();
+  const scale = scales[level];
+
+  useLayoutEffect(() => {
+    const frame = viewport.current!;
+    const area = surface.current!;
+    // Preserve the position of the selection when zooming. The image's
+    // dimensions, not the visible viewport, define the OCR coordinates.
+    frame.scrollLeft = ((l + r) / 2) * area.clientWidth - frame.clientWidth / 2;
+    frame.scrollTop =
+      ((top + b) / 2) * area.clientHeight - frame.clientHeight / 2;
+  }, [level]);
+
+  function zoom(n: number) {
+    if (start.current) return;
+    setLevel(clamp(n, scales.length - 1));
+    if (n <= 0) setPan(false);
+  }
+  function drag(e: PointerEvent<HTMLDivElement>) {
+    const origin = start.current;
+    if (!origin || origin.pointer !== e.pointerId) return;
+    const { x, y, bounds } = origin;
+    const dx = e.clientX - x,
+      dy = e.clientY - y;
+    const frame = viewport.current!;
+    if (pan) {
+      frame.scrollLeft = frame.getBoundingClientRect().left - bounds.left - dx;
+      frame.scrollTop = frame.getBoundingClientRect().top - bounds.top - dy;
+      return;
+    }
+    const left = x - bounds.left,
+      top = y - bounds.top;
+    const next: Rect = [
+      clamp((left + Math.min(0, dx)) / bounds.width),
+      clamp((top + Math.min(0, dy)) / bounds.height),
+      clamp((left + Math.max(0, dx)) / bounds.width),
+      clamp((top + Math.max(0, dy)) / bounds.height),
+    ];
+    setDraft(next);
+    return next;
+  }
+  function cancel(pointer: number) {
+    if (start.current?.pointer !== pointer) return;
+    start.current = null;
+    setDraft(undefined);
+  }
+  function keyboard(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || start.current) return;
+    if (["+", "=", "-", "0"].includes(e.key)) {
+      e.preventDefault();
+      zoom(e.key === "0" ? 0 : level + (e.key === "-" ? -1 : 1));
+      return;
+    }
+    const x = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+    const y = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+    if (!x && !y) return;
+    e.preventDefault();
+    const frame = viewport.current!;
+    if (pan) {
+      frame.scrollBy(x * 40, y * 40);
+      return;
+    }
+    const { clientWidth: w, clientHeight: h } = surface.current!;
+    if (!w || !h) return;
+    let next: Rect;
+    if (rect === full) {
+      // Start with the middle third of the visible area.
+      const cx = frame.scrollLeft / w,
+        cy = frame.scrollTop / h;
+      const dw = frame.clientWidth / (3 * w),
+        dh = frame.clientHeight / (3 * h);
+      next = [cx + dw, cy + dh, cx + 2 * dw, cy + 2 * dh];
+    } else if (e.shiftKey) {
+      next = [
+        l,
+        top,
+        Math.min(1, Math.max(l + 4 / w, r + (x * 4) / w)),
+        Math.min(1, Math.max(top + 4 / h, b + (y * 4) / h)),
+      ];
+    } else {
+      const dx = Math.min(1 - r, Math.max(-l, (x * 4) / w));
+      const dy = Math.min(1 - b, Math.max(-top, (y * 4) / h));
+      next = [l + dx, top + dy, r + dx, b + dy];
+    }
+    select(next);
+    const edgeX = (e.shiftKey || x > 0 ? next[2] : next[0]) * w;
+    const edgeY = (e.shiftKey || y > 0 ? next[3] : next[1]) * h;
+    if (x)
+      frame.scrollLeft = Math.min(
+        edgeX,
+        Math.max(frame.scrollLeft, edgeX - frame.clientWidth),
+      );
+    if (y)
+      frame.scrollTop = Math.min(
+        edgeY,
+        Math.max(frame.scrollTop, edgeY - frame.clientHeight),
+      );
+  }
+  return (
+    <>
+      <div className="regionZoom">
+        <button
+          disabled={!level}
+          aria-label={t("regionSmaller")}
+          title={t("regionSmaller")}
+          onClick={() => zoom(level - 1)}
+        >
+          <Minus />
+        </button>
+        <button
+          className="regionFit"
+          aria-label={t("regionFit")}
+          title={t("regionFit")}
+          onClick={() => zoom(0)}
+        >
+          {scale * 100}%
+        </button>
+        <button
+          disabled={level === scales.length - 1}
+          aria-label={t("regionLarger")}
+          title={t("regionLarger")}
+          onClick={() => zoom(level + 1)}
+        >
+          <Plus />
+        </button>
+        <button
+          className="regionHand"
+          disabled={!level}
+          aria-pressed={pan}
+          aria-label={t("regionPan")}
+          title={t("regionPan")}
+          onClick={() => setPan(!pan)}
+        >
+          <Hand />
+        </button>
+        <button
+          aria-pressed={!pan}
+          aria-label={t("regionSelect")}
+          title={t("regionSelect")}
+          onClick={() => setPan(false)}
+        >
+          <ScanText />
+        </button>
+      </div>
+      <div
+        className={"regionViewport" + (level ? " magnified" : "")}
+        ref={viewport}
+        role="group"
+        aria-label={t(pan ? "regionPan" : "regionSelect")}
+        aria-describedby={pan ? undefined : keys}
+        tabIndex={0}
+        onKeyDown={keyboard}
+      >
+        <div
+          className={"regionSurface" + (pan ? " panning" : "")}
+          ref={surface}
+          style={{ width: scale * 100 + "%" }}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0 || start.current) return;
+            const bounds = e.currentTarget.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            e.preventDefault();
+            viewport.current?.focus({ preventScroll: true });
+            e.currentTarget.setPointerCapture(e.pointerId);
+            start.current = {
+              pointer: e.pointerId,
+              bounds,
+              x: e.clientX,
+              y: e.clientY,
+            };
+            drag(e);
+          }}
+          onPointerMove={drag}
+          onPointerUp={(e) => {
+            const next = drag(e);
+            cancel(e.pointerId);
+            if (next && next[2] > next[0] && next[3] > next[1]) select(next);
+          }}
+          onLostPointerCapture={(e) => cancel(e.pointerId)}
+          onPointerCancel={(e) => cancel(e.pointerId)}
+        >
+          <img src={src} alt={path} draggable={false} />
+          <span
+            style={{
+              left: 100 * l + "%",
+              top: 100 * top + "%",
+              width: 100 * (r - l) + "%",
+              height: 100 * (b - top) + "%",
+            }}
+          />
+        </div>
+      </div>
+      {!pan && (
+        <small className="regionKeys" id={keys}>
+          {t("regionKeys")}
+        </small>
+      )}
+    </>
+  );
+}
+
 export function RegionReader({
   children,
   t,
@@ -190,7 +428,9 @@ export function RegionReader({
   change,
   request,
   edit,
+  setOpenReaders,
 }: Shared & {
+  setOpenReaders: Dispatch<SetStateAction<number>>;
   children: ReactNode;
   path: string;
   request: (url: string, method: string, body: string) => Promise<any>;
@@ -198,33 +438,27 @@ export function RegionReader({
 }) {
   const [open, show] = useState(false),
     [rect, box] = useState<Rect>(full);
+  const [view, setView] = useState(0);
   const [results, setResults] = useState<{
     readings: Reading[];
     numbersDiffer: boolean;
   }>();
   const [phase, setPhase] = useState(""),
     [value, setValue] = useState("");
-  const seq = useRef(0),
-    start = useRef<[number, number, number] | null>(null);
+  const seq = useRef(0);
+  useLayoutEffect(() => {
+    if (!open) return;
+    setOpenReaders((n) => n + 1);
+    return () => {
+      seq.current++;
+      setOpenReaders((n) => n - 1);
+    };
+  }, [open, setOpenReaders]);
   function reset() {
     seq.current++;
     setResults(undefined);
     setPhase("");
     setValue("");
-  }
-  function point(e: PointerEvent<HTMLDivElement>) {
-    const b = e.currentTarget.getBoundingClientRect();
-    const clamp = (v: number) => Math.min(1, Math.max(0, v));
-    return [
-      clamp((e.clientX - b.x) / b.width),
-      clamp((e.clientY - b.y) / b.height),
-    ] as const;
-  }
-  function drag(e: PointerEvent<HTMLDivElement>) {
-    if (start.current?.[2] !== e.pointerId) return;
-    const [x, y] = point(e),
-      [a, b] = start.current;
-    box([Math.min(x, a), Math.min(y, b), Math.max(x, a), Math.max(y, b)]);
   }
   async function read() {
     reset();
@@ -260,7 +494,7 @@ export function RegionReader({
     change(md.slice(0, from) + value + md.slice(to));
     setTarget(undefined);
     requestAnimationFrame(() => {
-      edit.current?.focus();
+      edit.current?.focus({ preventScroll: true });
       edit.current?.setSelectionRange(from, from + value.length);
     });
   }
@@ -284,36 +518,18 @@ export function RegionReader({
       ) : (
         <>
           <p>{t("regionHint")}</p>
-          <div
-            className="regionSurface"
-            onPointerDown={(e) => {
-              if (!e.isPrimary || e.button !== 0) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
+          <SelectionSurface
+            key={view}
+            src={url + path}
+            path={path}
+            t={t}
+            rect={rect}
+            select={(next) => {
               reset();
               setTarget(undefined);
-              start.current = [...point(e), e.pointerId];
-              drag(e);
+              box(next);
             }}
-            onPointerMove={drag}
-            onPointerUp={(e) => {
-              drag(e);
-              start.current = null;
-            }}
-            onPointerCancel={() => {
-              start.current = null;
-              box(full);
-            }}
-          >
-            <img src={url + path} alt={path} draggable={false} />
-            <span
-              style={{
-                left: 100 * l + "%",
-                top: 100 * t0 + "%",
-                width: 100 * (r - l) + "%",
-                height: 100 * (b - t0) + "%",
-              }}
-            />
-          </div>
+          />
           <div className="row">
             <button
               className="small"
@@ -321,6 +537,7 @@ export function RegionReader({
                 reset();
                 setTarget(undefined);
                 box(full);
+                setView((v) => v + 1);
               }}
             >
               {t("pageFull")}

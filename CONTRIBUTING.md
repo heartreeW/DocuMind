@@ -45,7 +45,7 @@ Run `node smoke-picture-position.cjs` for image insertion after Markdown blocks,
 
 Run `node smoke-library.cjs` to verify categories, read-only version previews, copy restoration, image cleanup and concurrent edits in both editors. The suite simulates localStorage quota errors and late IndexedDB transaction aborts.
 
-Use Node 22 and run `node test-portable.cjs` for note export and reimport limits. Run `node smoke-storage.cjs` alongside the browser tests to exercise large notes, image bundles, backup verification and quota rollback. The directory test uses a temporary browser file system with an injected picker. Manually check the system picker and permissions on each target platform before release.
+Use Node 22 and run `node test-portable.cjs` for note export and reimport limits. Run `node test-note-archive.cjs` for ZIP metadata, deflate and CRC checks. With the local server and offline editor built, run `node smoke-bundle.cjs` for batch selection, cancellation and preservation of Markdown and images. Run `node smoke-storage.cjs` alongside the browser tests to exercise large notes, image bundles, backup verification and quota rollback. The directory test uses a temporary browser file system with an injected picker. Manually check the system picker and permissions on each target platform before release.
 
 ### Verify upgrades
 

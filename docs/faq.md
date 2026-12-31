@@ -50,7 +50,9 @@ Review the cell reference, formula, cache, inputs and calculated value in the re
 
 ### Why are the images missing from my Markdown viewer?
 
-Download the ZIP and extract it. Keep each document next to its assets folder. Check that image extraction was enabled. Image placement follows parser order. Floating objects and complex layouts can differ.
+In the source preview, open a DocuMind conversion ZIP directly. A batch can contain up to 20 documents and 512 MiB uncompressed. Each selected note supports 10 MiB of UTF-8 text and 1,000 images, up to 110 MiB combined. Keep the original ZIP for the other documents and reports. The reader supports stored and deflated ZIP32 files. Encrypted, split and ZIP64 archives are unsupported. Use Import backup for draft backups.
+
+For use with another editor, download the ZIP and extract it. Keep each document next to its assets folder. Check that image extraction was enabled. Image placement follows parser order. Floating objects and complex layouts can differ.
 
 ### How do I free a slot?
 
