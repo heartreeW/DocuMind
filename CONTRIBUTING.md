@@ -22,6 +22,10 @@ For the extended local conversion suite, run `.venv/bin/python check_samples.py`
 
 Run `node smoke-models.cjs` with Playwright Core and Chrome to check model selection, capability groups, connection changes and failure recovery in seven languages. The browser test intercepts provider requests and needs no API keys.
 
+For long PDFs, run `.venv/bin/python check_long_pdf.py` against a running server. It creates a 300-page text PDF and a 101-page scan, verifies page positions and exports, then removes its test jobs.
+
+Run `node smoke-pages.cjs` with Playwright Core and Chrome against the local server. Set `DOCUMIND_PYTHON` to the project Python executable. The test generates a twelve-page PDF with repeated table rows, verifies page navigation after edits and checks all seven locales. It deletes its own job.
+
 Run `node smoke-proofread.cjs` in the browser test environment to verify single-occurrence corrections, undo, reset, save and stale positions. This test uses a synthetic conversion response so the ambiguous words are deterministic.
 
 For Windows-only checks, a push to a `test/windows-*` branch runs the x64 installer workflow without publishing a release. Installed checks include local OCR across a scan seam, two-column PDF reading order, Markdown saves and representative PDF, XLSX, DOCX and PPTX conversions. Keep samples synthetic. A hosted runner cannot verify desktop prompts or interaction on a user's machine.

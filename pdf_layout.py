@@ -100,10 +100,102 @@ def scan_body(page, images):
     return None
 
 
+def three_columns(blocks, width):
+    """Only split a band of sustained, parallel prose with two clear gutters."""
+    columns = [[], [], []]
+    for block in blocks:
+        for line in block["lines"]:
+            x0, _, x1, _ = line["bbox"]
+            col = int(x0 * 3 / width)
+            if (
+                not 0 <= col < 3
+                or x1 > (col + 1) * width / 3
+                or line.get("dir") != (1, 0)
+            ):
+                return None
+            columns[col].append(line)
+    if any(len(col) < 4 for col in columns):
+        return None
+    for col in columns:
+        col.sort(key=lambda line: line["bbox"][1])
+        starts = [line["bbox"][0] for line in col]
+        if max(starts) - min(starts) > width * 0.04:
+            return None
+        count = 0
+        for line in col:
+            text = "".join(span["text"] for span in line["spans"])
+            if any(unicodedata.bidirectional(c) in ("R", "AL") for c in text):
+                return None
+            if (
+                line["bbox"][2] - line["bbox"][0] >= width * 0.16
+                and sum(c.isalpha() for c in text) >= 8
+            ):
+                count += 1
+        if count < max(3, len(col) * 0.6):
+            return None
+    for left, right in pairwise(columns):
+        if (
+            min(line["bbox"][0] for line in right)
+            - max(line["bbox"][2] for line in left)
+            < width * 0.025
+        ):
+            return None
+    if (
+        max(col[0]["bbox"][1] for col in columns)
+        - min(col[0]["bbox"][1] for col in columns)
+        > 32
+    ):
+        return None
+    if max(col[2]["bbox"][1] for col in columns) >= min(
+        col[-1]["bbox"][3] for col in columns
+    ):
+        return None
+    # Preserve paragraphs when all their lines occupy the same column.
+    result = [[], [], []]
+    for block in blocks:
+        groups = [[], [], []]
+        for line in block["lines"]:
+            groups[int(line["bbox"][0] * 3 / width)].append(line)
+        for col, group in enumerate(groups):
+            if group:
+                box = pdf.Rect()
+                for line in group:
+                    box |= pdf.Rect(line["bbox"])
+                result[col].append({"type": 0, "lines": group, "bbox": tuple(box)})
+    return [b for col in result for b in sorted(col, key=lambda b: b["bbox"][1])]
+
+
 def column_order(blocks, width):
-    """Reorder two parallel columns only with a clear gutter and aligned prose."""
-    if any(b["type"] for b in blocks):
+    """Process each section independently so a full-width title stays in place."""
+    if width <= 0 or any(b["type"] for b in blocks):
         return blocks, False
+    start = 0
+    parts = []
+    changed = False
+    for i in range(len(blocks) + 1):
+        if i < len(blocks) and not any(
+            line["bbox"][0] < width / 3 and line["bbox"][2] > width * 2 / 3
+            for line in blocks[i]["lines"]
+        ):
+            continue
+        segment = blocks[start:i]
+        if segment:
+            triple = three_columns(segment, width)
+            if triple:
+                changed = True
+                parts.extend(triple)
+            else:
+                ordered, moved = two_columns(segment, width)
+                changed |= moved
+                parts.extend(ordered)
+        if i < len(blocks):
+            parts.append(blocks[i])
+        start = i + 1
+    return parts, changed
+
+
+def two_columns(blocks, width):
+    """Reorder two parallel columns only with a clear gutter and aligned prose."""
     mid = width / 2
 
     def side(b):
@@ -433,6 +525,23 @@ def grouped_grid(table, blocks):
     return [header, *rows[2:]], indices, rect, cells
 
 
+def page_number_in_margin(page, block, *, top):
+    """Accept a labelled page counter only when its numbers match the PDF."""
+    rect = pdf.Rect(block["bbox"])
+    height = page.rect.height
+    if block["type"] or (rect.y1 > height * 0.065 if top else rect.y0 < height * 0.935):
+        return False
+    text = " ".join(block_text(block).split())
+    n, total = page.number + 1, page.parent.page_count
+    patterns = (
+        rf"(?:page|seite|pagina)\s*{n}(?:\s*(?:of|sur|von|di|/)\s*{total})?",
+        rf"第\s*{n}\s*[页頁](?:\s*(?:/|共)\s*{total}\s*[页頁])?",
+        rf"{n}\s*ページ",
+        rf"{n}\s*/\s*{total}",
+    )
+    return any(re.fullmatch(pattern, text, re.IGNORECASE) for pattern in patterns)
+
+
 def page_grids(page, blocks):
     """Use ruled grids only when the cell text accounts for the native blocks."""
     if page.rotation:
@@ -468,8 +577,15 @@ def page_grids(page, blocks):
         columns = tuple(
             round(x / page.rect.width, 4) for c in cells if c for x in (c[0], c[2])
         )
-        first = rect.y0 <= page.rect.height * 0.20 and indices[0] == 0
-        last = rect.y1 >= page.rect.height * 0.80 and indices[-1] == len(blocks) - 1
+        before, after = indices[0], len(blocks) - 1 - indices[-1]
+        first = rect.y0 <= page.rect.height * 0.20 and (
+            before == 0
+            or (before == 1 and page_number_in_margin(page, blocks[0], top=True))
+        )
+        last = rect.y1 >= page.rect.height * 0.80 and (
+            after == 0
+            or (after == 1 and page_number_in_margin(page, blocks[-1], top=False))
+        )
         # Fractions of the page let the browser zoom the existing preview.
         box = (rect + (-6, -6, 6, 6)) & page.rect
         region = (

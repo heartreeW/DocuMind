@@ -82,6 +82,10 @@ In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 see
 
 **Limits** · 20 files per batch, 30 MB each, 100 MB total, 300 pages per PDF and 100 images per document. Remove encryption first. Each file has a six-minute timeout.
 
+**Source preview · v0.6.0-dev.1** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+
+Local full-page PDF scans can exceed 100 images, up to 300 images total with at most 100 embedded images. Above 100 images, rendered scan pages must fit in 256 MiB. The 30 MB file limit, six-minute timeout and 100-image limit for external recognition still apply.
+
 ## Choose an engine
 
 - **Windows x64** · RapidOCR   /   **macOS arm64** · Apple Vision

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.1
+
+- **Compare original** now opens PDFs over ten pages one page at a time. Choose a page, step forward or backward, expand a table crop, or return to the full document. If edits make a location ambiguous, the reader shows the source page and a notice.
+- Read aligned two- and three-column sections independently. Numbered margins matching the current page can now sit between compatible table fragments. The original page counters are preserved.
+- Local OCR can process more than 100 full-page PDF scans within the page, time and render limits. Embedded images and external recognition retain the 100-image limit.
+
+长 PDF 可逐页对照，编辑后无法准确定位时会提示。支持同页双栏与三栏分段阅读，跨页表格可识别页边的对应页码。整页扫描 PDF 使用本机 OCR 时可超过 100 页，仍受页数、渲染体积与处理时间限制。
+
 ## v0.5.0
 
 - Open **Models** in the full workspace to browse examples or load the model list for your provider. Search long lists, enter a custom ID and refresh without losing the selection.

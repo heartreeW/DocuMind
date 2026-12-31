@@ -14,6 +14,9 @@ import {
   Search,
   Link2,
   Undo2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 
 type ReaderProps = {
@@ -60,6 +63,7 @@ type Report = {
   analysis: ImageRecord[];
   formulas: Formula[];
   pages: number;
+  pageAnchors?: { page: number; line: number; text: string }[];
   pdfDetails?: {
     page: number;
     kind: string;
@@ -73,6 +77,48 @@ type Report = {
   warnings: string[];
   mode: string;
 };
+
+// Exact original lines may repeat. After edits only trust a unique match.
+function findAnchor(md: string, text: string, line?: number, heading = false) {
+  if (!text) return -1;
+  if (line) {
+    const prefix = md.split("\n", line);
+    if (prefix[line - 1] === text)
+      return prefix.join("\n").length - text.length;
+  }
+  const value = heading ? "\n" + text + "\n" : text;
+  const body = heading ? "\n" + md + "\n" : md;
+  const first = body.indexOf(value);
+  return first >= 0 && body.indexOf(value, first + 1) < 0 ? first : -1;
+}
+
+// Measure wrapped lines using the editor's own typography and width. A
+// character ratio drifts badly on pages containing wide Markdown tables.
+function scrollToText(el: HTMLTextAreaElement, pos: number) {
+  const mirror = document.createElement("div");
+  const css = getComputedStyle(el);
+  Object.assign(mirror.style, {
+    position: "fixed",
+    visibility: "hidden",
+    pointerEvents: "none",
+    left: "0",
+    top: "0",
+    width: el.clientWidth + "px",
+    boxSizing: "border-box",
+    padding: css.padding,
+    font: css.font,
+    lineHeight: css.lineHeight,
+    letterSpacing: css.letterSpacing,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    tabSize: css.tabSize,
+  });
+  mirror.textContent = el.value.slice(0, pos) + "\u200b";
+  document.body.append(mirror);
+  const top = mirror.offsetHeight;
+  mirror.remove();
+  el.scrollTop = Math.max(0, top - el.clientHeight * 0.35);
+}
 
 export default function Review({
   onNote,
@@ -93,6 +139,7 @@ export default function Review({
     [replace, W] = useState(""),
     [sync, Y] = useState(true),
     [pin, pinImage] = useState(""),
+    [anchorMiss, setAnchorMiss] = useState(false),
     [crop, setCrop] = useState<Region>();
   const source = useRef<HTMLElement>(null),
     edit = useRef<HTMLTextAreaElement>(null);
@@ -188,8 +235,7 @@ export default function Review({
     const el = edit.current;
     el.focus();
     el.setSelectionRange(pos, pos + length);
-    el.scrollTop =
-      (pos / Math.max(1, md.length)) * (el.scrollHeight - el.clientHeight);
+    scrollToText(el, pos);
   }
   function locate(
     path: string,
@@ -198,12 +244,18 @@ export default function Review({
     length = 0,
     region?: Region,
   ) {
+    setAnchorMiss(false);
     setCrop(region);
     pinImage(path);
     T("对照原文");
     Q(needle);
     requestAnimationFrame(() => {
-      const pos = offset >= 0 ? offset : md.indexOf(needle || path);
+      const pos =
+        offset >= 0
+          ? offset
+          : path.startsWith("preview/")
+            ? -1
+            : md.indexOf(needle || path);
       selectAt(pos, length || (needle || path).length);
       if (source.current)
         source.current.scrollTop =
@@ -227,6 +279,56 @@ export default function Review({
     (/^preview\/\d+\.jpg$/.test(pin)
       ? { path: pin, source: t("pdfPage").replace("{n}", pin.slice(8, -4)) }
       : undefined);
+  const pdfPin = /^preview\/(\d+)\.jpg$/.exec(pin);
+  const currentPage = pdfPin ? Number(pdfPin[1]) : 0;
+  const pristine = !dirty && !report.revision;
+  const pageLabel = (n: number) => t("pdfPage").replace("{n}", String(n));
+  const anchors = report.pageAnchors || [];
+  const pageCount = report.pages;
+  function pagePosition(n: number) {
+    const entry = anchors.find((a) => a.page === n);
+    if (!entry) return -1;
+    return findAnchor(md, entry.text, pristine ? entry.line : undefined, true);
+  }
+  function showPage(
+    n: number,
+    detail?: { anchor?: string; line?: number; region?: Region },
+  ) {
+    if (!n) {
+      pinImage("");
+      setCrop(undefined);
+      setAnchorMiss(false);
+      if (source.current) source.current.scrollTop = 0;
+      return;
+    }
+    const pageStart = pagePosition(n);
+    const text = detail?.anchor || "";
+    let pos = -1;
+    if (text && detail?.line) {
+      pos = findAnchor(md, text, pristine ? detail.line : undefined);
+    } else if (text && pageStart >= 0) {
+      const next = anchors.find((a) => a.page > n);
+      const end = next ? pagePosition(next.page) : md.length;
+      if (end > pageStart) {
+        const local = findAnchor(md.slice(pageStart, end), text);
+        if (local >= 0) pos = pageStart + local;
+      }
+    } else if (text && !anchors.length) {
+      pos = findAnchor(md, text);
+    }
+    const target = pos >= 0 ? pos : pageStart;
+    const len =
+      pos >= 0
+        ? text.length
+        : anchors.find((a) => a.page === n)?.text.length || 0;
+    locate("preview/" + n + ".jpg", "", target, len, detail?.region);
+    setAnchorMiss(target < 0 || (!!text && pos < 0));
+    if (target < 0 && edit.current)
+      edit.current.setSelectionRange(
+        edit.current.selectionEnd,
+        edit.current.selectionEnd,
+      );
+  }
   const editor = tab === "源码" || tab === "对照原文";
   const checkCount = images.reduce(
     (sum, im) => sum + (im.checks?.length ?? 0),
@@ -356,6 +458,10 @@ export default function Review({
             key={key}
             className={tab === key ? "active" : ""}
             onClick={() => {
+              if (key === "对照原文" && pageCount > 10) {
+                showPage(1);
+                return;
+              }
               T(key);
               pinImage("");
             }}
@@ -423,6 +529,55 @@ export default function Review({
       {editor && (
         <FormatBar t={t} edit={edit} change={change} disabled={saving} />
       )}
+      {tab === "对照原文" && pageCount > 0 && (!pin || pdfPin) && (
+        <div className="pageNavigator">
+          <button
+            aria-label={t("pagePrev")}
+            title={t("pagePrev")}
+            disabled={currentPage <= 1}
+            onClick={() => showPage(currentPage - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          <div className="select">
+            <select
+              aria-label={t("pageJump")}
+              value={currentPage}
+              onChange={(e) => showPage(Number(e.target.value))}
+            >
+              <option value="0">{t("all")}</option>
+              {Array.from({ length: pageCount }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {pageLabel(i + 1)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </div>
+          <span>/ {pageCount}</span>
+          <button
+            aria-label={t("pageNext")}
+            title={t("pageNext")}
+            disabled={currentPage === pageCount}
+            onClick={() => showPage(currentPage + 1)}
+          >
+            <ChevronRight />
+          </button>
+          {crop && (
+            <button className="small" onClick={() => setCrop(undefined)}>
+              {t("pageFull")}
+            </button>
+          )}
+          {currentPage > 0 && (
+            <button className="small" onClick={() => showPage(0)}>
+              {t("all")}
+            </button>
+          )}
+          {currentPage > 0 && anchorMiss && (
+            <small role="status">{t("pageMiss")}</small>
+          )}
+        </div>
+      )}
       {editor ? (
         <div className="compare">
           <aside
@@ -435,9 +590,11 @@ export default function Review({
               preview(md)
             ) : selected ? (
               <>
-                <button className="small" onClick={() => pinImage("")}>
-                  {t("all")}
-                </button>
+                {!pdfPin && (
+                  <button className="small" onClick={() => pinImage("")}>
+                    {t("all")}
+                  </button>
+                )}
                 <a target="_blank" rel="noreferrer" href={url + selected.path}>
                   {crop ? (
                     <span
@@ -474,6 +631,7 @@ export default function Review({
                 >
                   <img
                     loading="lazy"
+                    alt={pageLabel(i + 1)}
                     src={url + "preview/" + (i + 1) + ".jpg"}
                   />
                 </a>
@@ -577,26 +735,7 @@ export default function Review({
                       <button
                         key={index}
                         className="file"
-                        onClick={() => {
-                          let offset = anchor ? md.indexOf(anchor) : -1;
-                          if (anchor && line && offset >= 0) {
-                            const current = md.split("\n", line);
-                            if (current[line - 1] === anchor) {
-                              offset =
-                                current.join("\n").length - anchor.length;
-                            } else if (md.indexOf(anchor, offset + 1) >= 0) {
-                              offset = -1;
-                            }
-                          }
-                          const path = "preview/" + page + ".jpg";
-                          locate(
-                            path,
-                            offset >= 0 ? anchor : "",
-                            offset,
-                            0,
-                            region,
-                          );
-                        }}
+                        onClick={() => showPage(page, { anchor, line, region })}
                       >
                         <span>{t("pdfPage").replace("{n}", String(page))}</span>
                         <strong>

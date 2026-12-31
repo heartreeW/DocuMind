@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pymupdf as pdf
 from PIL import Image, ImageDraw
 
-from convert import convert
+from convert import ImageBudget, convert
 from inspection import inspect_file
 
 HEADER = ("Code", "Item", "Amount")
@@ -260,6 +260,152 @@ class LayoutTests(unittest.TestCase):
         self.assertLess(
             md.index("After Left report paragraph 3"), md.index("After Right")
         )
+
+    def test_numbered_margins_do_not_break_tables(self):
+        first = self.page()
+        grid(first, [HEADER, A], 680)
+        first.insert_text((265, 786), "Page 1 of 2", fontsize=9)
+        second = self.page()
+        second.insert_text((265, 22), "Page 2 of 2", fontsize=9)
+        grid(second, [HEADER, B], 65)
+        md = self.convert()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertIn("| 01 | Alpha | 1,200 |\n| 02 | Beta | 8.6% |", md)
+        self.assertEqual(md.count("Page 1 of 2"), 1)
+        self.assertEqual(md.count("Page 2 of 2"), 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+
+    def test_numeric_footer_or_mismatched_page_is_preserved(self):
+        first = self.page()
+        grid(first, [HEADER, A], 680)
+        first.insert_text((270, 785), "2026", fontsize=9)
+        grid(self.page(), [HEADER, B], 65)
+        third = self.page()
+        grid(third, [HEADER, A], 680)
+        fourth = self.page()
+        fourth.insert_text((260, 20), "Page 5 of 6", fontsize=9)
+        grid(fourth, [HEADER, B], 65)
+        md = self.convert()
+        self.assertNotIn("pdfJoined", self.events)
+        self.assertIn("2026", md)
+        self.assertIn("Page 5 of 6", md)
+
+    def test_three_columns_in_reading_order(self):
+        p = self.page()
+        p.insert_text(
+            (40, 40),
+            "A heading spanning the full width of the editorial page",
+            fontsize=18,
+        )
+        for row in range(5):
+            for col, label in enumerate(("Left", "Middle", "Right")):
+                p.insert_text(
+                    (22 + col * 195, 95 + row * 24 + col),
+                    f"{label} report paragraph number {row}.",
+                    fontsize=9,
+                )
+        md = self.convert()
+        self.assertLess(
+            md.index("Left report paragraph number 4"),
+            md.index("Middle report paragraph number 0"),
+        )
+        self.assertLess(
+            md.index("Middle report paragraph number 4"),
+            md.index("Right report paragraph number 0"),
+        )
+        self.assertEqual(md.count("report paragraph number"), 15)
+        self.assertIn("pdfColumns", self.events)
+
+    def test_column_count_changes_below_full_width_heading(self):
+        p = self.page()
+        for row in range(5):
+            for col, label in enumerate(("One", "Two", "Three")):
+                p.insert_text(
+                    (22 + col * 195, 80 + row * 24 + col),
+                    f"{label} column paragraph number {row}.",
+                    fontsize=9,
+                )
+        p.insert_text(
+            (30, 245),
+            "Second section spanning the whole width of the page",
+            fontsize=18,
+        )
+        for row in range(4):
+            for col, label in enumerate(("Left", "Right")):
+                p.insert_text(
+                    (28 + col * 300, 300 + row * 28 + col),
+                    f"{label} second section line {row} with words",
+                    fontsize=11,
+                )
+        md = self.convert()
+        targets = [
+            "One column paragraph number 4",
+            "Two column paragraph number 0",
+            "Three column paragraph number 4",
+            "Second section spanning",
+            "Left second section line 3",
+            "Right second section line 0",
+        ]
+        order = [md.index(key) for key in targets]
+        self.assertEqual(order, sorted(order))
+
+    def test_three_short_numeric_cells_are_not_prose(self):
+        p = self.page()
+        for row in range(5):
+            for col in range(3):
+                p.insert_text(
+                    (22 + col * 195, 95 + row * 24), f"{row + 1}00.{col}0", fontsize=10
+                )
+        md = self.convert()
+        self.assertLess(md.index("100.20"), md.index("200.00"))
+        self.assertNotIn("pdfColumns", self.events)
+
+    def test_repeated_values_have_distinct_page_anchors(self):
+        for n in range(12):
+            p = self.page()
+            p.insert_text((30, 55), "Repeated paragraph for review")
+            p.insert_text((30, 85), f"Record {n}")
+        md = self.convert(labelLanguage="zh-TW")
+        for i, anchor in enumerate(self.report["pageAnchors"], 1):
+            self.assertEqual(md.splitlines()[anchor["line"] - 1], anchor["text"])
+            self.assertIn(str(i), anchor["text"])
+        self.assertEqual(len(self.report["pageAnchors"]), 12)
+
+    def test_render_budget_does_not_expand_remote_quota(self):
+        for local, count, size in [
+            (False, 100, 1),
+            (True, 300, 1),
+            (True, 128, 2 * 1024**2),
+        ]:
+            with self.subTest(local=local, count=count):
+                budget = ImageBudget(local)
+                for _ in range(count):
+                    budget.add(size, True)
+                with self.assertRaises(ValueError):
+                    budget.add(size, True)
+
+    def test_local_scans_past_one_hundred_pages(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (110, 65), "white").save(buf, format="PNG")
+        for i in range(101):
+            p = self.pdf.new_page(width=110, height=65)
+            p.insert_image(p.rect, stream=buf.getvalue())
+        md = self.convert()
+        self.assertEqual(self.ocr.call_count, 101)
+        self.assertEqual(self.report["pages"], 101)
+        self.assertEqual(len(self.report["pageAnchors"]), 101)
+        self.assertIn("assets/101.png", md)
+
+    def test_more_than_one_hundred_embedded_images_still_rejected(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (42, 42), "white").save(buf, format="PNG")
+        p = self.page()
+        p.insert_text((35, 25), "Small individual icons")
+        for n in range(101):
+            x, y = 20 + (n % 10) * 48, 40 + (n // 10) * 50
+            p.insert_image(pdf.Rect(x, y, x + 42, y + 42), stream=buf.getvalue())
+        with self.assertRaises(ValueError):
+            self.convert()
 
     def test_repeated_header(self):
         grid(self.page(), [HEADER, A], 680)

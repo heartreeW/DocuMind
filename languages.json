@@ -2186,14 +2186,59 @@
     "Datenzeilen · {n}",
     "{n} 列資料"
   ],
+  "pagePrev": [
+    "上一页",
+    "Previous page",
+    "前のページ",
+    "Page précédente",
+    "Pagina precedente",
+    "Vorherige Seite",
+    "上一頁"
+  ],
+  "pageNext": [
+    "下一页",
+    "Next page",
+    "次のページ",
+    "Page suivante",
+    "Pagina successiva",
+    "Nächste Seite",
+    "下一頁"
+  ],
+  "pageJump": [
+    "跳转到原文页",
+    "Go to source page",
+    "原文のページへ移動",
+    "Aller à la page source",
+    "Vai alla pagina originale",
+    "Zur Originalseite",
+    "跳至原文頁"
+  ],
+  "pageFull": [
+    "查看整页",
+    "Full page",
+    "ページ全体",
+    "Page entière",
+    "Pagina intera",
+    "Ganze Seite",
+    "檢視整頁"
+  ],
+  "pageMiss": [
+    "已显示原文页，未能精确定位对应文字。",
+    "Source page shown. Exact text location unavailable.",
+    "原文を表示しました。対応する文字の位置は特定できません。",
+    "Page affichée. Position exacte du texte introuvable.",
+    "Pagina mostrata. Posizione esatta del testo non disponibile.",
+    "Originalseite angezeigt. Genaue Textstelle unbekannt.",
+    "已顯示原文頁，無法精確定位對應文字。"
+  ],
   "pdfColumns": [
-    "双栏按先左后右排列",
-    "Two columns read left to right",
+    "分栏按先左后右排列",
+    "Columns read left to right",
     "左段から右段の順に抽出",
-    "Deux colonnes de gauche à droite",
-    "Due colonne da sinistra a destra",
-    "Zwei Spalten von links nach rechts",
-    "雙欄先左後右排列"
+    "Colonnes de gauche à droite",
+    "Colonne da sinistra a destra",
+    "Spalten von links nach rechts",
+    "分欄先左後右排列"
   ],
   "pdfScan": [
     "整页文字识别",

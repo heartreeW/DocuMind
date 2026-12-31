@@ -21,11 +21,33 @@ from fidelity import (
     script,
     wrong_language,
 )
-from markdown_output import Labels, simple_flow
+from markdown_output import LOCALES, Labels, simple_flow
 from markdown_output import page_label as format_page
 from provider import diagnose, recognize
 
 Image.MAX_IMAGE_PIXELS = 24000000
+
+
+class ImageBudget:
+    """Allow extra local PDF page renders without raising the embedded or remote quota."""
+
+    def __init__(self, local_pdf):
+        self.local_pdf = local_pdf
+        self.count = 0
+        self.rendered_pages = 0
+        self.render_bytes = 0
+
+    def add(self, size, page_render):
+        self.count += 1
+        if page_render and self.local_pdf:
+            self.rendered_pages += 1
+            self.render_bytes += size
+        if self.count > 100 and (
+            self.count > 300
+            or self.count - self.rendered_pages > 100
+            or self.render_bytes > 256 * 1024**2
+        ):
+            raise ValueError("image budget exceeded")
 
 
 def number(v):
@@ -312,10 +334,11 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         del lines[start:]
         return result
 
-    def image(data, src, interpret=True, *, scan=False, layer=""):
+    budget = ImageBudget(path.suffix == ".pdf" and cfg["provider"] == "local")
+
+    def image(data, src, interpret=True, *, scan=False, layer="", page_render=False):
+        budget.add(len(data), page_render)
         n = 1 + sum(im["status"] != "page_reference" for im in report["images"])
-        if n > 100:
-            raise ValueError()
         try:
             im = Image.open(io.BytesIO(data))
             if im.format not in ["JPEG", "WEBP", "PNG", "GIF", "TIFF", "BMP"]:
@@ -463,6 +486,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         )
 
         details = report["pdfDetails"]
+        page_anchors = report["pageAnchors"] = []
         previous = None
         join = cfg.get("joinTables", True) and structure
         with pdf.open(path) as doc:
@@ -472,6 +496,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 print(f"{page_label(i)} / {len(doc)}", flush=True)
                 page_start = len(lines)
                 if structure:
+                    page_anchors.append({"page": i, "block": page_start})
                     lines.append("## " + labels.token("页码", i))
                 native_text = page.get_text()
                 labels.sample(native_text)
@@ -576,17 +601,19 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 analyze(frame, page_label(i), name, native_text)
                     if structure and len(lines) == page_start + 1:
                         lines.pop()
+                        page_anchors.pop()
                 else:
                     z = min(2, 2500 / max(page.rect.width, page.rect.height))
                     first_line = image(
                         page.get_pixmap(matrix=pdf.Matrix(z, z)).tobytes(),
                         page_label(i),
+                        page_render=True,
                     )
                     if cfg["ocr"]:
                         details.append(
                             {"page": i, "kind": "pdfScan", "anchor": first_line}
                         )
-        index_table_rows(lines, details)
+        index_table_rows(lines, details + page_anchors)
         # A single diagram can consist of dozens of embedded images. Keep
         # individual image results but show repeated page warnings only once.
         warnings[:] = [
@@ -694,6 +721,10 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
     (preview / "text.txt").write_text("\n".join(source))
     body = labels.render("\n\n".join(filter(None, lines)).strip(), report)
     body = marks.resolve(body.replace("\r\n", "\n").replace("\r", "\n"))
+    if report.get("pageAnchors"):
+        label_lang = LOCALES.index(report["labelLanguage"])
+        for anchor in report["pageAnchors"]:
+            anchor["text"] = "## " + format_page(words, label_lang, anchor["page"])
     if not body:
         warnings.append(t("未提取到内容，请检查文件或开启图片提取"))
     report["status"] = "completed_with_warnings" if warnings else "completed"
