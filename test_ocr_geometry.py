@@ -37,6 +37,55 @@ def render(word, font="helv", size=19):
 
 
 class OcrGeometry(unittest.TestCase):
+    def test_verified_mixed_zero_needs_two_printed_references(self):
+        for token in ("Go0d901", "Go0d 104", "Mo0n03", "Ro0m302"):
+            with self.subTest(token=token):
+                image, row = render(token, "cour", 34)
+                checks = review_fragments(token)
+                self.assertEqual(checks[0]["reason"], "ambiguousCode")
+                flag_digit_shapes(image, [row], token, checks)
+                self.assertEqual(checks, [])
+                self.assertEqual(row["text"], token)
+
+        # A correct reading of an intentional zero needs BOTH the taller
+        # numeric exemplar and a separate lowercase o to settle the warning.
+        for printed, detected in (
+            ("Moon03", "Mo0n03"),
+            ("M00n03", "Mo0n03"),
+            ("Mo0n13", "Mo0n13"),
+            ("Mo0n", "Mo0n"),
+            ("Ma0n03", "Ma0n03"),
+            ("Mo0n0", "Mo0n0"),
+            ("Mo0n A04", "Mo0n A04"),
+        ):
+            with self.subTest(printed=printed):
+                image, row = render(printed, "cour", 34)
+                row["text"] = detected
+                checks = review_fragments(detected)
+                flag_digit_shapes(image, [row], detected, checks)
+                self.assertEqual(
+                    checks, [{"text": detected.split()[0], "reason": "ambiguousCode"}]
+                )
+
+    def test_mixed_zero_cannot_clear_repeated_or_unlocated_warning(self):
+        token = "Mo0n03"
+        image, row = render(token, "cour", 34)
+        for layout, reading in (
+            ([row], token + "\n" + token),
+            ([row, {"text": token}], token),
+            ([row], "Check " + token),
+            ([{**row, "bounds": None}], token),
+            ([{**row, "bounds": [0, 0, 0.01, 0.01]}], token),
+        ):
+            checks = review_fragments(reading)
+            flag_digit_shapes(image, layout, reading, checks)
+            self.assertEqual(len(checks), 1)
+        proposal = {"text": token, "reason": "ambiguousCode", "suggestion": "Moon03"}
+        unrelated = {"text": token, "reason": "duplicateLine"}
+        checks = [*review_fragments(token), proposal, unrelated]
+        flag_digit_shapes(image, [row], token, checks)
+        self.assertEqual(checks, [proposal, unrelated])
+
     def test_distinct_digit_shapes_never_generate_a_replacement(self):
         from fidelity import OcrMarks
 

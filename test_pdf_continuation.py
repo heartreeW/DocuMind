@@ -9,7 +9,8 @@ import pymupdf as pdf
 
 from convert import convert
 from inspection import inspect_file
-from test_pdf_layout import grid
+from pdf_layout import numeric_columns, safe_label
+from test_pdf_layout import borderless, grid
 
 REGIONAL = ("Area", "Sales", "Costs")
 WEST = ("West", "1,200.50", "811.25")
@@ -227,3 +228,126 @@ class ContinuationTests(unittest.TestCase):
         self.assertNotIn("pdfJoined", self.events)
         self.assertEqual(md.count("$300"), 1)
         self.assertEqual(md.count("11%"), 1)
+
+    def test_unit_change_after_blank_middle_page_starts_new_table(self):
+        grid(self.page(), [REGIONAL, ("West", "-$50", "18")], 685)
+        blank = [(f"Zone {i}", "", "25") for i in range(21)]
+        grid(self.page(), [REGIONAL, *blank], 40)
+        grid(self.page(), [REGIONAL, ("North", "+15%", "11")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.inventory["tables"], 2)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined", "pdfTable"])
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 2)
+        self.assertEqual(md.count("|  | 25 |"), 21)
+        self.assertIn("| North | +15% | 11 |", md)
+
+    def test_unit_history_applies_even_when_labels_are_not_repeated(self):
+        grid(self.page(), [REGIONAL, ("West", "USD -123", "18")], 685)
+        grid(self.page(), [(f"Zone {i}", "", "25") for i in range(21)], 40)
+        grid(self.page(), [("East", "12.0%", "31"), ("South", "16%", "45")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined", "pdfTable"])
+        self.assertIn("|---|---|---|\n| East | 12.0% | 31 |", md)
+        self.assertEqual(self.details[-1]["rows"], 2)
+
+    def test_same_currency_survives_a_page_of_empty_values(self):
+        grid(self.page(), [REGIONAL, ("West", "USD -123", "18")], 685)
+        grid(self.page(), [(f"Zone {i}", "", "25") for i in range(21)], 40)
+        grid(self.page(), [REGIONAL, ("East", "328 usd", "31")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 2)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined", "pdfJoined"])
+        self.assertIn("| Zone 20 |  | 25 |\n| East | 328 usd | 31 |", md)
+
+    def test_iso_currency_change_splits_tables_without_losing_values(self):
+        grid(self.page(), [REGIONAL, ("West", "USD 250", "23")], 685)
+        grid(self.page(), [REGIONAL, ("East", "130 EUR", "31")], 55)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 2)
+        self.assertEqual(md.count("USD 250"), 1)
+        self.assertEqual(md.count("130 EUR"), 1)
+
+    def test_currency_in_merged_cell_is_not_copied_into_both_headings(self):
+        quarterly(self.page(), 110, DATA, groups=("USD 100", "200 EUR"))
+        md = self.output()
+        self.assertEqual(md.count("USD 100"), 1)
+        self.assertEqual(md.count("200 EUR"), 1)
+        self.assertIn("1,200.50", md)
+        self.assertNotIn("pdfTable", self.events)
+
+    def test_integer_amount_with_currency_is_not_a_continuation_header(self):
+        grid(
+            self.page(),
+            [("East", "April", "USD 840"), ("South", "May", "USD 902")],
+            685,
+        )
+        grid(
+            self.page(), [("West", "June", "USD 431"), ("North", "July", "USD 230")], 55
+        )
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertIn("|---|---|---|\n| East | April | USD 840 |", md)
+        self.assertIn("|---|---|---|\n| West | June | USD 431 |", md)
+
+    def test_signed_amounts_can_continue_without_labels(self):
+        grid(self.page(), [REGIONAL, ("West", "-$50", "12.0%")], 685)
+        grid(self.page(), [("East", "$-123", "+15%"), ("South", "($250)", "0%")], 55)
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertIn("| West | -$50 | 12.0% |\n| East | $-123 | +15% |", md)
+        self.assertIn("| South | ($250) | 0% |", md)
+
+    def test_units_do_not_turn_titles_and_codes_into_amounts(self):
+        amounts = (
+            "-$50",
+            "USD -123",
+            "(€250)",
+            "12.0%",
+            "+15%",
+            "250 EUR",
+            "￥90",
+            "9万元",
+            "100 元",
+            "480円",
+            "人民幣300",
+            "15％",
+        )
+        labels = ("Sales 2025 ($)", "单元 2026", "USDollar1", "ACUSD123", "FY2026")
+        self.assertEqual(numeric_columns(amounts + labels), set(range(len(amounts))))
+        for value in amounts:
+            self.assertFalse(safe_label(value), value)
+        for value in labels:
+            self.assertTrue(safe_label(value), value)
+
+    def test_borderless_sparse_amounts_keep_column_positions_and_page_anchors(self):
+        borderless(self.page(), [REGIONAL, WEST, ("South", "", "(255)"), EAST], 650)
+        borderless(self.page(), [REGIONAL, EAST, ("North", "0", ""), WEST], 60)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 1)
+        self.assertEqual(md.count("| West | 1,200.50 | 811.25 |"), 2)
+        self.assertEqual(md.count("| East | 991.12 | 220.15 |"), 2)
+        self.assertIn("| South |  | (255) |", md)
+        self.assertIn("| North | 0 |  |", md)
+
+    def test_borderless_unaligned_or_adjacent_blanks_preserve_native_text(self):
+        p = self.page()
+        borderless(p, [REGIONAL, WEST, ("South", "", ""), EAST], 80)
+        # The amount is between columns. Do not place it in either field.
+        p.insert_text((318, 128), "180", fontsize=10)
+        borderless(
+            self.page(),
+            [REGIONAL, WEST, ("North", "", "254"), ("East", "125", ""), EAST],
+            80,
+        )
+        md = self.output()
+        self.assertEqual(self.inventory["tables"], 0)
+        self.assertNotIn("pdfTable", self.events)
+        for value in ("180", "254", "125"):
+            self.assertEqual(md.count(value), 1)

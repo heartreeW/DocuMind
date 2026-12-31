@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from statistics import median
 
-from fidelity import _ISOLATED, _MISSING, _SUSPECT, _TERM
+from fidelity import _ISOLATED, _MISSING, _SUSPECT, _TERM, code_alternative
 
 _SIGNED = re.compile(r"[+−-] [0-9]{1,9}[.,][0-9]{1,6}%?")
 
@@ -150,6 +150,121 @@ def source_region(target, bounds, size):
     target["region"] = [x / width, y / height, w / width, w / h]
 
 
+def aligned_glyph(first, other):
+    """Compare two masks on the same baseline, tolerating one edge pixel."""
+    from PIL import Image, ImageChops
+
+    if (
+        first.height != other.height
+        or min(first.width, other.width) < 5
+        or abs(first.width - other.width) > 1
+    ):
+        return False
+    size = (max(first.width, other.width) + 2, first.height)
+    sample = Image.new("L", size)
+    sample.paste(first, (1, 0))
+    # A one-pixel edge caused by antialiasing can stretch the entire shape
+    # under nearest-neighbour resizing. Compare at native resolution as well.
+    limit = 0.06 * first.histogram()[255]
+    for shift in (1, 0, 2):
+        candidate = Image.new("L", size)
+        candidate.paste(other, (shift, 0))
+        if ImageChops.difference(sample, candidate).histogram()[255] <= limit:
+            return True
+    return False
+
+
+def _printed_zero(frame, line, index):
+    """Require both a matching numeric zero and a distinctly shorter o."""
+    if not 0 < index < len(line) - 1 or line[index] != "0":
+        return False
+    letters = line.replace(" ", "")
+    index -= line[:index].count(" ")
+    if not 0 < index < len(letters) - 1:
+        return False
+    suffix = re.search(r"[0-9]{2,12}$", letters)
+    if not suffix or index >= suffix.start() or "0" not in suffix[0]:
+        return False
+    donor = letters.index("0", suffix.start())
+    adjacent = [j for j in (index - 1, index + 1) if letters[j] == "o"]
+    if not adjacent:
+        return False
+    gray = frame.convert("L")
+    for threshold in (105, 165):
+        ink = gray.point([255] * threshold + [0] * (256 - threshold))
+        runs = list(re.finditer(b"\x01+", bytes(ink.getprojection()[0])))
+        if len(runs) != len(letters):
+            return False
+
+        def glyph(j, ink=ink, runs=runs):
+            return ink.crop((runs[j].start(), 0, runs[j].end(), ink.height))
+
+        zero = glyph(index)
+        _, top, _, bottom = zero.getbbox()
+        height = bottom - top
+        if height < 22 or not aligned_glyph(zero, glyph(donor)):
+            return False
+        for j in adjacent:
+            _, y, _, end = glyph(j).getbbox()
+            if not (
+                0.55 * height <= end - y <= 0.82 * height and abs(end - bottom) <= 2
+            ):
+                return False
+    return True
+
+
+def _keep_confirmed_zeros(image, layout, text, counts, checks):
+    pending = {
+        c["text"]
+        for c in checks
+        if c["reason"] == "ambiguousCode"
+        and not c.get("suggestion")
+        and counts[c["text"]] == 1
+        and "0" in c["text"]
+    }
+    if not pending:
+        return
+    lines = set(text.splitlines())
+    seen = Counter(token for row in layout for token in _TERM.findall(row["text"]))
+    verified = set()
+    budget = 16
+    for row in layout:
+        line = row["text"]
+        if line not in lines or not re.fullmatch(r"[A-Za-z0-9 ]{5,100}", line):
+            continue
+        alternate = code_alternative(line)
+        if not alternate:
+            continue
+        match, index, replacement = alternate
+        token = match[0]
+        if (
+            token not in pending
+            or seen[token] != 1
+            or replacement != "o"
+            or not re.fullmatch(r"(?: [0-9]{2,12})?", line[match.end() :])
+        ):
+            continue
+        rect = _pixels(row, image.size)
+        if not rect:
+            continue
+        l, t, r, b = rect
+        if not 22 <= b - t <= 256 or not b - t < r - l <= 2048:
+            continue
+        if _printed_zero(image.crop(rect), line, index):
+            verified.add(token)
+        budget -= 1
+        if not budget:
+            break
+    if verified:
+        checks[:] = [
+            c
+            for c in checks
+            if c["text"] not in verified
+            or c["reason"] != "ambiguousCode"
+            or c.get("suggestion")
+        ]
+
+
 def _different_shapes(frame, word, pairs):
     """A warning only: repeated digits look different within the same identifier."""
     from PIL import Image, ImageChops
@@ -187,8 +302,9 @@ def _different_shapes(frame, word, pairs):
 
 
 def flag_digit_shapes(image, layout, text, checks):
-    """Flag unlike copies of one digit without guessing which one is correct."""
+    """Refine digit warnings from printed shapes without changing the OCR."""
     counts = Counter(_TERM.findall(text))
+    _keep_confirmed_zeros(image, layout, text, counts, checks)
     flagged = {c["text"] for c in checks}
     occurrences = Counter(row["text"] for row in layout)
     budget = 32

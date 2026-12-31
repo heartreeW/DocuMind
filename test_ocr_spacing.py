@@ -80,6 +80,28 @@ class SpacingTests(unittest.TestCase):
         ]
 
     @patch("provider.reread_strip")
+    def test_same_printed_one_can_have_a_different_antialiased_edge(self, read):
+        # The two ones in this print fall on different subpixel boundaries.
+        # Matching the complete native masks avoids stretching a thin stroke.
+        image, quad = self.identifier("Invoice101")
+        self.assertEqual(code_evidence(image, quad, "Invoicel01"), "matchingGlyph")
+        # Alignment at the first threshold cannot borrow a resized match
+        # at the second. At least one method must independently pass both.
+        mask = Image.new("L", (140, 40), 255)
+        draw = ImageDraw.Draw(mask)
+        for i in range(len("Cart101")):
+            x = 20 * i + 3
+            draw.rectangle((x, 6, x + 9, 31), fill=0)
+        draw.rectangle((83, 6, 87, 22), fill=135)
+        bounds = [(0, 0), (139, 0), (139, 39), (0, 39)]
+        with patch("provider.aligned_glyph", side_effect=(True, False)):
+            self.assertIsNone(code_evidence(mask, bounds, "Cartl01"))
+        for label in ("Invoicel01", "InvoiceI01", "DataCenterl01"):
+            image, quad = self.identifier(label)
+            self.assertIsNone(code_evidence(image, quad, label))
+        read.assert_not_called()
+
+    @patch("provider.reread_strip")
     def test_small_detector_tilt_allows_only_corroborated_suggestions(self, read):
         image, quad = self.identifier("Book411")
         self.assertEqual(code_evidence(image, quad, "Bo0k411"), "matchingGlyph")

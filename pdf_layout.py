@@ -4,7 +4,7 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 
 import pymupdf as pdf
@@ -538,15 +538,34 @@ def header_key(row):
     return tuple(" ".join((v or "").split()) for v in row)
 
 
+# An integer can be a monetary value even without a symbol or decimal point.
+# Match codes at word edges so a product identifier isn't parsed as currency.
+_UNIT = (
+    r"(?<![A-Za-z])(?:USD|EUR|GBP|CNY|RMB|JPY|HKD|CAD|AUD)(?![A-Za-z])"
+    r"|人民币|人民幣|[$€¥￥£%％]"
+)
+_SUFFIX = r"[亿億万萬千百]?元|円"
+_UNIT_TOKEN = re.compile(rf"{_UNIT}|(?<=\d)\s*(?:{_SUFFIX})", re.IGNORECASE)
+_AMOUNT = re.compile(
+    rf"(?<!\w)\d+[.,]\d|(?:{_UNIT})\s*(?:[-−+（(]\s*)?\d"
+    rf"|\d\s*(?:[)）]\s*)?(?:{_UNIT}|{_SUFFIX})",
+    re.IGNORECASE,
+)
+
+
 def numeric_columns(row):
     columns = set()
     for i, value in enumerate(row):
         text = (value or "").strip()
         if text.startswith("(") and text.endswith(")"):
             text = text[1:-1].strip()
-        if any(c.isdigit() for c in text) and re.fullmatch(
-            r"[+−$€¥£%-]?[\d.,/ :–-]+%?", text
-        ):
+        # The sign can precede the unit (-$50) or the digits (USD -50).
+        if text.startswith(("-", "−", "+")):
+            text = text[1:].strip()
+        unit = _UNIT_TOKEN.search(text)
+        if unit and (unit.start() == 0 or unit.end() == len(text)):
+            text = (text[: unit.start()] + text[unit.end() :]).strip()
+        if any(c.isdigit() for c in text) and re.fullmatch(r"[+−-]?[\d.,/ :–-]+", text):
             columns.add(i)
     return columns
 
@@ -566,7 +585,7 @@ def year_labels(row):
 
 
 def looks_like_amount(value):
-    return bool(re.search(r"(?<!\w)\d+[.,]\d|[$€¥£]\s*\d|\d\s*%", value))
+    return bool(_AMOUNT.search(value))
 
 
 def safe_label(value):
@@ -585,10 +604,8 @@ def safe_label(value):
 
 
 def resembles_record(header, row):
-    """Never drop a repeated amount or a code matching the record below."""
+    """Never drop a repeated code matching the record below."""
     for label, value in zip(header, header_key(row), strict=True):
-        if looks_like_amount(label):
-            return True
         if (
             any(c.isdigit() for c in label)
             and any(c.isalpha() for c in label)
@@ -598,19 +615,16 @@ def resembles_record(header, row):
     return False
 
 
-def consistent_units(*bodies):
-    """Look beyond blank boundary cells for explicit unit conflicts."""
-    units = {}
+def consistent_units(units, *bodies):
+    """Keep the explicit units seen in each column, even across blank pages."""
     for body in bodies:
         for row in body:
             for i, value in enumerate(row):
-                marker = re.search(r"[$€¥£%]", value or "")
-                if (
-                    marker
-                    and any(c.isdigit() for c in value)
-                    and units.setdefault(i, marker[0]) != marker[0]
-                ):
-                    return False
+                if value and any(c.isdigit() for c in value):
+                    for marker in _UNIT_TOKEN.finditer(value):
+                        unit = unicodedata.normalize("NFKC", marker[0].strip()).upper()
+                        if units.setdefault(i, unit) != unit:
+                            return False
     return True
 
 
@@ -647,7 +661,10 @@ class Grid:
 
     @property
     def has_header(self):
-        return all(self.header) or year_labels(self.header)
+        header = self.header
+        if any(looks_like_amount(header[i]) for i in numeric_columns(header)):
+            return False
+        return all(header) or year_labels(header)
 
     def render(self, *, blank_header=False):
         body = [row_md(row) for row in self.rows]
@@ -876,6 +893,33 @@ def ruled_grids(tables, blocks):
         yield rows, indices, rect, cells
 
 
+def numeric_gap(heading, body, pattern):
+    """Locate one omitted numeric cell by geometry, without shifting its neighbours."""
+    # Require every printed cell to identify its own heading. Check the same
+    # alignment across the whole column later, including both complete rows.
+    occupied = []
+    for _, box, _ in body:
+        matches = [
+            j
+            for j, (_, label, _) in enumerate(heading)
+            if min(
+                abs(box.x0 - label.x0),
+                abs(box.x1 - label.x1),
+                abs(box.x0 + box.x1 - label.x0 - label.x1) / 2,
+            )
+            <= 3
+        ]
+        if len(matches) != 1:
+            return None
+        occupied.append(matches[0])
+    if occupied != sorted(set(occupied)):
+        return None
+    missing = next(j for j in range(len(heading)) if j not in occupied)
+    if missing and missing in pattern:
+        return missing
+    return None
+
+
 def borderless_grids(blocks, excluded):
     """Require a labelled header, stable numeric columns and aligned records."""
     lines = []
@@ -898,7 +942,7 @@ def borderless_grids(blocks, excluded):
             ):
                 value = ""
             lines.append(((box.y0 + box.y1) / 2, i, box, value))
-    if len(lines) < 12:
+    if len(lines) < 11:
         return
     bands = []
     for y, index, box, value in sorted(lines, key=lambda entry: entry[0]):
@@ -926,9 +970,17 @@ def borderless_grids(blocks, excluded):
             next_y, body, row, numeric = rows[k]
             if not numeric or next_y - y > 3 * pitch:
                 break
+            # Only allow an isolated blank between complete data rows.
+            gap = None
+            if len(body) == len(heading) - 1 and pattern and all(records[-1]):
+                gap = numeric_gap(heading, body, pattern)
+                if gap is not None:
+                    body = [*body[:gap], (None, None, ""), *body[gap:]]
+                    row = [cell[2] for cell in body]
+                    numeric = numeric_columns(row) | {gap}
             if (
                 len(body) != len(heading)
-                or not all(row)
+                or any(not v for j, v in enumerate(row) if j != gap)
                 or next_y - y < 0.75 * pitch
                 or (pattern and numeric != pattern)
                 or any(
@@ -943,11 +995,11 @@ def borderless_grids(blocks, excluded):
             cells.extend(body)
             pattern = numeric
             y = next_y
-        if len(records) < 4:
+        if len(records) < 4 or not all(records[-1]):
             continue
         # Never consume only part of a paragraph or reinterpret a rejected
         # ruled table. A clear gutter must remain between whole columns.
-        used = Counter(i for i, _, _ in cells)
+        used = Counter(i for i, _, _ in cells if i is not None)
         if any(n != counts[i] for i, n in used.items()):
             continue
         columns = []
@@ -955,6 +1007,8 @@ def borderless_grids(blocks, excluded):
             col = pdf.Rect()
             anchors = []
             for _, box, _ in cells[j :: len(heading)]:
+                if box is None:
+                    continue
                 col |= box
                 anchors.append((box.x0, box.x1, (box.x0 + box.x1) / 2))
             # All entries in a column must agree on one alignment.
@@ -1025,8 +1079,14 @@ class Tail:
     grid: Grid
     header: tuple
     start: int
+    units: dict = field(default_factory=dict)
+
+    @property
+    def body(self):
+        return self.grid.rows[1:] if self.grid.header == self.header else self.grid.rows
 
     def continuation(self, grid, page):
+        """Build a new tail only if this grid continues the same table."""
         if not (self.page + 1 == page and self.grid.last and grid.first):
             return None
         if self.grid.borderless != grid.borderless:
@@ -1045,9 +1105,11 @@ class Tail:
             or year_labels(self.header)
         ):
             return None
-        previous_body = (
-            self.grid.rows[1:] if self.grid.header == self.header else self.grid.rows
-        )
+        # A currency code is alphabetic, but does not make an amount
+        # into a heading for a later page of otherwise similar records.
+        if any(looks_like_amount(v) for v in self.header):
+            return None
+        previous_body = self.body
         if self.header == grid.header:
             if len(grid.rows) <= 1 or resembles_record(self.header, grid.rows[1]):
                 return None
@@ -1062,20 +1124,19 @@ class Tail:
                 ):
                     return None
             body = grid.rows[1:]
-            return body if consistent_units(previous_body, body) else None
-        # No repeated header. Require a consistent numeric data schema. A lone
-        # header at a page break needs two corroborating data rows on the next page.
-        if grid.borderless or year_labels(grid.header):
-            return None
-        if not previous_body:
-            if len(grid.rows) < 2:
-                return None
-            records = grid.rows
         else:
-            records = [previous_body[-1], *grid.rows]
-        if compatible_records(records) and consistent_units(previous_body, grid.rows):
-            return grid.rows
-        return None
+            # Without repeated labels, require a consistent numeric schema.
+            # A lone heading needs two corroborating records on the next page.
+            if grid.borderless or year_labels(grid.header):
+                return None
+            body = grid.rows
+            records = previous_body[-1:] + body
+            if len(records) < 2 or not compatible_records(records):
+                return None
+        units = self.units.copy()
+        if not consistent_units(units, previous_body, body):
+            return None
+        return Tail(page, self.index, grid, self.header, self.start, units)
 
 
 def write_grid(lines, grid, page, previous, events, original, *, join):
@@ -1086,21 +1147,23 @@ def write_grid(lines, grid, page, previous, events, original, *, join):
         # Use an empty Markdown header instead of promoting the first data row.
         if grid.header != previous.header:
             lines.append(grid.render(blank_header=True))
+            body = continuation.body
             events.append(
                 {
                     "page": page,
                     "kind": "pdfTable",
-                    "rows": len(continuation),
-                    "anchor": row_md(continuation[0]),
+                    "rows": len(body),
+                    "anchor": row_md(body[0]),
                     "region": grid.region,
                     "block": len(lines) - 1,
                     "offset": 2,
                 }
             )
-            return Tail(page, len(lines) - 1, grid, previous.header, previous.start)
+            continuation.index = len(lines) - 1
+            return continuation
         continuation = None
     if continuation:
-        rows = [row_md(r) for r in continuation]
+        rows = [row_md(r) for r in continuation.body]
         if previous.start == previous.page and len(previous.grid.rows) == 1:
             lines[previous.index] = previous.grid.render()
             events.append(
@@ -1127,7 +1190,7 @@ def write_grid(lines, grid, page, previous, events, original, *, join):
                 "offset": row_offset,
             }
         )
-        return Tail(page, previous.index, grid, previous.header, previous.start)
+        return continuation
     if len(grid.rows) == 1:
         # Keep the native text unless the following page confirms a split header.
         lines.append(original)

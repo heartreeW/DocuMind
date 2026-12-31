@@ -161,6 +161,54 @@ function plain(node: Node): string {
   }
 }
 
+// Keep related hard-broken lines together on paper without rewriting OCR
+// text, inferring data pairs or changing the editable Markdown.
+function preparePrint(page: HTMLElement) {
+  const number = /^[+−-]?\d[\d., \u00a0]*[%‰]?$/u;
+  for (const p of page.querySelectorAll("p")) {
+    if (p.querySelector("img") || !p.querySelector("br")) continue;
+    const lines = [""];
+    for (const node of p.childNodes) {
+      if (node.nodeName === "BR") lines.push("");
+      else lines[lines.length - 1] += node.textContent;
+      if (lines.length > 20 || lines.at(-1)!.length > 180) break;
+    }
+    if (lines.length > 20 || lines.some((line) => line.length > 180)) continue;
+    const values = lines.map((line) => line.trim());
+    const series = values.some(
+      (line, i) => i > 0 && number.test(line) && number.test(values[i - 1]),
+    );
+    if (series || values.some((line) => /^[↑↓←→↕⇓⇩⬇]$/u.test(line)))
+      p.classList.add("keepLines");
+    if (series && number.test(values.at(-1)!)) p.classList.add("endsInValues");
+  }
+  for (const table of page.querySelectorAll("table")) {
+    const header = table.tHead?.rows[0];
+    if (!header) continue;
+    const width = header.cells.length;
+    if (width > 12) {
+      // A wide grid can silently lose its rightmost columns at the paper
+      // edge. Print each record in source order, with a compact label on
+      // each field. Keep the full original headings, even rich/empty ones.
+      table.classList.add("wideRecords");
+      const names = Array.from(header.cells, (cell) => {
+        const name = cell.textContent.trim();
+        return name.length <= 48 ? name : "";
+      });
+      for (const row of table.rows) {
+        let i = 0;
+        for (const cell of row.cells) {
+          cell.dataset.field =
+            row === header || !names[i]
+              ? String(i + 1)
+              : i + 1 + " · " + names[i];
+          i++;
+        }
+      }
+    } else if (width > 7) table.classList.add("denseColumns");
+  }
+}
+
 const printStyles = `
 .documentPage {font: 16px/1.65 system-ui,sans-serif;color:#212631;overflow-wrap:anywhere;max-width:50em;margin:auto;padding:1.5em}
 .documentPage :is(h1,h2,h3,h4,h5,h6) {break-after:avoid;line-height:1.28;font-weight:700;margin:1.25em 0 .5em}
@@ -181,8 +229,21 @@ const printStyles = `
 .documentPage a {color:#3354ab;display:inline}
 .documentPage ul {list-style:disc;padding-left:1.6em}
 .documentPage ol {list-style:decimal;padding-left:1.6em}
+@media screen {
+  .documentPage .wideRecords {display:block;overflow-x:auto}
+  .documentPage .wideRecords :is(th,td) {min-width:7em}
+}
 @media print {
-  .documentPage {font-size:11pt;padding:0;max-width:none}
+  .documentPage {font-size:11pt;padding:0;max-width:none;orphans:3;widows:3}
+  .documentPage .keepLines {break-inside:avoid}
+  .documentPage .endsInValues + .keepLines {break-before:avoid}
+  .documentPage table:not(.wideRecords) thead {display:table-header-group;break-inside:avoid;break-after:avoid}
+  .documentPage .denseColumns {font-size:9pt}
+  .documentPage .denseColumns :is(td,th) {padding:.25em}
+  .documentPage .wideRecords, .documentPage .wideRecords :is(thead,tbody) {display:block}
+  .documentPage .wideRecords tr {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:.65em 0;border-top:2px solid #536782}
+  .documentPage .wideRecords :is(th,td) {display:block;min-width:0;padding:.15em .4em;font-size:10pt;line-height:1.32;text-align:left!important}
+  .documentPage .wideRecords :is(th,td)::before {content:attr(data-field);display:block;font-size:8pt;line-height:1.25;color:#46556e;font-weight:600}
 }`;
 
 function inlineData(blob: Blob) {
@@ -243,7 +304,7 @@ async function print(page: HTMLElement, title: string, pictures: Pictures) {
     `
   @media print {
     body > :not(.documentPage){display:none!important}
-    body{background:white;margin:0;padding:0}
+    :root,body{background:white;margin:0;padding:0}
     .documentPage h2 {display:block}
     .documentPage a {white-space:normal}
   }`;
@@ -284,6 +345,7 @@ export async function exportDocument(
       new Blob([plain(page) + "\n"], { type: "text/plain;charset=utf-8" }),
     );
   const pictures = await materialize(page, local, url);
+  if (format === "pdf" || format === "html") preparePrint(page);
   if (format === "pdf") return print(page, title, pictures);
   if (format === "docx")
     return downloadBlob(title + ".docx", await wordFile(page, pictures));

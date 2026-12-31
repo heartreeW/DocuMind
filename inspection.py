@@ -267,9 +267,7 @@ def inspect_file(path, *, count_tables=True, pages=None):
                                     and len(previous.grid.rows) == 1
                                 ):
                                     data["tables"] += 1
-                                previous = Tail(
-                                    n, 0, grid, previous.header, previous.start
-                                )
+                                previous = extra
                             else:
                                 data["tables"] += int(len(grid.rows) > 1)
                                 previous = Tail(n, 0, grid, grid.header, n)

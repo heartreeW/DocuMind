@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.10 · build 29
+
+- Print tables wider than 12 columns in groups of four fields per line. Keep column numbers and full headings, repeat short labels and keep short numeric series and arrow sequences together where space permits. Markdown stays unchanged.
+- Carry currency and percentage units across blank pages of a continuing PDF table. Keep conflicting units separate, preserve repeated transactions and avoid duplicating merged amounts. Recover an isolated missing numeric cell in a borderless table only when surrounding rows and positions agree.
+- Compare character shapes within the same line at two contrast levels. Reduce unnecessary checks for printed zeros and offer additional identifier corrections for review. No automatic change to the original reading.
+- Check real Chrome A4 and Letter PDFs and exported HTML, Word and text tables in both installer builds.
+
+打印超过 12 列的宽表时，按原行分组，每排四个字段。短数字序列和流程箭头尽量同页显示。跨页表格在中间一页金额为空时仍核对前页单位。修复合并金额重复，并保留位置明确的无框表空格。编号校对会比对同一行的字形，减少多余提醒，修改前仍需确认。
+
 ## v0.6.0-dev.9 · build 28
 
 - Check paper and contract evidence across selected pages. Separate blank dividers from scans and flag visible text over a full-page hidden OCR layer.

@@ -79,4 +79,6 @@ Run `python check_scan_tables.py` for synthetic screenshots, compressed images a
 
 Run `python check_identifiers.py --json > identifiers.json` with RapidOCR 1.4.4 to record 180 synthetic cases. Compare another build with `python check_identifiers.py --baseline identifiers.json`. Inspect false warnings separately from wrong suggestions.
 
+Run `node smoke-print.cjs` with Chrome and the project interpreter set in `DOCUMIND_PYTHON`. This captures the export page at print time and uses Chromium to generate A4 and Letter PDFs. It checks 48-column records, repeating headers, row order, clipping, chart labels and flow steps. Set `DM_PRINT_OUT` to an existing directory to keep the PDFs for visual review. This test and the table download checks run on both installer jobs.
+
 With a disposable local server, Chrome, Playwright Core and the project interpreter set in `DOCUMIND_PYTHON`, run `node smoke-review-save.cjs` to check two-window editing, History and the final archive. Run `node smoke-draft-save.cjs --offline` after building the offline editor. Run `node smoke-export-tables.cjs` to inspect real downloads without a server.

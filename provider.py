@@ -17,6 +17,7 @@ import httpx
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from fidelity import code_alternative, reading_order
+from ocr_geometry import aligned_glyph
 
 BASES = {
     "openai": "https://api.openai.com/v1",
@@ -303,6 +304,9 @@ def _matches_glyph(crop, line, index, replacement):
     donors = [i for i, c in enumerate(letters) if i != index and c == replacement]
     if not donors:
         return False
+    # Never combine the two tests across thresholds. An ambiguous letter may
+    # match after stretching at one contrast and after translation at another.
+    aligned = donors
     for threshold in (105, 165):
         ink = crop.point([255] * threshold + [0] * (256 - threshold))
         bbox = ink.getbbox()
@@ -319,6 +323,7 @@ def _matches_glyph(crop, line, index, replacement):
         sample = glyph(index)
         if sample.width < 5:
             return False
+        aligned = [i for i in aligned if aligned_glyph(sample, glyph(i))]
         support = []
         for donor in donors:
             other = glyph(donor)
@@ -328,7 +333,7 @@ def _matches_glyph(crop, line, index, replacement):
             delta = ImageChops.difference(sample, other)
             if delta.histogram()[255] <= 0.12 * sample.histogram()[255]:
                 support.append(donor)
-        if not support:
+        if not support and not aligned:
             return False
         donors = support
     return True
