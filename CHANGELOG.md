@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.5 · build 24
+
+- Reread a selected image or PDF area locally. Compare two readings when available, preview an insertion or replacement, and undo it before saving. The Mac build now includes RapidOCR alongside Apple Vision.
+- Restore isolated vertical arrows in supported scans and review printed values on ruled vertical bar charts. A proposal requires matching local reads and a unique source block. Chart numbers only change on confirmation.
+- Paste rectangular spreadsheet ranges into the visual editor. Choose headers, confirm overwrites and undo the paste in one step. Ambiguous cells are left for manual review.
+
+可框选原图进行本机复读，预览并确认修改。部分扫描件支持还原上下箭头、核对柱状图数字。直接编辑可批量粘贴表格，覆盖前提示，整次粘贴可撤销。
+
 ## v0.6.0-dev.4 · build 23
 
 - Restore a clearly ruled table from local OCR on screenshots or scans. Check the original crop from the quality report. Preserve the first reading and reject ambiguous placements or conflicting number groups.

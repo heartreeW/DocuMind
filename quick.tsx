@@ -13,7 +13,7 @@ import {
 } from "./pictures";
 import { DraftShelf, useDraft, type Note } from "./drafts";
 export type { Note } from "./drafts";
-import { readClip, placeImages } from "./clipboard";
+import { readClip, placeImages, gridMarkdown, gridRows } from "./clipboard";
 import {
   lazy,
   Suspense,
@@ -261,32 +261,17 @@ export function Preview(props: ComponentProps<typeof RenderPreview>) {
 
 // Convert a rectangular spreadsheet selection only by explicit user action.
 export function sheetTable(source: string) {
-  const rows = source
-    .replace(/\r\n?/g, "\n")
-    .replace(/\n+$/, "")
-    .split("\n")
-    .map((row) => row.split("\t"));
-  const width = rows[0].length;
-  if (width < 2 || rows.length < 2 || rows.some((row) => row.length !== width))
-    return null;
-  const lines = rows.map(
-    (row) =>
-      "| " +
-      row
-        .map((cell) => cell.replaceAll("\\", "\\\\").replaceAll("|", "\\|"))
-        .join(" | ") +
-      " |",
-  );
-  lines.splice(1, 0, "| " + "--- | ".repeat(width).trimEnd());
-  return lines.join("\n");
+  return gridMarkdown(gridRows(source));
 }
 
 export function FormatBar({
+  boundary,
   edit,
   t,
   change,
   disabled,
 }: {
+  boundary?: () => void;
   edit: RefObject<HTMLTextAreaElement | null>;
   t: Translate;
   change: (v: string) => void;
@@ -373,11 +358,14 @@ export function FormatBar({
     }
     el.focus();
     el.setSelectionRange(start, end);
+    // Keep formatting separate from both previous and subsequent typing.
+    boundary?.();
     // Keep the browser's undo stack where insertText is available.
     if (!document.execCommand?.("insertText", false, content)) {
       el.setRangeText(content, start, end, "end");
       change(el.value);
     }
+    boundary?.();
     el.setSelectionRange(start + offset, start + offset + size);
   }
   const actions = [
@@ -431,7 +419,11 @@ export function Writer({
     edit.current.focus();
     edit.current.setSelectionRange(start, end);
   }, [note.match]);
-  const [paste, setPaste] = useState(note);
+  const [paste, setPaste] = useState({
+    text: note.text,
+    formatted: note.formatted,
+    table: !!note.formatted?.startsWith("| ") && note.text.includes("\t"),
+  });
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures, openCopy);
   const [visual, switchView] = useState(false);
@@ -689,12 +681,19 @@ export function Writer({
     const insert = (text: string) => before + prefix + text + tail + after;
     const content = placed ?? clip;
     const result = insert(content?.text || "");
-    if (content?.formatted)
-      setPaste({
-        name: "",
-        text: result,
-        formatted: insert(content.formatted),
-      });
+    if (content?.formatted) {
+      const table = !!clip?.grid;
+      const lead =
+        before && !prefix
+          ? "\n".repeat(2 - (before.match(/\n{0,2}$/)?.[0].length ?? 0))
+          : "";
+      const end =
+        after && !tail
+          ? "\n".repeat(2 - (after.match(/^\n{0,2}/)?.[0].length ?? 0))
+          : "";
+      const block = table ? lead + content.formatted + end : content.formatted;
+      setPaste({ text: result, formatted: insert(block), table });
+    }
     fail("");
     if (links.length) store(all);
     change(result, undefined, all);
@@ -802,7 +801,13 @@ export function Writer({
             }
           >
             <ClipboardPaste />
-            {t(md === paste.text ? "applyFormat" : "plainPaste")}
+            {t(
+              md === paste.text
+                ? paste.table
+                  ? "gridHeaders"
+                  : "applyFormat"
+                : "plainPaste",
+            )}
           </button>
         )}
       <div className="noteToolbar">
@@ -829,7 +834,15 @@ export function Writer({
         {visual ? (
           <small>{t("inlineEditHint")}</small>
         ) : (
-          <FormatBar t={t} edit={edit} change={change} disabled={exporting} />
+          <FormatBar
+            t={t}
+            edit={edit}
+            change={change}
+            disabled={exporting}
+            boundary={() => {
+              typing.current = {};
+            }}
+          />
         )}
         <div className="noteHistory">
           <input

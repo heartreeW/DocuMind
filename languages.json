@@ -1799,6 +1799,186 @@
     "Ersten OCR-Text anzeigen",
     "檢視首次辨識的文字"
   ],
+  "gridHeaders": [
+    "首行作为表头",
+    "Use first row as headers",
+    "先頭行を見出しにする",
+    "Première ligne comme en-tête",
+    "Usa la prima riga come intestazione",
+    "Erste Zeile als Kopfzeile",
+    "首列作為標題"
+  ],
+  "gridReplace": [
+    "将粘贴 {rows} 行 × {cols} 列，覆盖 {n} 个已有内容的单元格。继续吗？",
+    "Paste {rows} rows × {cols} columns and replace {n} filled cells?",
+    "{rows} 行 × {cols} 列を貼り付け、入力済みの {n} セルを上書きしますか？",
+    "Coller {rows} lignes × {cols} colonnes et remplacer {n} cellules remplies ?",
+    "Incollare {rows} righe × {cols} colonne e sostituire {n} celle compilate?",
+    "{rows} Zeilen × {cols} Spalten einfügen und {n} ausgefüllte Zellen überschreiben?",
+    "將貼上 {rows} 列 × {cols} 欄，覆蓋 {n} 個已有內容的儲存格。繼續嗎？"
+  ],
+  "gridBlocked": [
+    "未粘贴。请先结束当前编辑，或在双栏编辑中保留合并单元格、换行和不规则行。",
+    "Nothing pasted. Finish the current edit or use Split view for merged cells, line breaks or uneven rows.",
+    "貼り付けを中止しました。編集を終えるか、結合セル・改行・不揃いな行は分割表示をご利用ください。",
+    "Collage annulé. Terminez la saisie ou utilisez la vue fractionnée pour les cellules fusionnées, les retours à la ligne ou les lignes irrégulières.",
+    "Incolla annullato. Termina la modifica o usa la vista divisa per celle unite, interruzioni di riga o righe irregolari.",
+    "Nichts eingefügt. Bearbeitung abschließen oder für verbundene Zellen, Zeilenumbrüche oder ungleiche Zeilen die geteilte Ansicht verwenden.",
+    "未貼上。請先結束目前編輯，或在雙欄編輯中保留合併儲存格、換行和不規則列。"
+  ],
+  "gridCell": [
+    "第 {r} 行，第 {c} 列",
+    "Row {r}, column {c}",
+    "{r} 行 {c} 列",
+    "Ligne {r}, colonne {c}",
+    "Riga {r}, colonna {c}",
+    "Zeile {r}, Spalte {c}",
+    "第 {r} 列，第 {c} 欄"
+  ],
+  "gridHelp": [
+    "粘贴表格可批量填入。Enter 向下，Shift + Enter 向上。",
+    "Paste cells to fill a range. Enter moves down, Shift + Enter moves up.",
+    "セル範囲を貼り付けできます。Enter で下へ、Shift + Enter で上へ。",
+    "Collez une plage de cellules. Entrée descend, Maj + Entrée remonte.",
+    "Incolla un intervallo di celle. Invio per scendere, Maiusc + Invio per salire.",
+    "Zellbereich einfügen. Eingabe nach unten, Umschalt + Eingabe nach oben.",
+    "貼上表格可批次填入。Enter 向下，Shift + Enter 向上。"
+  ],
+  "chartVerify": [
+    "核对图表数字",
+    "Review chart numbers",
+    "グラフの数値を確認",
+    "Vérifier les chiffres du graphique",
+    "Controlla i valori del grafico",
+    "Diagrammwerte prüfen",
+    "核對圖表數字"
+  ],
+  "chartLegend": [
+    "首次识别 → 本机复读。破折号表示未读出，请对照原图。",
+    "First reading → local check. A dash means unreadable. Check the image.",
+    "初回 → 端末で再読取。ダッシュは未検出です。原図と照合してください。",
+    "Lecture initiale → vérification locale. Un tiret indique une valeur illisible. Comparez avec l’image.",
+    "Prima lettura → verifica locale. Il trattino indica un valore illeggibile. Controlla l’immagine.",
+    "Erstlesung → lokale Prüfung. Ein Strich steht für unlesbare Werte. Mit dem Bild abgleichen.",
+    "首次辨識 → 本機重讀。破折號表示未讀出，請對照原圖。"
+  ],
+  "chartAxis": [
+    "刻度",
+    "Axis ticks",
+    "目盛り",
+    "Graduations",
+    "Scala",
+    "Skala",
+    "刻度"
+  ],
+  "chartBar": [
+    "柱上数值",
+    "Bar labels",
+    "棒の値",
+    "Valeurs des barres",
+    "Valori delle barre",
+    "Balkenwerte",
+    "長條數值"
+  ],
+  "chartApply": [
+    "采用右侧数字分组",
+    "Use numbers grouped as shown on the right",
+    "右側の数値グループを適用",
+    "Utiliser les groupes à droite",
+    "Applica i gruppi a destra",
+    "Werte rechts übernehmen",
+    "採用右側數字分組"
+  ],
+  "chartManual": [
+    "请在「对照原文」中确认当前内容。",
+    "Check the current text in Compare original.",
+    "原文比較で現在の内容を確認してください。",
+    "Vérifiez le texte dans la comparaison avec l’original.",
+    "Verifica il testo nel confronto con l’originale.",
+    "Text im Originalvergleich prüfen.",
+    "請在「對照原文」確認目前內容。"
+  ],
+  "arrowCount": [
+    "按原图还原了 {n} 个箭头",
+    "Restored {n} arrows from the image",
+    "原図から矢印を {n} 個復元",
+    "Flèches restaurées depuis l’image · {n}",
+    "Frecce ripristinate dall’immagine · {n}",
+    "Aus dem Bild wiederhergestellte Pfeile · {n}",
+    "依原圖還原了 {n} 個箭頭"
+  ],
+  "regionRead": [
+    "框选复读",
+    "Read selection",
+    "範囲を再読取",
+    "Relire une zone",
+    "Rileggi area",
+    "Bereich erneut lesen",
+    "框選重讀"
+  ],
+  "regionHint": [
+    "拖动框选一行文字或一个数字。仅在本机识别。",
+    "Drag over a line or number. Recognition stays on this device.",
+    "行や数字をドラッグで囲みます。端末内で処理します。",
+    "Encadrez une ligne ou un nombre. Traitement local uniquement.",
+    "Trascina su una riga o un numero. Elaborazione solo sul dispositivo.",
+    "Eine Zeile oder Zahl aufziehen. Nur lokale Erkennung.",
+    "拖曳框選一行文字或一個數字。僅在本機辨識。"
+  ],
+  "regionRun": [
+    "本机识别选区",
+    "Read locally",
+    "端末で読取",
+    "Lire sur cet appareil",
+    "Leggi in locale",
+    "Lokal erkennen",
+    "本機辨識選區"
+  ],
+  "regionDiff": [
+    "两次识别的数字不同，请对照原图。",
+    "The numbers differ. Check the original.",
+    "数値が一致しません。原図を確認してください。",
+    "Les chiffres diffèrent. Vérifiez l’original.",
+    "I numeri differiscono. Verifica l’originale.",
+    "Zahlen weichen ab. Original prüfen.",
+    "兩次辨識的數字不同，請對照原圖。"
+  ],
+  "regionTarget": [
+    "核对上方文字，再在 Markdown 中选中文字或放置光标。",
+    "Check the text above, then select text or place the cursor in Markdown.",
+    "上の文字を確認してから Markdown で範囲を選ぶかカーソルを置きます。",
+    "Vérifiez le texte, puis sélectionnez un passage ou placez le curseur dans le Markdown.",
+    "Verifica il testo, poi seleziona un passaggio o posiziona il cursore nel Markdown.",
+    "Text prüfen, dann im Markdown Text markieren oder den Cursor setzen.",
+    "核對上方文字，再於 Markdown 選取文字或放置游標。"
+  ],
+  "regionPreview": [
+    "预览修改",
+    "Preview change",
+    "変更を確認",
+    "Aperçu du changement",
+    "Anteprima modifica",
+    "Änderung prüfen",
+    "預覽修改"
+  ],
+  "regionInsert": [
+    "在此插入",
+    "Insert here",
+    "ここに挿入",
+    "Insérer ici",
+    "Inserisci qui",
+    "Hier einfügen",
+    "在此插入"
+  ],
+  "regionReplace": [
+    "替换所选文字",
+    "Replace selection",
+    "選択範囲を置換",
+    "Remplacer la sélection",
+    "Sostituisci selezione",
+    "Auswahl ersetzen",
+    "取代選取文字"
+  ],
   "gridFallback": [
     "表格解析不完整，请对照原文",
     "Table extraction incomplete. Check the source.",

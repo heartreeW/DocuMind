@@ -355,6 +355,19 @@ def convert(path, out, cfg):
 
     # Bound additional local recognition across all tables of this file.
     cell_budget = 48
+    chart_budget = 48
+
+    def read_number(fragment):
+        nonlocal chart_budget
+        if not chart_budget:
+            return ""
+        chart_budget -= 1
+        from chart_review import number_reading
+
+        try:
+            return number_reading(fragment)
+        except Exception:  # noqa: BLE001 - missing engine must not discard the original page
+            return ""
 
     def read_table(im, boxes):
         from scan_tables import ruled_table
@@ -644,6 +657,33 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                         lines[image_index] = f"![{alt}]({rel})"
                 elif structure:
                     text = "  \n".join(text.splitlines())
+                if (
+                    structure
+                    and layout
+                    and not flow
+                    and cfg["provider"] == "local"
+                    and mode != "faithful"
+                    and not layer
+                    and not header
+                ):
+                    try:
+                        from scan_arrows import restore_arrows
+
+                        text, restored = restore_arrows(im, layout, text)
+                    except Exception:  # noqa: BLE001 - keep first reading on optional layout failure
+                        restored = 0
+                    if restored:
+                        item.setdefault("originalReading", local_text)
+                        item["restoredArrows"] = restored
+                    if chart_budget:
+                        try:
+                            from chart_review import inspect_chart
+
+                            chart = inspect_chart(im, layout, text, read_number)
+                        except Exception:  # noqa: BLE001 - keep first reading on optional layout failure
+                            chart = None
+                        if chart:
+                            item["chart"] = chart
                 text = marks.mark(text, item["checks"])
                 if cfg.get("ocrLabel"):
                     text = "**" + labels.token("ocrHeading") + "**\n\n" + text

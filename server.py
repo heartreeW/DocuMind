@@ -21,6 +21,7 @@ import recoveries
 import vault
 from checkpoints import page_selection
 from provider import diagnose, list_models, recognize
+from region_review import read_region
 from update_check import router as update_router
 
 PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
@@ -66,7 +67,10 @@ class JobFiles:
     async def __call__(self, scope, receive, send):
         match = (
             scope["type"] == "http"
-            and scope["method"] in ("GET", "HEAD", "PUT")
+            and (
+                scope["method"] in ("GET", "HEAD", "PUT")
+                or (scope["method"] == "POST" and scope["path"].endswith("/region-ocr"))
+            )
             and re.fullmatch(r"/api/jobs/([^/]+)/(?!status$).+", scope["path"])
         )
         job = jobs.get(match[1]) if match else None
@@ -740,6 +744,42 @@ ASSET = r"assets/(?:page-)?\d+\.(?:png|jpe?g|webp|gif|bmp|tiff)"
 ASSET_LINK = re.compile(
     rf"""\]\(\s*(?:<(?:\./)?({ASSET})>|(?:\./)?({ASSET}))(?=\s*\)|\s+["'(])"""
 )
+
+
+@app.post("/api/jobs/{j}/{number}/region-ocr")
+async def region_ocr(j: str, number: int, req: Request):
+    job = get(j)
+    if not job["done"] or job.get("deleting"):
+        raise HTTPException(409, "ocrFailed")
+    if not 1 <= number <= len(job["items"]) or not job["items"][number - 1].get("ok"):
+        raise HTTPException(404, "ocrFailed")
+    try:
+        if int(req.headers.get("content-length", "2049")) > 2048:
+            raise ValueError()
+        data = await req.json()
+        if not isinstance(data, dict) or set(data) != {"path", "rect"}:
+            raise ValueError()
+        file = data["path"]
+        if re.fullmatch(ASSET, file):
+            path = root / j / "export" / str(number) / file
+        elif re.fullmatch(r"preview/[0-9]+\.jpg", file):
+            path = root / j / "preview" / str(number) / Path(file).name
+        else:
+            raise ValueError()
+        if not path.is_file() or path.resolve(
+            strict=True
+        ) != root.resolve() / path.relative_to(root):
+            raise ValueError()
+        async with slots:
+            return await asyncio.to_thread(read_region, path, data["rect"], root)
+    except (
+        ValueError,
+        TypeError,
+        RuntimeError,
+        OSError,
+        Image.DecompressionBombError,
+    ):
+        raise HTTPException(400, "ocrFailed") from None
 
 
 @app.get("/api/jobs/{j}/{number}/note.zip")

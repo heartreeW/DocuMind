@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 # Keep the source workspace separate from the packaged app on 8765.
 export DOCUMIND_PORT=8766
 url="http://127.0.0.1:$DOCUMIND_PORT"
-export DOCUMIND_BUILD=$(shasum -a 256 server.py desktop.py inspection.py checkpoints.py recoveries.py office_tables.py scan_tables.py update_check.py vault.py pdf_layout.py review.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts markdown_output.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
+export DOCUMIND_BUILD=$(shasum -a 256 server.py desktop.py inspection.py checkpoints.py recoveries.py office_tables.py scan_tables.py scan_arrows.py scan_charts.py chart_review.py region_review.py update_check.py vault.py pdf_layout.py review.tsx regionReview.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts markdown_output.py convert.py fidelity.py provider.py requirements.txt vision.m main.tsx style.css languages.json index.html package*.json vite.config.ts public/* | shasum -a 256 | cut -d' ' -f1)
 health() { curl --noproxy '*' -fsS --max-time 2 "$url/api/health" 2>/dev/null; }
 ready() { health | grep -Fq "$DOCUMIND_BUILD"; }
 for candidate in 8766 8767 8768; do
@@ -23,7 +23,7 @@ fi
 if [[ ! -x .venv/bin/python ]]; then
   python3.12 -m venv .venv
 fi
-if [[ -f .venv/.documind-ready && requirements.txt -nt .venv/.documind-ready ]] || ! .venv/bin/python -c 'import fastapi,uvicorn,python_multipart,pymupdf,markitdown,openpyxl,httpx,PIL,defusedxml,langdetect,numpy' 2>/dev/null; then
+if [[ -f .venv/.documind-ready && requirements.txt -nt .venv/.documind-ready ]] || ! .venv/bin/python -c 'import fastapi,uvicorn,python_multipart,pymupdf,markitdown,openpyxl,httpx,PIL,defusedxml,langdetect,numpy,rapidocr_onnxruntime' 2>/dev/null; then
   .venv/bin/python -m pip install -r requirements.txt
   touch .venv/.documind-ready
 
@@ -35,7 +35,7 @@ fi
 if [[ ! -x node_modules/.bin/vite || ! -d node_modules/fflate ]]; then
   npm ci
 fi
-for input in main.tsx review.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts style.css languages.json index.html package*.json vite.config.ts public/*; do
+for input in main.tsx review.tsx regionReview.tsx proofread.tsx preview.tsx visual.tsx noteExport.tsx UpdateCheck.tsx wordFile.ts editor.css page_range.ts quick.tsx drafts.tsx versions.tsx pictures.tsx portable.ts backup.ts folder.ts clipboard.ts i18n.ts style.css languages.json index.html package*.json vite.config.ts public/*; do
   if [[ ! -f dist/index.html || "$input" -nt dist/index.html ]]; then
     npm run build
     break

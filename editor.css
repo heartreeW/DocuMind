@@ -65,3 +65,17 @@
     height: 15px;
   }
 }
+.visualGrid .gridGuide {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.visualGrid .gridGuide:not(.warn) {
+  color: #586883;
+}
+.visualGrid .expandTable button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

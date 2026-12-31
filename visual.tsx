@@ -1,5 +1,6 @@
 import {
   createContext,
+  type ClipboardEvent,
   useContext,
   useLayoutEffect,
   useRef,
@@ -21,6 +22,7 @@ import {
   Plus,
 } from "lucide-react";
 import type { Translate } from "./pictures";
+import { cellLiteral, readClip, gridLimit } from "./clipboard";
 
 // Do not move the caret back if the user already entered another field.
 export function focusAfterRender(focus: () => void) {
@@ -117,7 +119,7 @@ function field(
 }
 
 function literal(value: string, cell: boolean) {
-  const safe = value.replace(/([\\`*_\[\]<>~&|])/g, "\\$1");
+  const safe = cellLiteral(value);
   if (cell) return safe.replace(/[\r\n]+/g, " ");
   return safe
     .replace(/^( {0,3})([#>+\-=])/gm, "$1\\$2")
@@ -173,11 +175,23 @@ function Field({
   // Let the browser own the caret and IME composition until this field blurs.
   useLayoutEffect(() => {
     const el = ref.current;
+    if (el && cell) {
+      const box = el.closest<HTMLTableCellElement>("td,th");
+      if (box && box.parentElement instanceof HTMLTableRowElement) {
+        const where = t("gridCell")
+          .replace("{r}", String(box.parentElement.rowIndex + 1))
+          .replace("{c}", String(box.cellIndex + 1));
+        const name = label + " · " + where;
+        if (el.getAttribute("aria-label") !== name)
+          el.setAttribute("aria-label", name);
+      }
+    }
     if (el && document.activeElement !== el && el.textContent !== value)
       el.textContent = value;
   });
   function update(el: HTMLSpanElement) {
     const next = el.innerText.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+    if (cell) el.toggleAttribute("data-cell-edit", next !== value);
     if (next === value) return change(source, group.current);
     const prefix =
       adding && next ? (continuing ? "\n" : spacing(source)) + mark : "";
@@ -203,6 +217,7 @@ function Field({
       }}
       onInput={(e) => update(e.currentTarget)}
       onBlur={(e) => {
+        e.currentTarget.removeAttribute("data-cell-edit");
         e.currentTarget.textContent = value;
         session.focus(false);
         done?.(proceed.current);
@@ -216,6 +231,25 @@ function Field({
           e.currentTarget.blur();
         } else if (e.key === "Enter" && (!e.shiftKey || cell)) {
           e.preventDefault();
+          if (cell) {
+            const box = e.currentTarget.closest<HTMLTableCellElement>("td,th");
+            const row = box?.parentElement;
+            const table = box?.closest("table");
+            if (box && row instanceof HTMLTableRowElement && table) {
+              const col = box.cellIndex,
+                current = row.rowIndex;
+              const next = current + (e.shiftKey ? -1 : 1);
+              e.currentTarget.blur();
+              focusAfterRender(() => {
+                const get = (index: number) =>
+                  table.rows[index]?.cells[col]?.querySelector<HTMLElement>(
+                    ".visualText",
+                  );
+                (get(next) || get(current))?.focus();
+              });
+            }
+            return;
+          }
           proceed.current = adding && !!e.currentTarget.innerText.trim();
           e.currentTarget.blur();
           if (adding) session.append();
@@ -332,6 +366,7 @@ export const VisualTable: NonNullable<Components["table"]> = ({
 }) => {
   const session = useContext(Editing);
   const ref = useRef<HTMLTableElement>(null);
+  const [blocked, warn] = useState(false);
   const [selection, select] = useState<{ row: number; col: number }>();
   function identify(target: EventTarget) {
     if (!session || !(target instanceof HTMLElement)) return;
@@ -343,7 +378,11 @@ export const VisualTable: NonNullable<Components["table"]> = ({
     <table
       ref={ref}
       {...props}
-      onFocusCapture={(e) => identify(e.target)}
+      onPasteCapture={session ? pasteCells : undefined}
+      onFocusCapture={(e) => {
+        warn(false);
+        identify(e.target);
+      }}
       onClick={(e) => identify(e.target)}
     >
       {children}
@@ -367,6 +406,76 @@ export const VisualTable: NonNullable<Components["table"]> = ({
     selection && selection.row < lines.length - 1 && selection.col < columns
       ? selection
       : undefined;
+  function pasteCells(e: ClipboardEvent<HTMLTableElement>) {
+    const target = e.target;
+    if (
+      !(target instanceof HTMLElement) ||
+      !target.classList.contains("visualText")
+    )
+      return;
+    const cell = target.closest<HTMLTableCellElement>("td,th");
+    const tr = cell?.parentElement;
+    if (!cell || !(tr instanceof HTMLTableRowElement)) return;
+    const clip = readClip(e.clipboardData);
+    if (
+      clip.grid === undefined &&
+      (clip.files.length || !/[\n\t]/.test(clip.text))
+    )
+      return;
+    // A multi-cell paste must not fall through to the individual editor:
+    // a contenteditable field would silently flatten all line breaks.
+    e.preventDefault();
+    e.stopPropagation();
+    const rows = clip.grid;
+    if (!safe || !start || !rows || target.hasAttribute("data-cell-edit"))
+      return warn(true);
+    const top = tr.rowIndex,
+      left = cell.cellIndex;
+    const width = Math.max(columns, left + rows[0].length);
+    const height = Math.max(grid.length, top + rows.length + 1);
+    if (height * width > gridLimit) return warn(true);
+    const next = Array.from({ length: height }, (_, i) => {
+      const row = grid[i]?.slice() || [];
+      while (row.length < width) row.push(i === 1 ? " --- " : "   ");
+      return row;
+    });
+    let overwritten = 0;
+    rows.forEach((row, y) => {
+      // The Markdown alignment row is not a visible spreadsheet row.
+      const out = next[top + y === 0 ? 0 : top + y + 1];
+      row.forEach((value, x) => {
+        const old = out[left + x].trim();
+        const text = cellLiteral(value);
+        if (old === text) return;
+        if (old) overwritten++;
+        out[left + x] = text ? " " + text + " " : "   ";
+      });
+    });
+    if (
+      overwritten &&
+      !confirm(
+        t("gridReplace")
+          .replace("{rows}", String(rows.length))
+          .replace("{cols}", String(rows[0].length))
+          .replace("{n}", String(overwritten)),
+      )
+    )
+      return;
+    const updated = next.map((row, i) => {
+      const old = lines[i] || "";
+      return "|" + row.join("|") + "|" + old.slice(old.lastIndexOf("|") + 1);
+    });
+    warn(false);
+    target.blur();
+    change(
+      source.slice(0, start.offset) + updated.join("\n") + source.slice(end),
+    );
+    focusAfterRender(() =>
+      ref.current?.rows[top]?.cells[left]
+        ?.querySelector<HTMLElement>(".visualText")
+        ?.focus(),
+    );
+  }
   function update(row: boolean, index: number, remove = false) {
     if (
       !safe ||
@@ -412,6 +521,13 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   return (
     <div className="noteTable">
       <div>{table}</div>
+      {blocked ? (
+        <small className="gridGuide warn" role="alert">
+          {t("gridBlocked")}
+        </small>
+      ) : (
+        safe && current && <small className="gridGuide">{t("gridHelp")}</small>
+      )}
       {safe && (
         <div className="expandTable">
           <button type="button" onClick={() => update(true, lines.length - 1)}>

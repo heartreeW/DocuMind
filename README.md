@@ -86,7 +86,11 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.4** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.5** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+
+**Check a number** · Open **Compare original → Read selection**. Drag over the original image, run the local check and compare the readings. Select the text in Markdown, preview the change, then confirm and save. macOS compares Apple Vision and RapidOCR. Windows uses RapidOCR at two scales. A single result may appear if only one pass reads the selection. Agreement can still be wrong.
+
+**Charts and tables** · In structured local OCR, review printed numbers on supported vertical bar charts. Suggestions require matching reads at two scales and a unique original text block. Numbers are never inferred from bar height. In the visual editor, paste a rectangular range from a spreadsheet and confirm before overwriting filled cells. Merged and multiline cells need manual review.
 
 For a scanned page or screenshot, try **Auto** with structure enabled. On a clearly ruled table, open **Quality report → Check table** to compare the table with its original image. Check blank cells, prices and merged headers. In notes, pasting mixed text and images can preserve their positions when the clipboard includes a matching local attachment or embedded image. If the order is ambiguous, attachments follow the text. DocuMind does not fetch remote images.
 

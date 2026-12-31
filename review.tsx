@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { AddToLibrary } from "./drafts";
+import {
+  RegionReader,
+  ChartReview,
+  Crop,
+  PatchUndo,
+  type Chart,
+} from "./regionReview";
 import Proofread, { type Finding } from "./proofread";
 import { importNote, references } from "./pictures";
 import {
@@ -44,6 +51,8 @@ type ImageRecord = {
   text?: string;
   checks?: Finding[];
   originalReading?: string;
+  chart?: Chart;
+  restoredArrows?: number;
   table?: {
     header: string;
     region: Region;
@@ -212,7 +221,13 @@ export default function Review({
       live = false;
     };
   }, [url]);
+  const [previous, remember] = useState<string>();
+  function patch(v: string) {
+    change(v);
+    remember(md);
+  }
   function change(v: string) {
+    remember(undefined);
     leaving.current?.abort();
     M(v);
     setDirty(v !== saved);
@@ -229,6 +244,7 @@ export default function Review({
       );
       R({ ...report, revision });
       S(md);
+      remember(undefined);
       setDirty(false);
       P("");
     } catch (e: any) {
@@ -298,6 +314,20 @@ export default function Review({
       </section>
     );
   const { images, formulas, analysis, conflicts = [], warnings } = report;
+  const shared = { md, t, url, saving, change: patch };
+  function reader(path: string, body: React.ReactNode) {
+    return (
+      <RegionReader
+        key={url + path}
+        {...shared}
+        path={path}
+        edit={edit}
+        request={request}
+      >
+        {body}
+      </RegionReader>
+    );
+  }
   const selected =
     images.find((im) => im.path === pin) ??
     (/^preview\/\d+\.jpg$/.test(pin)
@@ -508,6 +538,10 @@ export default function Review({
         revision={report.revision}
         saving={saving}
       />
+      <ChartReview {...shared} images={images} />
+      {previous !== undefined && !saving && (
+        <PatchUndo t={t} undo={() => change(previous)} />
+      )}
       <div className="tabs">
         {[
           "预览",
@@ -669,51 +703,50 @@ export default function Review({
                     {anchorMiss && <small role="status">{t("pageMiss")}</small>}
                   </div>
                 )}
-                <a target="_blank" rel="noreferrer" href={url + selected.path}>
-                  {crop ? (
-                    <span
-                      className="tableCrop"
-                      style={{ aspectRatio: crop[3] }}
-                    >
-                      <img
+                {reader(
+                  selected.path,
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href={url + selected.path}
+                  >
+                    {crop ? (
+                      <Crop
                         src={url + selected.path}
                         alt={selected.source}
-                        style={{
-                          width: 100 / crop[2] + "%",
-                          transform:
-                            "translate(" +
-                            -100 * crop[0] +
-                            "%," +
-                            -100 * crop[1] +
-                            "%)",
-                        }}
+                        region={crop}
                       />
-                    </span>
-                  ) : (
-                    <img src={url + selected.path} alt={selected.source} />
-                  )}
-                  {selected.source}
-                </a>
+                    ) : (
+                      <img src={url + selected.path} alt={selected.source} />
+                    )}
+                    {selected.source}
+                  </a>,
+                )}
               </>
             ) : report.pages ? (
-              pages.map((i) => (
-                <a
-                  key={i}
-                  href={url + "preview/" + i + ".jpg"}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <img
-                    loading="lazy"
-                    alt={pageLabel(i)}
-                    src={url + "preview/" + i + ".jpg"}
-                  />
-                </a>
-              ))
+              pages.map((i) =>
+                reader(
+                  "preview/" + i + ".jpg",
+                  <a
+                    key={i}
+                    href={url + "preview/" + i + ".jpg"}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img
+                      loading="lazy"
+                      alt={pageLabel(i)}
+                      src={url + "preview/" + i + ".jpg"}
+                    />
+                  </a>,
+                ),
+              )
             ) : original ? (
               <pre>{original}</pre>
             ) : (
-              images.map((im) => <img key={im.path} src={url + im.path} />)
+              images.map((im) =>
+                reader(im.path, <img alt={im.source} src={url + im.path} />),
+              )
             )}
           </aside>
           <textarea
@@ -891,6 +924,25 @@ export default function Review({
                         </span>
                         <ArrowUpRight />
                       </button>
+                      {!!im.restoredArrows && (
+                        <small>
+                          {t("arrowCount").replace(
+                            "{n}",
+                            String(im.restoredArrows),
+                          )}
+                        </small>
+                      )}
+                      {im.chart && (
+                        <button
+                          className="file"
+                          onClick={() =>
+                            locate(im.path, "", -1, 0, im.chart?.region)
+                          }
+                        >
+                          {t("chartVerify")}
+                          <ArrowUpRight />
+                        </button>
+                      )}
                       {im.table && (
                         <>
                           <button
@@ -902,15 +954,17 @@ export default function Review({
                               .replace("{c}", String(im.table.columns))}
                             <ArrowUpRight />
                           </button>
-                          {(im.table.reread > 0 || im.table.recovered > 0) &&
-                            im.originalReading && (
-                              <details>
-                                <summary>{t("originalOCR")}</summary>
-                                <pre>{im.originalReading}</pre>
-                              </details>
-                            )}
                         </>
                       )}
+                      {(!!im.restoredArrows ||
+                        !!im.table?.reread ||
+                        !!im.table?.recovered) &&
+                        im.originalReading && (
+                          <details>
+                            <summary>{t("originalOCR")}</summary>
+                            <pre>{im.originalReading}</pre>
+                          </details>
+                        )}
                       {im.checks?.map(({ text, reason, offsets }) => (
                         <button
                           key={text}

@@ -58,9 +58,7 @@ function markdown(
       return "";
     if (tag === "tr") {
       return (
-        Array.from(el.children, (cell) =>
-          render(cell).trim().replace(/\n/g, " "),
-        ).join("\t") + "\n"
+        Array.from(el.children, (cell) => render(cell).trim()).join("\t") + "\n"
       );
     }
     if (tag === "br") return "  \n";
@@ -247,7 +245,115 @@ function align(plain: string, segments: string[]) {
   return parts;
 }
 
+// Never parse numeric cells as numbers. Avoid guessing where a quoted
+// multiline field, a merged header or a missing cell should end.
+export const gridLimit = 20000;
+export function gridRows(text: string, webColumn = false) {
+  if (
+    (!webColumn && !text.includes("\t")) ||
+    text.length > 1000000 ||
+    text.includes("\0")
+  )
+    return null;
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n$/, "")
+    .split("\n", gridLimit + 1);
+  if (lines.length > gridLimit) return null;
+  const rows: string[][] = [];
+  for (const line of lines) {
+    const cells = line.split("\t", gridLimit + 1);
+    if (
+      cells.length * lines.length > gridLimit ||
+      (rows.length && cells.length !== rows[0].length)
+    )
+      return null;
+    rows.push(cells);
+  }
+  const width = rows[0].length;
+  if (
+    (!webColumn && width < 2) ||
+    rows.some((row) =>
+      row.some((v) => v.startsWith('"') && !/^"(?:[^"]|"")*"$/.test(v)),
+    )
+  )
+    return null;
+  return rows;
+}
+
+export function cellLiteral(value: string) {
+  return value.replace(/([\\`*_\[\]<>~&|])/g, "\\$1");
+}
+
+export function gridMarkdown(rows: string[][] | null) {
+  if (!rows || rows.length < 2 || rows[0].length < 2) return null;
+  const lines = rows.map(
+    (row) => "| " + row.map(cellLiteral).join(" | ") + " |",
+  );
+  lines.splice(1, 0, "|" + " --- |".repeat(rows[0].length));
+  return lines.join("\n");
+}
+
+// A browser may supply a web table with no text/plain, or plain text that
+// differs from what the spreadsheet displays. Only use HTML to recover a
+// complete rectangular selection. Plain text is authoritative when present.
+function webGrid(root: DocumentFragment, plain: string) {
+  // Excel includes style definitions around the actual selection.
+  root
+    .querySelectorAll("style,script,noscript")
+    .forEach((node) => node.remove());
+  const tables = root.querySelectorAll("table");
+  const table = tables[0];
+  if (
+    tables.length !== 1 ||
+    !(table instanceof HTMLTableElement) ||
+    Array.from(root.querySelectorAll<HTMLElement>("[style]")).some(
+      (el) => el.style.display === "none" || el.style.visibility === "hidden",
+    ) ||
+    !table.rows.length ||
+    root.textContent?.trim() !== table.textContent?.trim() ||
+    table.querySelector(
+      "br,img,svg,pre,input,script,style,button,select,textarea,caption,[hidden],[aria-hidden=true]",
+    )
+  )
+    return null;
+  const rows: string[][] = [];
+  for (const row of table.rows) {
+    const values: string[] = [];
+    for (const cell of row.cells) {
+      const text = cell.textContent || "";
+      if (
+        cell.colSpan !== 1 ||
+        cell.rowSpan !== 1 ||
+        /[\t\r\n]/.test(text) ||
+        cell.querySelector("p,div,li")
+      )
+        return null;
+      values.push(text);
+    }
+    rows.push(values);
+  }
+  const source = plain || rows.map((row) => row.join("\t")).join("\n");
+  const grid = gridRows(source, true);
+  if (
+    !grid ||
+    grid.length !== rows.length ||
+    !rows.every(
+      (row, i) =>
+        row.length === grid[i].length &&
+        row.every(
+          (value, j) =>
+            value.replaceAll("\u00a0", " ") ===
+            grid[i][j].replaceAll("\u00a0", " "),
+        ),
+    )
+  )
+    return null;
+  return { grid, text: source };
+}
+
 type Clip = {
+  grid?: string[][] | null;
   files: File[];
   text: string;
   formatted?: string;
@@ -259,6 +365,25 @@ export function readClip(data: DataTransfer): Clip {
   const files = Array.from(data.files);
   const plain = data.getData("text/plain").replace(/\r\n?/g, "\n");
   const root = fragment(data.getData("text/html"));
+  if (root?.querySelector("table")) {
+    const sheet = webGrid(root, plain);
+    if (!sheet)
+      return { files, text: plain || markdown(root, true) || "", grid: null };
+    return {
+      files,
+      ...sheet,
+      formatted: gridMarkdown(sheet.grid) ?? undefined,
+    };
+  }
+  if (plain.includes("\t") && !root?.querySelector("img")) {
+    const grid = gridRows(plain);
+    return {
+      files,
+      text: plain,
+      grid,
+      formatted: gridMarkdown(grid) ?? undefined,
+    };
+  }
   if (!root) return { files, text: plain };
   if (
     root.querySelector("img") &&

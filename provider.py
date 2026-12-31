@@ -540,52 +540,56 @@ def single_line(image, rows):
     return " ".join(words)
 
 
+def rapid_text(path, *, layout=None):
+    rows, _ = windows_ocr()(path.read_bytes())
+    with Image.open(path) as im:
+        w, h = im.size
+        rows = [(row[0], spaced_line(im, row[0], row[1])) for row in rows or []]
+        line = single_line(im, rows)
+        boxes = [
+            {
+                "text": row[1],
+                "x": sum(pt[0] for pt in row[0]) / 4 / w,
+                "y": sum(pt[1] for pt in row[0]) / 4 / h,
+            }
+            for row in rows
+        ]
+        if line:
+            boxes = [
+                {
+                    "text": line,
+                    "x": sum(b["x"] for b in boxes) / len(boxes),
+                    "y": sum(b["y"] for b in boxes) / len(boxes),
+                }
+            ]
+        if layout is not None:
+            attempts = 0
+            for box, (quad, _) in zip(boxes, rows):
+                if attempts >= 4:
+                    break
+                if not code_alternative(box["text"]):
+                    continue
+                attempts += 1
+                if line:
+                    xs, ys = zip(*(p for coords, _ in rows for p in coords))
+                    quad = [
+                        (min(xs), min(ys)),
+                        (max(xs), min(ys)),
+                        (max(xs), max(ys)),
+                        (min(xs), max(ys)),
+                    ]
+                evidence = code_evidence(im, quad, box["text"])
+                if evidence:
+                    box["codeEvidence"] = evidence
+    if layout is not None:
+        layout.extend(boxes)
+    return reading_order(boxes)
+
+
 def recognize(cfg, path, prompt=None, *, layout=None):
     if cfg["provider"] == "local":
         if sys.platform == "win32":
-            rows, _ = windows_ocr()(path.read_bytes())
-            with Image.open(path) as im:
-                w, h = im.size
-                rows = [(row[0], spaced_line(im, row[0], row[1])) for row in rows or []]
-                line = single_line(im, rows)
-                boxes = [
-                    {
-                        "text": row[1],
-                        "x": sum(pt[0] for pt in row[0]) / 4 / w,
-                        "y": sum(pt[1] for pt in row[0]) / 4 / h,
-                    }
-                    for row in rows
-                ]
-                if line:
-                    boxes = [
-                        {
-                            "text": line,
-                            "x": sum(b["x"] for b in boxes) / len(boxes),
-                            "y": sum(b["y"] for b in boxes) / len(boxes),
-                        }
-                    ]
-                if layout is not None:
-                    attempts = 0
-                    for box, (quad, _) in zip(boxes, rows):
-                        if attempts >= 4:
-                            break
-                        if not code_alternative(box["text"]):
-                            continue
-                        attempts += 1
-                        if line:
-                            xs, ys = zip(*(p for coords, _ in rows for p in coords))
-                            quad = [
-                                (min(xs), min(ys)),
-                                (max(xs), min(ys)),
-                                (max(xs), max(ys)),
-                                (min(xs), max(ys)),
-                            ]
-                        evidence = code_evidence(im, quad, box["text"])
-                        if evidence:
-                            box["codeEvidence"] = evidence
-            if layout is not None:
-                layout.extend(boxes)
-            return reading_order(boxes)
+            return rapid_text(path, layout=layout)
         command = [Path(__file__).with_name("vision").absolute(), path, "--layout"]
         if cfg.get("cellLanguage") == "ja-JP":
             command.append("ja-JP")

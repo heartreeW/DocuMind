@@ -9,3 +9,4 @@ Pillow
 defusedxml
 langdetect==1.0.9
 numpy
+rapidocr_onnxruntime==1.4.4; sys_platform == 'darwin'

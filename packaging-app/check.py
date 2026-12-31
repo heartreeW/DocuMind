@@ -114,6 +114,28 @@ try:
         z = zipfile.ZipFile(io.BytesIO(c.get(url + "/DocuMind.zip").content))
         print(z.read("1/report.json").decode())
         assert "52347" in z.read("1/document.md").decode().replace(" ", "")
+        # Exercise both packaged local reads on just the digit area.
+        region = (
+            c.post(
+                url + "/1/region-ocr",
+                json={"path": "assets/1.png", "rect": [0.04, 0.02, 0.64, 0.94]},
+            )
+            .raise_for_status()
+            .json()
+        )
+        readings = region["readings"]
+        expected = (
+            ["RapidOCR", "RapidOCR ×2"]
+            if sys.platform == "win32"
+            else ["Apple Vision", "RapidOCR"]
+        )
+        assert len(readings) == 2, region
+        assert [r["engine"] for r in readings] == expected, region
+        assert all(
+            r["numbers"] == ["52347"] and r["text"].strip() == "52347" for r in readings
+        ), region
+        assert region["numbersDiffer"] is False, region
+        print("Both local region OCR readings matched 52347.")
         with zipfile.ZipFile(io.BytesIO(c.get(url + "/1/note.zip").content)) as note:
             assert "文字.md" in note.namelist()
             markdown = c.get(url + "/1/document.md").raise_for_status().content
