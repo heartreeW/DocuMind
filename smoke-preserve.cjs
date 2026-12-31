@@ -25,13 +25,13 @@ async function check(browser, url) {
   const png = await $("header").screenshot();
   const paste = (dst, text, html, withPicture = false) =>
     dst.evaluate(
-      (el, [plain, rich, image]) => {
+      (el, [plain, rich, images]) => {
         const data = new DataTransfer();
-        if (image)
+        for (const [filename, image] of images)
           data.items.add(
             new File(
               [Uint8Array.from(atob(image), (c) => c.charCodeAt(0))],
-              "clip.png",
+              filename,
               { type: "image/png" },
             ),
           );
@@ -45,13 +45,131 @@ async function check(browser, url) {
           }),
         );
       },
-      [text, html, withPicture ? png.toString("base64") : null],
+      [
+        text,
+        html,
+        withPicture === true
+          ? [["clip.png", png.toString("base64")]]
+          : withPicture || [],
+      ],
     );
   if (url.startsWith("http")) {
     await paste($(".quickStart"), "Caption", "<b>Caption</b>", true);
     await $(".inlinePic img").evaluate((img) => img.decode());
     assert.match(await source.inputValue(), /^Caption\n\n!\[\]\(assets\//);
   }
+  // Restore the exact image position only when the HTML and the text agree.
+  const marker = /!\[\]\((assets\/paste-[a-f0-9]{12}\.png)\)/g;
+  const pixels = "data:image/png;base64," + png.toString("base64");
+  const html =
+    '<p><strong>First</strong> 123</p><a href="https://example.invalid/navigate"><img src="file:///Users/private/clip.png" onload="alert(1)"></a><p>後半</p>';
+  const plain = "First  123\n\n後半";
+  await source.fill("");
+  await paste(source, plain, html, true);
+  const ordered = await source.inputValue();
+  const ref = [...ordered.matchAll(marker)][0];
+  assert(ref, ordered);
+  assert.equal(ordered.replace(marker, ""), plain);
+  assert.equal(ordered, "First  123\n" + ref[0] + "\n後半");
+  await btn("Keep pasted formatting").click();
+  const rich = await source.inputValue();
+  assert(rich.startsWith("**First** 123"));
+  assert(rich.includes(ref[0]) && rich.endsWith("後半"));
+  assert(!/(example\.invalid|private|<img|onload|alert)/.test(rich));
+  await btn("Restore plain text").click();
+  assert.equal(await source.inputValue(), ordered);
+  await visual();
+  await $(".inlinePic img").evaluate((img) => img.decode());
+  await paste($(".newBlock"), "甲\t乙", '甲<img src="' + pixels + '">乙');
+  await split();
+  const placed = await source.inputValue();
+  const dataRef = [...placed.matchAll(marker)][1];
+  assert(dataRef, placed.slice(0, 350));
+  assert.equal(placed, ordered + "\n\n甲" + dataRef[0] + "\t乙");
+  await source.press("Control+z");
+  assert.equal(await source.inputValue(), ordered);
+  await source.press("Control+Shift+z");
+  assert.equal(await source.inputValue(), placed);
+  const [zip] = await Promise.all([
+    p.waitForEvent("download"),
+    $(".writer .quickActions .primary").click(),
+  ]);
+  const verified = unzipSync(fs.readFileSync(await zip.path()));
+  assert.deepEqual(Buffer.from(verified[ref[1]]), png);
+  assert.deepEqual(Buffer.from(verified[dataRef[1]]), png);
+  const mdPath = Object.keys(verified).find((k) => k.endsWith(".md"));
+  assert.equal(Buffer.from(verified[mdPath]).toString(), placed);
+  // Attachment order is not placement order. The first picture in the
+  // HTML is last in the clipboard. Match by filename and verify each byte.
+  const other = await $(".noteToolbar").screenshot();
+  const first = ["a.png", png.toString("base64")],
+    second = ["b.png", other.toString("base64")];
+  await source.fill("");
+  await paste(
+    source,
+    "甲乙丙丁",
+    '甲<img src="cid:b.png">乙<img src="' +
+      pixels +
+      '">丙<img src="file:///tmp/a.png">丁',
+    [first, second],
+  );
+  const multi = await source.inputValue();
+  assert.equal(multi.replace(marker, "@"), "甲@乙@丙@丁");
+  const [multiZip] = await Promise.all([
+    p.waitForEvent("download"),
+    $(".writer .quickActions .primary").click(),
+  ]);
+  const multiFiles = unzipSync(fs.readFileSync(await multiZip.path()));
+  const orderedPaths = [...multi.matchAll(marker)].map((m) => m[1]);
+  assert.deepEqual(Buffer.from(multiFiles[orderedPaths[0]]), other);
+  assert.deepEqual(Buffer.from(multiFiles[orderedPaths[1]]), png);
+  assert.deepEqual(Buffer.from(multiFiles[orderedPaths[2]]), png);
+  await source.fill("");
+  await paste(source, "ABC", 'A<img src="cid:a.png">B<img src="cid:a.png">C', [
+    first,
+    first,
+  ]);
+  assert.equal(
+    (await source.inputValue()).replace(marker, "@"),
+    "ABC\n\n@\n\n@\n\n",
+  );
+  // An extra number, an external image, or an unrelated name is ambiguous.
+  for (const src of [
+    "https://example.invalid/clip.png",
+    "file:///bad/other.png",
+    "cid:other.png",
+    "file:///clip.png",
+  ]) {
+    await source.fill("");
+    await paste(
+      source,
+      "A 123 B",
+      "<b>A " +
+        (src.endsWith("///clip.png") ? "456" : "123") +
+        '</b><img src="' +
+        src +
+        '"> B',
+      true,
+    );
+    assert.match(await source.inputValue(), /^A 123 B\n\n!\[\]\(assets\//);
+  }
+  await source.fill("");
+  await paste(
+    source,
+    "Before After",
+    '<p>Before</p><img src="data:image/png;base64,ZmFrZQ=="><p>After</p>',
+  );
+  assert.equal(await source.inputValue(), "Before After");
+  await source.fill("");
+  await paste(
+    source,
+    "",
+    '<strong>One</strong><img src="' + pixels + '"><em>Two</em>',
+  );
+  assert.match(
+    await source.inputValue(),
+    /^\*\*One\*\*!\[\]\(assets\/paste-[a-f0-9]{12}\.png\)\*Two\*$/,
+  );
   const original =
     "# Title\n\n1. [ ] Same\n   - [ ] Same\n   - [x] Same\n2. [ ] Same\n\n| Col A | Col B |\n| :--- | ---: |\n| abc | foo \\| bar |\n| **X** | `a\\|b` |\n||B|\n|A||\n\n# End";
   // GFM hides the last cell of a ragged row. Structural operations must

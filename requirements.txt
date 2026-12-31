@@ -8,3 +8,4 @@ httpx
 Pillow
 defusedxml
 langdetect==1.0.9
+numpy

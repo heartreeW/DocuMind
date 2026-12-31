@@ -20,7 +20,13 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc < 2) return 1;
         VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
-        request.automaticallyDetectsLanguage = YES;
+        // Short cropped cells may lose kana present in neighboring headers.
+        if (argc == 4 && [@(argv[3]) isEqualToString:@"ja-JP"]) {
+            request.recognitionLanguages = @[@"ja-JP", @"en-US"];
+            request.automaticallyDetectsLanguage = NO;
+        } else {
+            request.automaticallyDetectsLanguage = YES;
+        }
         NSURL *url = [NSURL fileURLWithPath:@(argv[1])];
         VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithURL:url options:@{}];
         if (![handler performRequests:@[request] error:nil]) return 1;

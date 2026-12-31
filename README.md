@@ -86,7 +86,9 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.3** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.4** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+
+For a scanned page or screenshot, try **Auto** with structure enabled. On a clearly ruled table, open **Quality report → Check table** to compare the table with its original image. Check blank cells, prices and merged headers. In notes, pasting mixed text and images can preserve their positions when the clipboard includes a matching local attachment or embedded image. If the order is ambiguous, attachments follow the text. DocuMind does not fetch remote images.
 
 Local full-page PDF scans can exceed 100 images, up to 300 images total with at most 100 embedded images. Above 100 images, rendered scan pages must fit in 256 MiB. The 30 MB file limit, six-minute timeout and 100-image limit for external recognition still apply.
 

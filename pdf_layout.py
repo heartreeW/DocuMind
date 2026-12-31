@@ -333,6 +333,127 @@ def numeric_row_order(band):
     return [item for _, row in rows for item in row]
 
 
+def card_text(frames, badges, blocks, tables):
+    """Require a complete strip of centered labels inside separate frames."""
+    strip = pdf.Rect()
+    for frame in frames:
+        strip |= frame
+    groups = [[] for _ in frames]
+    indices = []
+    for i, block in enumerate(blocks):
+        box = pdf.Rect(block["bbox"])
+        if not strip.intersects(box):
+            continue
+        if block["type"] or i in tables or box not in strip:
+            return None
+        indices.append(i)
+        # Some PDF producers emit one block per horizontal band, others
+        # emit a separate block for every icon, heading and caption.
+        for line in block["lines"]:
+            rect = pdf.Rect(line["bbox"])
+            column = next((j for j, frame in enumerate(frames) if rect in frame), None)
+            if column is None or line.get("dir") != (1, 0):
+                return None
+            frame = frames[column]
+            text = "".join(s["text"] for s in line["spans"]).strip()
+            if (
+                abs(rect.x0 + rect.x1 - frame.x0 - frame.x1) > frame.width * 0.14
+                or not 0 < len(text) <= 60
+                or any(unicodedata.bidirectional(c) in ("R", "AL") for c in text)
+            ):
+                return None
+            groups[column].append((rect, line, text))
+    if not indices or indices[-1] - indices[0] + 1 != len(indices):
+        return None
+    cards = []
+    for frame, group in zip(frames, groups, strict=True):
+        group.sort(key=lambda item: item[0].y0)
+        if not 3 <= len(group) <= 6 or any(
+            a[0].y1 > b[0].y0 for a, b in pairwise(group)
+        ):
+            return None
+        icon, title, caption = group[:3]
+        # A filled badge containing the first short label distinguishes
+        # cards from chart bars, data cells and parallel body text.
+        if (
+            len(icon[2]) > 4
+            or not any(
+                icon[0] in badge and badge in frame and badge.y1 < title[0].y0
+                for badge in badges
+            )
+            or not any(c.isalpha() for c in title[2])
+            or not any(c.isalpha() for c in caption[2])
+        ):
+            return None
+        bounds = pdf.Rect()
+        for rect, _, _ in group:
+            bounds |= rect
+        cards.append(
+            {
+                "type": 0,
+                "bbox": tuple(bounds),
+                "lines": [line for _, line, _ in group],
+            }
+        )
+    return indices, cards
+
+
+def card_rows(page, drawings, blocks, tables):
+    """Find rows of equal-sized filled panels with regular nonzero gaps."""
+    frames, badges = [], []
+    for drawing in drawings:
+        if "f" not in drawing["type"]:
+            continue
+        rect = pdf.Rect(drawing["rect"])
+        items = drawing.get("items", ())
+        if len(items) == 4 and all(op[0] == "c" for op in items):
+            if abs(rect.width - rect.height) <= 1:
+                badges.append(rect)
+        elif (
+            page.rect.width * 0.09 <= rect.width <= page.rect.width * 0.34
+            and 32 <= rect.height <= page.rect.height * 0.3
+            and len(items) in (1, 8)
+            and "".join(op[0] for op in items) in ("re", "lc" * 4, "cl" * 4)
+        ):
+            frames.append(rect)
+    if len(frames) < 3 or len(badges) < 3:
+        return
+    bands = []
+    for rect in sorted(frames, key=lambda r: r.y0):
+        if not bands or rect.y0 - bands[-1][0].y0 > 2:
+            bands.append([])
+        bands[-1].append(rect)
+    for band in bands:
+        if not 3 <= len(band) <= 6:
+            continue
+        band.sort(key=lambda r: r.x0)
+        first = band[0]
+        gaps = [b.x0 - a.x1 for a, b in pairwise(band)]
+        if (
+            min(gaps) < 3
+            or max(gaps) > first.width * 0.35
+            or max(gaps) - min(gaps) > 3
+            or band[-1].x1 - first.x0 < page.rect.width * 0.5
+            or any(
+                abs(r.y1 - first.y1) > 2 or abs(r.width - first.width) > 3 for r in band
+            )
+        ):
+            continue
+        group = card_text(band, badges, blocks, tables)
+        if not group:
+            continue
+        # A connector crossing a gap could encode a different reading
+        # direction. Leave flowcharts and shared grid lines in native order.
+        gutters = [pdf.Rect(a.x1 + 1, a.y0, b.x0 - 1, a.y1) for a, b in pairwise(band)]
+        strokes = (
+            pdf.Rect(d["rect"]) + (-0.5, -0.5, 0.5, 0.5)
+            for d in drawings
+            if "s" in d["type"]
+        )
+        if not any(stroke.intersects(g) for stroke in strokes for g in gutters):
+            yield group
+
+
 def layout_order(page, blocks, drawings, tables):
     """Apply column ordering to independent prose bands, retaining grid indexes."""
     original = list(enumerate(blocks))
@@ -356,6 +477,11 @@ def layout_order(page, blocks, drawings, tables):
         obstacles.append(rect + (-1, -1, 1, 1))
     result, band = [], []
     anchor = None
+    cards = {
+        indices[0]: (indices[-1], group)
+        for indices, group in card_rows(page, drawings, blocks, tables)
+    }
+    consumed = -1
 
     def flush():
         nonlocal anchor
@@ -373,6 +499,15 @@ def layout_order(page, blocks, drawings, tables):
         band.clear()
 
     for index, block in original:
+        if index <= consumed:
+            continue
+        if index in cards:
+            flush()
+            consumed, group = cards[index]
+            result.extend((None, card) for card in group)
+            if not anchor:
+                anchor = block_text(group[0])[:80]
+            continue
         if band and any(band[-1][1]["bbox"][3] <= y <= block["bbox"][1] for y in rules):
             flush()
         if (

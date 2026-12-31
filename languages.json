@@ -1781,6 +1781,24 @@
     "Prüfstellen",
     "辨識疑點"
   ],
+  "checkScanTable": [
+    "核对表格 · {r} 行 × {c} 列",
+    "Check table · {r} rows × {c} columns",
+    "表を確認 · {r} 行 × {c} 列",
+    "Vérifier le tableau · {r} lignes × {c} colonnes",
+    "Verifica tabella · {r} righe × {c} colonne",
+    "Tabelle prüfen · {r} Zeilen × {c} Spalten",
+    "核對表格 · {r} 列 × {c} 欄"
+  ],
+  "originalOCR": [
+    "查看首次识别的文字",
+    "Show initial OCR text",
+    "初回の認識結果を表示",
+    "Voir le texte OCR initial",
+    "Mostra il testo OCR iniziale",
+    "Ersten OCR-Text anzeigen",
+    "檢視首次辨識的文字"
+  ],
   "gridFallback": [
     "表格解析不完整，请对照原文",
     "Table extraction incomplete. Check the source.",

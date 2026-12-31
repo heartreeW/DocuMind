@@ -13,7 +13,7 @@ import {
 } from "./pictures";
 import { DraftShelf, useDraft, type Note } from "./drafts";
 export type { Note } from "./drafts";
-import { readClip } from "./clipboard";
+import { readClip, placeImages } from "./clipboard";
 import {
   lazy,
   Suspense,
@@ -130,26 +130,25 @@ export function QuickStart({
           e.target.closest("textarea,input,select,[contenteditable=true]"))
       )
         return;
-      const { text, formatted } = readClip(data);
-      if (!data.files.length && !text) return;
+      const clip = readClip(data);
+      const { text, formatted, files } = clip;
+      if (!files.length && !text) return;
       e.preventDefault();
-      if (!data.files.length) return textNote(text, "", formatted);
-      const files = Array.from(data.files);
+      if (!files.length) return textNote(text, "", formatted);
       // A screenshot alone still starts recognition. Mixed clipboard content
       // opens as a note so that neither the text nor the local image is lost.
       if (!text.trim() || files.some((f) => !f.type.startsWith("image/")))
-        return choose(data.files);
+        return data.files.length ? choose(data.files) : convert(files);
       if (new Blob([text]).size > maxText || text.includes("\0"))
         return fail("textLimit");
       try {
         const { all, links } = attach(files);
         const tail = "\n\n" + links.join("\n\n");
-        open({
-          name: "",
+        const content = placeImages(clip, links) ?? {
           text: text + tail,
           formatted: formatted && formatted + tail,
-          pictures: all,
-        });
+        };
+        open({ name: "", ...content, pictures: all });
       } catch (e) {
         fail(e instanceof Error ? e.message : "pictureLimit");
       }
@@ -658,6 +657,7 @@ export function Writer({
       return;
     }
     const { links, all } = media;
+    const placed = clip && placeImages(clip, links);
     const {
       selectionStart: start,
       selectionEnd: end,
@@ -674,18 +674,27 @@ export function Writer({
       !!after &&
       !after.startsWith("\n");
     const prefix =
-      (!el || links.length) && !inline && before && !before.endsWith("\n")
+      (!el || (links.length && !placed)) &&
+      !inline &&
+      before &&
+      !before.endsWith("\n")
         ? "\n\n"
         : "";
-    const tail = links.length
-      ? (clip?.text ? "\n\n" : "") +
-        links.join(inline ? " " : "\n\n") +
-        (inline ? "" : "\n\n")
-      : "";
+    const tail =
+      links.length && !placed
+        ? (clip?.text ? "\n\n" : "") +
+          links.join(inline ? " " : "\n\n") +
+          (inline ? "" : "\n\n")
+        : "";
     const insert = (text: string) => before + prefix + text + tail + after;
-    const result = insert(clip?.text || "");
-    if (clip?.formatted)
-      setPaste({ name: "", text: result, formatted: insert(clip.formatted) });
+    const content = placed ?? clip;
+    const result = insert(content?.text || "");
+    if (content?.formatted)
+      setPaste({
+        name: "",
+        text: result,
+        formatted: insert(content.formatted),
+      });
     fail("");
     if (links.length) store(all);
     change(result, undefined, all);
@@ -889,8 +898,8 @@ export function Writer({
                 }
               }}
               onPaste={(e) => {
-                const files = Array.from(e.clipboardData.files);
                 const clip = readClip(e.clipboardData);
+                const { files } = clip;
                 if (!files.length && !clip.text) return;
                 e.preventDefault();
                 insertContent(files, clip);
@@ -952,8 +961,8 @@ export function Writer({
             onPaste={(e) => {
               const target = e.target as HTMLElement;
               if (!visual || target instanceof HTMLTextAreaElement) return;
-              const files = Array.from(e.clipboardData.files);
               const clip = readClip(e.clipboardData);
+              const { files } = clip;
               if (!files.length) {
                 if (
                   !clip.text ||

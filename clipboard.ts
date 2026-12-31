@@ -1,13 +1,19 @@
 // Read a clipboard fragment in an inert template. Never attach it to the page,
 // fetch linked resources, or copy arbitrary attributes into the Markdown.
-export function clipboardMarkdown(
-  html: string,
-  fallback = false,
-): string | undefined {
+function fragment(html: string) {
   if (!html || html.length > 1_000_000) return;
   const template = document.createElement("template");
   template.innerHTML = html;
-  const root = template.content;
+  return template.content;
+}
+
+type Layout = { segments: string[]; images: string[]; marker: string };
+
+function markdown(
+  root: DocumentFragment,
+  fallback: boolean,
+  layout?: Layout,
+): string | undefined {
   if (
     !fallback &&
     (root.querySelector("table") ||
@@ -16,17 +22,22 @@ export function clipboardMarkdown(
       ))
   )
     return;
+  const allowLinks = !layout && !root.querySelector("img");
   const escape = (s: string) => s.replace(/[\\`*_[\]<>]/g, "\\$&");
   const block = (s: string) => "\n\n" + s.trim() + "\n\n";
   function render(n: Node): string {
-    if (n.nodeType === Node.TEXT_NODE)
+    if (n.nodeType === Node.TEXT_NODE) {
+      if (layout) layout.segments[layout.images.length] += n.textContent || "";
       return escape((n.textContent || "").replace(/\s+/g, " "));
+    }
     if (n.nodeType !== Node.ELEMENT_NODE) return "";
     const el = n as HTMLElement;
     const tag = el.localName;
     if (
       el.hasAttribute("hidden") ||
       el.getAttribute("aria-hidden") === "true" ||
+      el.style?.display === "none" ||
+      el.style?.visibility === "hidden" ||
       [
         "style",
         "script",
@@ -53,10 +64,16 @@ export function clipboardMarkdown(
       );
     }
     if (tag === "br") return "  \n";
-    if (tag === "img") return escape(el.getAttribute("alt") || "");
+    if (tag === "img") {
+      if (!layout) return escape(el.getAttribute("alt") || "");
+      layout.images.push(el.getAttribute("src") || "");
+      layout.segments.push("");
+      return layout.marker;
+    }
     if (tag === "hr") return block("---");
     if (tag === "pre" || tag === "code") {
       const s = el.textContent || "";
+      if (layout) layout.segments[layout.images.length] += s;
       const fence = "`".repeat(
         Math.max(
           tag === "code" ? 1 : 3,
@@ -109,7 +126,7 @@ export function clipboardMarkdown(
             : "*";
       return s.replace(v, () => mark + v + mark);
     }
-    if (tag === "a") {
+    if (tag === "a" && allowLinks) {
       try {
         const dest = new URL(el.getAttribute("href") || "");
         if (
@@ -138,14 +155,156 @@ export function clipboardMarkdown(
   }
 }
 
-// Some applications provide HTML alone. In that case, use the same inert
-// parser for ordinary paragraphs and tab-separated table cells too.
-export function readClip(data: DataTransfer) {
+export function clipboardMarkdown(html: string, fallback = false) {
+  const root = fragment(html);
+  return root && markdown(root, fallback);
+}
+
+// Decode only small, explicitly typed raster data, inside the existing HTML
+// fragment size limit. Never resolve src against the app URL or fetch it.
+function embedded(src: string) {
+  const data =
+    /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(src);
+  if (!data) return;
+  const type = data[1].toLowerCase();
+  let raw: string;
+  try {
+    raw = atob(data[2]);
+  } catch {
+    return;
+  }
+  if (
+    type === "png"
+      ? !raw.startsWith("\x89PNG\r\n\x1a\n\0\0\0\rIHDR") ||
+        !raw.endsWith("IEND\xaeB\x60\x82")
+      : type === "jpeg"
+        ? !raw.startsWith("\xff\xd8\xff") || !raw.endsWith("\xff\xd9")
+        : !raw.startsWith("RIFF") || !/^WEBPVP8[ XL]/.test(raw.slice(8, 16))
+  )
+    return;
+  return new File(
+    [Uint8Array.from(raw, (c) => c.charCodeAt(0))],
+    "paste." + type,
+    { type: "image/" + type },
+  );
+}
+
+function matchFiles(images: string[], files: File[]) {
+  const byName = new Map(files.map((file) => [file.name, file]));
+  if (byName.size !== files.length) return;
+  const ordered: File[] = [];
+  for (const src of images) {
+    if (/^data:/i.test(src)) {
+      const file = embedded(src);
+      if (!file) return;
+      ordered.push(file);
+      continue;
+    }
+    // Only match exact, unique basenames. A web image can share a local
+    // filename, and browser order alone is not evidence of correspondence.
+    if (!/^(?:file:\/\/\/|cid:|(?:\.\/)?[^\\/:?#]+$)/i.test(src)) return;
+    let name: string;
+    try {
+      name = decodeURIComponent(src.replace(/^cid:/i, "").split("/").at(-1)!);
+    } catch {
+      return;
+    }
+    const file = byName.get(name);
+    if (!file) return;
+    byName.delete(name);
+    ordered.push(file);
+  }
+  // A clipboard may duplicate an embedded image as an anonymous attachment.
+  // Avoid dropping, reordering or adding duplicates when we cannot tell.
+  if (!byName.size) return ordered;
+}
+
+// Match every non-whitespace character, in sequence. HTML supplies only
+// offsets: all original spacing, numbers, punctuation and casing come from
+// text/plain. A mismatch (e.g. a generated list marker) invalidates the map.
+function align(plain: string, segments: string[]) {
+  const parts: string[] = [];
+  let start = 0,
+    at = 0;
+  for (const segment of segments) {
+    for (let i = 0; i < segment.length; i++) {
+      if (/\s/.test(segment[i])) continue;
+      while (at < plain.length && /\s/.test(plain[at])) at++;
+      if (plain[at] !== segment[i]) return;
+      at++;
+    }
+    if (
+      at &&
+      (plain[at] === "\n" ||
+        (/\s$/.test(segment) && /\s/.test(plain[at] || "")))
+    )
+      at++;
+    parts.push(plain.slice(start, at));
+    start = at;
+  }
+  if (plain.slice(at).trim()) return;
+  parts[parts.length - 1] += plain.slice(at);
+  return parts;
+}
+
+type Clip = {
+  files: File[];
+  text: string;
+  formatted?: string;
+  parts?: string[];
+  styledParts?: string[];
+};
+
+export function readClip(data: DataTransfer): Clip {
+  const files = Array.from(data.files);
   const plain = data.getData("text/plain").replace(/\r\n?/g, "\n");
-  const html = data.getData("text/html");
-  const formatted = clipboardMarkdown(html, !plain);
+  const root = fragment(data.getData("text/html"));
+  if (!root) return { files, text: plain };
+  if (
+    root.querySelector("img") &&
+    !root.querySelector("table, picture, img[srcset]")
+  ) {
+    const layout: Layout = {
+      images: [],
+      segments: [""],
+      marker: crypto.randomUUID(),
+    };
+    const styledParts = markdown(root, true, layout)?.split(layout.marker);
+    if (
+      styledParts &&
+      layout.images.length &&
+      styledParts.length === layout.images.length + 1
+    ) {
+      const ordered = matchFiles(layout.images, files);
+      if (ordered) {
+        const parts = plain ? align(plain, layout.segments) : styledParts;
+        if (parts)
+          return {
+            files: ordered,
+            text: plain || parts.join(""),
+            parts,
+            styledParts,
+          };
+        // The text differed, so keep its exact bytes and append verified data
+        // images after it. Attached files retain their original paste order.
+        if (!files.length) return { files: ordered, text: plain };
+      }
+    }
+  }
+  const formatted = markdown(root, !plain);
   return {
+    files,
     text: plain || formatted || "",
     formatted: plain ? formatted : undefined,
+  };
+}
+
+export function placeImages(clip: Clip, links: string[]) {
+  if (!clip.parts || clip.parts.length !== links.length + 1) return;
+  const combine = (parts: string[]) =>
+    parts.map((part, i) => part + (links[i] || "")).join("");
+  return {
+    text: combine(clip.parts),
+    formatted: clip.styledParts && combine(clip.styledParts),
   };
 }

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 from convert import ImageBudget, convert
 from inspection import inspect_file
-from pdf_layout import page_grids
+from pdf_layout import block_text, layout_order, page_grids
 
 HEADER = ("Code", "Item", "Amount")
 A = ("01", "Alpha", "1,200")
@@ -40,6 +40,22 @@ def borderless(page, rows, top):
             if value:
                 x = (52, 186, 466 - pdf.get_text_length(value, fontsize=10))[col]
                 page.insert_text((x, top + 24 * i), value, fontsize=10)
+
+
+def cards(page, *, missing_badge=False, amounts=False):
+    for j in range(4):
+        x = 98 + j * 130
+        page.draw_rect((x - 60, 100, x + 60, 180), radius=0.08, fill=(0.9, 0.9, 0.9))
+        if not missing_badge or j:
+            page.draw_circle((x, 117), 12, fill=(0.2, 0.4, 0.6))
+        for y, text in (
+            (120, chr(ord("A") + j)),
+            (143, f"Task {j}"),
+            (165, str(700 + j) if amounts else f"Explanation {j}"),
+        ):
+            page.insert_text(
+                (x - pdf.get_text_length(text, fontsize=10) / 2, y), text, fontsize=10
+            )
 
 
 def nested(page, top, name="Revenue", blank=False):
@@ -208,6 +224,65 @@ class LayoutTests(unittest.TestCase):
             page.insert_text((x, y), text, fontsize=10)
         md = " ".join(self.convert().split())
         self.assertIn("12 Caption Note Body 13 End", md)
+
+    def test_group_card_labels_without_changing_following_table(self):
+        page = self.page()
+        page.insert_text((40, 70), "Overview")
+        cards(page)
+        page.insert_text((40, 210), "Comparison")
+        grid(page, [HEADER, A, B], 240)
+        md = self.convert()
+        expected = "\n\n".join(
+            f"{name}\nTask {i}\nExplanation {i}" for i, name in enumerate("ABCD")
+        )
+        self.assertIn("Overview\n\n" + expected + "\n\nComparison", md)
+        self.assertEqual(md.count("Task"), 4)
+        self.assertEqual(self.events, ["pdfColumns", "pdfTable"])
+        self.assertIn(self.report["pdfDetails"][0]["anchor"], md)
+        self.assertIn(
+            "| Code | Item | Amount |\n|---|---|---|\n| 01 | Alpha | 1,200 |", md
+        )
+        self.assertEqual(self.inventory["tables"], 1)
+        self.ocr.assert_not_called()
+
+    def test_card_row_blocks_preserve_all_native_lines_once(self):
+        page = self.page()
+        cards(page)
+        lines = [
+            line
+            for b in page.get_text("dict", sort=True)["blocks"]
+            for line in b["lines"]
+        ]
+        blocks = []
+        for row in range(3):
+            band = lines[row * 4 : row * 4 + 4]
+            bounds = pdf.Rect(band[0]["bbox"]) | pdf.Rect(band[-1]["bbox"])
+            blocks.append({"type": 0, "bbox": tuple(bounds), "lines": band})
+        ordered, _ = layout_order(page, blocks, page.get_drawings(), {})
+        self.assertEqual(len(ordered), 4)
+        self.assertEqual(block_text(ordered[1][1]), "B\nTask 1\nExplanation 1")
+        self.assertCountEqual(
+            [id(l) for _, b in ordered for l in b["lines"]], [id(l) for l in lines]
+        )
+
+    def test_ambiguous_panels_keep_native_order(self):
+        for case in ("missing", "amounts", "connector", "obscured", "outside", "table"):
+            with self.subTest(case=case):
+                page = self.page()
+                cards(page, missing_badge=case == "missing", amounts=case == "amounts")
+                if case == "connector":
+                    page.draw_line((158, 141), (168, 141))
+                if case == "outside":
+                    page.insert_text((146, 155), "outside frame")
+                blocks = page.get_text("dict", sort=True)["blocks"]
+                if case == "obscured":
+                    blocks.insert(3, {"type": 1, "bbox": (80, 130, 110, 150)})
+                tables = {5} if case == "table" else set()
+                ordered, anchor = layout_order(
+                    page, blocks, page.get_drawings(), tables
+                )
+                self.assertIsNone(anchor)
+                self.assertEqual(ordered, list(enumerate(blocks)))
 
     def test_header_on_previous_page(self):
         grid(self.page(), [HEADER], 710)

@@ -353,6 +353,75 @@ def convert(path, out, cfg):
         except Exception:  # noqa: BLE001 - platform OCR engines raise native exceptions
             return None
 
+    # Bound additional local recognition across all tables of this file.
+    cell_budget = 48
+
+    def read_table(im, boxes):
+        from scan_tables import ruled_table
+
+        # A lone kanji can be ambiguous. A header containing kana gives
+        # short cells language context, independent of the UI language.
+        kana = re.compile(r"[ぁ-ゖァ-ヺ]")
+        japanese = sys.platform == "darwin" and any(
+            kana.search(b["text"]) for b in boxes
+        )
+
+        def read_cell(bounds):
+            nonlocal cell_budget, japanese
+            if not cell_budget:
+                return None
+            tmp = path.parent / "ocr-cell.png"
+            cell = im.crop(bounds)
+            if japanese:
+                cell = ImageOps.expand(cell, border=12, fill=cell.getpixel((2, 2)))
+
+            def read_local(options, name, *, layout):
+                if japanese:
+                    options["cellLanguage"] = "ja-JP"
+                return recognize(options, name, layout=layout)
+
+            try:
+                for attempt in range(2):
+                    if not cell_budget:
+                        break
+                    cell_budget -= 1
+                    cell.save(tmp)
+                    result, _ = checkpointed_ocr(
+                        ocr_cache / str(i) if resume else None, tmp, [], read_local
+                    )
+                    if result and result.strip():
+                        if sys.platform == "darwin" and kana.search(result):
+                            japanese = True
+                        return result
+                    if attempt or max(cell.size) > 480:
+                        break
+                    cell = cell.resize(
+                        (2 * cell.width, 2 * cell.height), Image.Resampling.LANCZOS
+                    )
+                return None
+            finally:
+                tmp.unlink(missing_ok=True)
+
+        def read_band(start, end):
+            nonlocal cell_budget
+            if not cell_budget:
+                return []
+            cell_budget -= 1
+            tmp = path.parent / "ocr-band.png"
+            area = []
+            try:
+                im.crop((0, start, im.width, end)).save(tmp)
+                checkpointed_ocr(
+                    ocr_cache / str(i) if resume else None, tmp, area, recognize
+                )
+            except Exception:  # noqa: BLE001 - retain first read and verified grid on optional OCR failure
+                return []
+            finally:
+                tmp.unlink(missing_ok=True)
+            return area
+
+        return ruled_table(im, boxes, read_cell, read_band)
+
     def analyze(im, src, ref, original=""):
         entry = {"source": src, "path": ref, "status": "needs_review"}
         report["analysis"].append(entry)
@@ -531,20 +600,42 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                 except Exception:  # noqa: BLE001 - retain local OCR on any provider failure
                     warnings.append(src + " · " + t("转写不符"))
             if text:
+                table = None
+                if (
+                    structure
+                    and layout
+                    and cfg["provider"] == "local"
+                    and mode != "faithful"
+                    and not layer
+                    and not header
+                ):
+                    try:
+                        table = read_table(im, layout)
+                    except Exception:  # noqa: BLE001 - a failed optional cell read must not discard whole-page OCR
+                        warnings.append(src + " · " + t("gridFallback"))
+                    if table:
+                        item.update(
+                            layout="table", table=table.details(), originalReading=text
+                        )
+                        text = table.text()
+                        if inventory is not None:
+                            inventory["tables"] = inventory.get("tables", 0) + 1
                 item.update(
                     text=text,
                     status="needs_review",
                     checks=review_fragments(
-                        text, layout if text == local_text else None
+                        text, layout if text == local_text or table else None
                     ),
                 )
                 labels.sample(text)
                 flow = (
                     simple_flow(layout, im)
-                    if structure and text == local_text
+                    if structure and not table and text == local_text
                     else None
                 )
-                if flow:
+                if table:
+                    text = table.markdown()
+                elif flow:
                     title, text = flow
                     item["layout"] = "flow"
                     if title and include_images and labels.choice == "auto":

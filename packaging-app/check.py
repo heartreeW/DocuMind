@@ -255,6 +255,19 @@ try:
         finally:
             c.delete(url).raise_for_status()
         print("Hidden OCR layer and grouped table with blank cells passed.")
+        # Geometry and text preservation must pass on both native engines.
+        # Report OCR character differences separately from shifted cells.
+        subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve().parents[1] / "check_scan_tables.py"),
+                "--port",
+                str(port),
+                "--layout-only",
+            ],
+            check=True,
+            timeout=480,
+        )
         # Record strict matches independently of whether conversion succeeded.
         check_review(c)
         exact = check_english(c)

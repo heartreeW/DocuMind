@@ -586,10 +586,10 @@ def recognize(cfg, path, prompt=None, *, layout=None):
             if layout is not None:
                 layout.extend(boxes)
             return reading_order(boxes)
-        raw = subprocess.check_output(
-            [Path(__file__).with_name("vision").absolute(), path, "--layout"],
-            timeout=45,
-        )
+        command = [Path(__file__).with_name("vision").absolute(), path, "--layout"]
+        if cfg.get("cellLanguage") == "ja-JP":
+            command.append("ja-JP")
+        raw = subprocess.check_output(command, timeout=45)
         try:
             boxes = json.loads(raw)
             if len(boxes) == 1 and "verbatim" in boxes[0]:

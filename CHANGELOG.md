@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-dev.4 · build 23
+
+- Restore a clearly ruled table from local OCR on screenshots or scans. Check the original crop from the quality report. Preserve the first reading and reject ambiguous placements or conflicting number groups.
+- Keep a label, heading and caption together on supported horizontal PDF cards. On scans with a verified table, recover missing labels above it only when two local crops agree.
+- Keep matched clipboard images between surrounding paragraphs in the editor. Ambiguous file attachments still follow the text. Remote images stay offline.
+
+扫描表格支持从质量报告对照原图。改进了并排卡片的阅读顺序，混合粘贴可按文字位置放入匹配的本地图片。图片识别仍可能出错，金额和编号请核对原件。
+
 ## v0.6.0-dev.3 · build 22
 
 - Opt in per local PDF to recover progress after restarting the service. The source and OCR data stay unencrypted on the device. Recovery copies are deleted on completion or removal, or collected at startup or in History after seven days. Preview downloads finish before job cleanup.

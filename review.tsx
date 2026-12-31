@@ -43,6 +43,15 @@ type ImageRecord = {
   engine?: string;
   text?: string;
   checks?: Finding[];
+  originalReading?: string;
+  table?: {
+    header: string;
+    region: Region;
+    rows: number;
+    columns: number;
+    reread: number;
+    recovered: number;
+  };
 };
 type Conflict = {
   pdfLayer?: boolean;
@@ -347,6 +356,26 @@ export default function Review({
         edit.current.selectionEnd,
       );
   }
+  function compareTable(im: ImageRecord) {
+    if (!im.table) return;
+    const { header, region } = im.table;
+    // Repeated headings can safely be resolved inside one uniquely identified page.
+    let pos = findAnchor(md, header, undefined, true);
+    if (im.page && anchors.length) {
+      const start = pagePosition(im.page);
+      const next = anchors.find((a) => a.page > im.page!);
+      const end = next ? pagePosition(next.page) : md.length;
+      const local =
+        start >= 0 && end > start
+          ? findAnchor(md.slice(start, end), header, undefined, true)
+          : -1;
+      pos = local >= 0 ? start + local : -1;
+    }
+    locate(im.path, "", pos, pos >= 0 ? header.length : 0, region);
+    setAnchorMiss(pos < 0);
+    if (pos < 0)
+      requestAnimationFrame(() => edit.current?.setSelectionRange(0, 0));
+  }
   const editor = tab === "源码" || tab === "对照原文";
   const checkCount = images.reduce(
     (sum, im) => sum + (im.checks?.length ?? 0),
@@ -625,9 +654,20 @@ export default function Review({
             ) : selected ? (
               <>
                 {!pdfPin && (
-                  <button className="small" onClick={() => pinImage("")}>
-                    {t("all")}
-                  </button>
+                  <div className="row">
+                    {crop && (
+                      <button
+                        className="small"
+                        onClick={() => setCrop(undefined)}
+                      >
+                        {t("pageFull")}
+                      </button>
+                    )}
+                    <button className="small" onClick={() => showPage(0)}>
+                      {t("all")}
+                    </button>
+                    {anchorMiss && <small role="status">{t("pageMiss")}</small>}
+                  </div>
                 )}
                 <a target="_blank" rel="noreferrer" href={url + selected.path}>
                   {crop ? (
@@ -851,6 +891,26 @@ export default function Review({
                         </span>
                         <ArrowUpRight />
                       </button>
+                      {im.table && (
+                        <>
+                          <button
+                            className="file scanTable"
+                            onClick={() => compareTable(im)}
+                          >
+                            {t("checkScanTable")
+                              .replace("{r}", String(im.table.rows))
+                              .replace("{c}", String(im.table.columns))}
+                            <ArrowUpRight />
+                          </button>
+                          {(im.table.reread > 0 || im.table.recovered > 0) &&
+                            im.originalReading && (
+                              <details>
+                                <summary>{t("originalOCR")}</summary>
+                                <pre>{im.originalReading}</pre>
+                              </details>
+                            )}
+                        </>
+                      )}
                       {im.checks?.map(({ text, reason, offsets }) => (
                         <button
                           key={text}
