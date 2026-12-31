@@ -893,12 +893,15 @@ def ruled_grids(tables, blocks):
         yield rows, indices, rect, cells
 
 
-def numeric_gap(heading, body, pattern):
-    """Locate one omitted numeric cell by geometry, without shifting its neighbours."""
+def numeric_gaps(heading, body, pattern):
+    """Fill only omitted numeric cells, matching every printed cell by position."""
     # Require every printed cell to identify its own heading. Check the same
     # alignment across the whole column later, including both complete rows.
-    occupied = []
-    for _, box, _ in body:
+    cells = [(None, None, "")] * len(heading)
+    missing = set(range(len(heading)))
+    last = -1
+    for cell in body:
+        box = cell[1]
         matches = [
             j
             for j, (_, label, _) in enumerate(heading)
@@ -909,15 +912,54 @@ def numeric_gap(heading, body, pattern):
             )
             <= 3
         ]
-        if len(matches) != 1:
+        if len(matches) != 1 or matches[0] <= last:
             return None
-        occupied.append(matches[0])
-    if occupied != sorted(set(occupied)):
+        last = matches[0]
+        cells[last] = cell
+        missing.remove(last)
+    if 0 in missing or not missing <= pattern:
         return None
-    missing = next(j for j in range(len(heading)) if j not in occupied)
-    if missing and missing in pattern:
-        return missing
-    return None
+    return cells, missing
+
+
+def grouped_labels(upper, heading):
+    """Recognize centered parent headings over identical repeated metrics."""
+    # Only accept a single stub and equal groups of at least two metrics.
+    # A duplicate heading or an amount alone cannot establish a parent.
+    if len(upper) < 2 or (len(heading) - 1) % len(upper):
+        return None
+    width = (len(heading) - 1) // len(upper)
+    if width < 2:
+        return None
+    metrics = [v for _, _, v in heading[1 : 1 + width]]
+    if (
+        len(set(metrics)) != width
+        or heading[0][2] in metrics
+        or not all(safe_label(v) for v in metrics)
+    ):
+        return None
+    result = [heading[0][2]]
+    for i, (_, box, parent) in enumerate(upper):
+        left = 1 + i * width
+        group = heading[left : left + width]
+        if (
+            not safe_label(parent)
+            or not any(c.isalpha() for c in parent)
+            or re.search(r"\d", re.sub(r"(?<!\d)(?:19|20)\d{2}(?!\d)", "", parent))
+            or [v for _, _, v in group] != metrics
+        ):
+            return None
+        # Each parent must fit above its own group and share its midpoint.
+        first, last = group[0][1], group[-1][1]
+        middle = (first.x0 + first.x1 + last.x0 + last.x1) / 4
+        if (
+            abs((box.x0 + box.x1) / 2 - middle) > 3
+            or box.x0 < first.x0
+            or box.x1 > last.x1
+        ):
+            return None
+        result.extend(f"{parent} / {v}" for v in metrics)
+    return result if len(set(result)) == len(result) else None
 
 
 def borderless_grids(blocks, excluded):
@@ -958,31 +1000,55 @@ def borderless_grids(blocks, excluded):
         if (
             numbers
             or not 3 <= len(values) <= 12
-            or len(set(values)) != len(values)
             or not all(any(c.isalpha() for c in v) and len(v) <= 32 for v in values)
         ):
             continue
         pitch = heading[0][1].height
+        parents = []
+        if len(set(values)) != len(values):
+            if not start:
+                continue
+            above, parents, _, _ = rows[start - 1]
+            if not 0.75 * pitch <= y - above <= 2 * pitch:
+                continue
+            values = grouped_labels(parents, heading)
+            if not values:
+                continue
         records = [values]
         cells = list(heading)
         pattern = None
+        shared = None
         for k in range(start + 1, len(rows)):
             next_y, body, row, numeric = rows[k]
             if not numeric or next_y - y > 3 * pitch:
                 break
-            # Only allow an isolated blank between complete data rows.
-            gap = None
-            if len(body) == len(heading) - 1 and pattern and all(records[-1]):
-                gap = numeric_gap(heading, body, pattern)
-                if gap is not None:
-                    body = [*body[:gap], (None, None, ""), *body[gap:]]
-                    row = [cell[2] for cell in body]
-                    numeric = numeric_columns(row) | {gap}
+            gaps = set()
+            if len(body) < len(heading) and pattern:
+                aligned = numeric_gaps(heading, body, pattern)
+                if not aligned:
+                    records = []
+                    break
+                body, gaps = aligned
+                row = [cell[2] for cell in body]
+                numeric = numeric_columns(row)
+                # A run of incomplete records needs a numeric anchor other
+                # than the stub, present in every row of the run. Alternating
+                # amounts alone may instead be parts of a wrapped record.
+                if (len(gaps) > 1 and not numeric - {0}) or (
+                    shared is not None and not (shared & numeric)
+                ):
+                    records = []
+                    break
+                shared = numeric - {0} if shared is None else shared & numeric
+                numeric |= gaps
+            else:
+                shared = None
             if (
                 len(body) != len(heading)
-                or any(not v for j, v in enumerate(row) if j != gap)
+                or any(not v for j, v in enumerate(row) if j not in gaps)
                 or next_y - y < 0.75 * pitch
                 or (pattern and numeric != pattern)
+                or (parents and not all(j in numeric for j in range(1, len(heading))))
                 or any(
                     v.endswith((".", "!", "?", "。", "！", "？")) or len(v.split()) > 5
                     for j, v in enumerate(row)
@@ -1000,6 +1066,7 @@ def borderless_grids(blocks, excluded):
         # Never consume only part of a paragraph or reinterpret a rejected
         # ruled table. A clear gutter must remain between whole columns.
         used = Counter(i for i, _, _ in cells if i is not None)
+        used.update(i for i, _, _ in parents)
         if any(n != counts[i] for i, n in used.items()):
             continue
         columns = []
@@ -1020,6 +1087,8 @@ def borderless_grids(blocks, excluded):
         ):
             continue
         rect = pdf.Rect()
+        for _, parent, _ in parents:
+            rect |= parent
         for col in columns:
             rect |= col
         if any(rect.intersects(r) for r in excluded):

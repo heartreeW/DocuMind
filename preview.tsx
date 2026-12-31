@@ -11,6 +11,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useDeferredValue,
   useMemo,
   useRef,
@@ -155,6 +156,7 @@ export default function Preview({
   pictures,
   t,
   visual = false,
+  pictureTail,
 }: {
   pictures?: Pictures;
   t?: Translate;
@@ -162,12 +164,23 @@ export default function Preview({
   url?: string;
   change?: (value: string, group?: object) => void;
   visual?: boolean;
+  pictureTail?: number | null;
 }) {
   const delayed = useDeferredValue(text);
   const [snapshot, freeze] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
   const editing = !!(visual && t && change);
   const deferred = editing ? (snapshot ?? text) : delayed;
+  useLayoutEffect(() => {
+    if (!editing || pictureTail == null) return;
+    const block = root.current?.querySelector<HTMLElement>(
+      `[data-picture-tail="${pictureTail}"]`,
+    );
+    if (!block) return;
+    const marker = block.closest(".noteTable") || block;
+    marker.setAttribute("data-picture-anchor", "");
+    return () => marker.removeAttribute("data-picture-anchor");
+  }, [editing, pictureTail, deferred]);
   const rendered = useMemo(
     () => (
       <Markdown

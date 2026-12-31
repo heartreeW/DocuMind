@@ -161,9 +161,83 @@ function plain(node: Node): string {
   }
 }
 
+// Split a short-valued matrix only on the disposable print tree. The first
+// column must identify records even when their values land on different pages.
+// Keep irregular tables and HTML downloads in their original reading order.
+function printColumnGroups(table: HTMLTableElement, width: number) {
+  if (
+    width > 65 ||
+    table.rows.length < 9 ||
+    table.rows.length * width > 100_000 ||
+    table.parentElement?.className !== "documentPage" ||
+    table.querySelector("br, img, a, code, [data-picture], [id]")
+  )
+    return false;
+
+  const rows = Array.from(table.rows, (row) => Array.from(row.cells));
+  const labels = new Set<string>();
+  let numbers = 0;
+  for (const [i, row] of rows.entries()) {
+    if (row.length !== width) return false;
+    if (i === 0) {
+      if (
+        row.some(
+          (cell) => !cell.textContent.trim() || cell.textContent.length > 64,
+        )
+      )
+        return false;
+      continue;
+    }
+    const label = row[0].textContent
+      .trim()
+      .normalize("NFKC")
+      .replace(/\s+/gu, " ")
+      .toLowerCase();
+    if (
+      !/\p{L}/u.test(label) ||
+      label.length > 36 ||
+      labels.has(label) ||
+      /[$€¥￥£%％]/u.test(label) ||
+      /^(?:[a-z]{3}\s*[-+]?\d|[-+]?\d[0-9., ]*\s*[a-z]{3}$)/i.test(label)
+    )
+      return false;
+    labels.add(label);
+    for (const cell of row.slice(1)) {
+      const value = cell.textContent.trim();
+      if (value.length > 12) return false;
+      if (/^[($€¥￥£+\-−\s]*\d[\d.,\s]*[)%％]?$/u.test(value)) numbers++;
+    }
+  }
+  if (numbers < (rows.length - 1) * (width - 1) * 0.65) return false;
+
+  const fragment = document.createDocumentFragment();
+  const count = Math.ceil((width - 1) / 8);
+  // Balance the last group so it cannot consist of a single orphan column.
+  for (let i = 0; i < count; i++) {
+    const start = 1 + Math.floor((i * (width - 1)) / count);
+    const end = 1 + Math.floor(((i + 1) * (width - 1)) / count);
+    const part = document.createElement("table");
+    part.className = "columnGroup";
+    const header = part.createTHead();
+    const body = part.createTBody();
+    for (const [n, row] of rows.entries()) {
+      const tr = (n === 0 ? header : body).insertRow();
+      tr.append(row[0].cloneNode(true), ...row.slice(start, end));
+      if (n === 0) {
+        Array.from(tr.cells).forEach((cell, j) => {
+          cell.dataset.column = String(j === 0 ? 1 : start + j);
+        });
+      }
+    }
+    fragment.append(part);
+  }
+  table.replaceWith(fragment);
+  return true;
+}
+
 // Keep related hard-broken lines together on paper without rewriting OCR
 // text, inferring data pairs or changing the editable Markdown.
-function preparePrint(page: HTMLElement) {
+function preparePrint(page: HTMLElement, printing: boolean) {
   const number = /^[+−-]?\d[\d., \u00a0]*[%‰]?$/u;
   for (const p of page.querySelectorAll("p")) {
     if (p.querySelector("img") || !p.querySelector("br")) continue;
@@ -187,6 +261,7 @@ function preparePrint(page: HTMLElement) {
     if (!header) continue;
     const width = header.cells.length;
     if (width > 12) {
+      if (printing && printColumnGroups(table, width)) continue;
       // A wide grid can silently lose its rightmost columns at the paper
       // edge. Print each record in source order, with a compact label on
       // each field. Keep the full original headings, even rich/empty ones.
@@ -240,6 +315,14 @@ const printStyles = `
   .documentPage table:not(.wideRecords) thead {display:table-header-group;break-inside:avoid;break-after:avoid}
   .documentPage .denseColumns {font-size:9pt}
   .documentPage .denseColumns :is(td,th) {padding:.25em}
+  .documentPage .columnGroup {table-layout:fixed;font:9pt/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+  .documentPage .columnGroup + .columnGroup {margin-top:1em}
+  .documentPage .columnGroup th:first-child {width:19%}
+  .documentPage .columnGroup th {font-size:8pt;line-height:1.2;padding:.35em .25em;vertical-align:bottom;text-align:left}
+  .documentPage .columnGroup th::before {display:block;content:attr(data-column);color:#405675;font-size:7.5pt;margin-bottom:.3em}
+  .documentPage .columnGroup td {padding:.055em .28em;text-align:right}
+  .documentPage .columnGroup td:first-child {text-align:left}
+  .documentPage .columnGroup tbody tr:nth-child(even) {background:#f6f8fb}
   .documentPage .wideRecords, .documentPage .wideRecords :is(thead,tbody) {display:block}
   .documentPage .wideRecords tr {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:.65em 0;border-top:2px solid #536782}
   .documentPage .wideRecords :is(th,td) {display:block;min-width:0;padding:.15em .4em;font-size:10pt;line-height:1.32;text-align:left!important}
@@ -345,7 +428,8 @@ export async function exportDocument(
       new Blob([plain(page) + "\n"], { type: "text/plain;charset=utf-8" }),
     );
   const pictures = await materialize(page, local, url);
-  if (format === "pdf" || format === "html") preparePrint(page);
+  if (format === "pdf" || format === "html")
+    preparePrint(page, format === "pdf");
   if (format === "pdf") return print(page, title, pictures);
   if (format === "docx")
     return downloadBlob(title + ".docx", await wordFile(page, pictures));

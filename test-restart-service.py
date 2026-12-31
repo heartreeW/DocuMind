@@ -10,17 +10,25 @@ from pathlib import Path
 
 import httpx
 
+from check_long_pdf import make_pdf
+
 
 def run(phase, store, cmd):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     with tempfile.TemporaryDirectory() as scratch:
+        # Avoid a synchronous Node-to-Python pipe while Chromium is running.
+        # Only the initial phases may have access to the source document.
+        source = Path(scratch) / "fixture.pdf"
+        if phase in ("pause", "interrupt"):
+            source.write_bytes(make_pdf(18, True))
         env = dict(
             os.environ,
             DOCUMIND_PORT=str(port),
             DOCUMIND_RECOVERY_HOME=str(store),
             DOCUMIND_PYTHON=sys.executable,
+            DOCUMIND_TEST_SOURCE=str(source),
             TMPDIR=scratch,
             TEMP=scratch,
             TMP=scratch,

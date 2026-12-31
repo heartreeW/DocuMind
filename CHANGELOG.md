@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.11 · build 30
+
+- In the visual editor, insert images after a selected paragraph, heading, quote, list or table. A line marks the position. With no reliable target, the image goes at the end.
+- Print wide numeric tables in compact column groups with repeated row labels and original column numbers. Use the existing record layout when labels or fields are ambiguous.
+- Preserve consecutive blanks and aligned two-level headings in supported borderless PDF tables. Conflicting units still prevent automatic joins.
+- In automatic local conversion, skip OCR for verified drop shadows behind native PDF labels. Preserve the original images and positions.
+
+直接编辑时，图片插入标记线所在位置。数字宽表打印可按列分组，每组保留原行名和列号。原生 PDF 无框表格增加连续空值和双层表头识别。自动模式跳过符合条件的标签阴影，保留原图和原文。
+
 ## v0.6.0-dev.10 · build 29
 
 - Print tables wider than 12 columns in groups of four fields per line. Keep column numbers and full headings, repeat short labels and keep short numeric series and arrow sequences together where space permits. Markdown stays unchanged.

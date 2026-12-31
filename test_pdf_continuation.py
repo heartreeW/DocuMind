@@ -21,6 +21,20 @@ DATA = [
 ]
 
 
+def unruled(page, top, *, parents=("Sales 2025", "Sales 2026"), offset=0, rows=None):
+    """Center each parent over a pair of unruled, repeated columns."""
+    if rows is None:
+        rows = [*DATA, ("South", "0", "-111", "224", "0")]
+    for i, label in enumerate(parents):
+        x = 240 + 220 * i + offset - pdf.get_text_length(label, fontsize=10) / 2
+        page.insert_text((x, top), label, fontsize=10)
+    for i, row in enumerate([("Area", "Gross", "Net", "Gross", "Net"), *rows], 1):
+        for j, value in enumerate(row):
+            if value:
+                x = 75 + j * 110 - pdf.get_text_length(value, fontsize=10) / 2
+                page.insert_text((x, top + i * 23), value, fontsize=10)
+
+
 def quarterly(page, top, data, *, wrap=False, groups=("Sales 2025", "Sales 2026")):
     """Two horizontal year groups and one stub spanning the two headings."""
     stop = top + 60 + len(data) * 30
@@ -351,3 +365,130 @@ class ContinuationTests(unittest.TestCase):
         self.assertNotIn("pdfTable", self.events)
         for value in ("180", "254", "125"):
             self.assertEqual(md.count(value), 1)
+
+    def test_borderless_consecutive_blanks_with_a_shared_anchor(self):
+        rows = [
+            REGIONAL,
+            WEST,
+            ("A", "", "0"),
+            ("B", "", "(224)"),
+            ("C", "", "1,256"),
+            EAST,
+        ]
+        borderless(self.page(), rows, 600)
+        borderless(self.page(), rows, 60)
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 1)
+        self.assertEqual(
+            md.count("| A |  | 0 |\n| B |  | (224) |\n| C |  | 1,256 |"), 2
+        )
+
+    def test_borderless_missing_values_do_not_hide_unit_changes(self):
+        for value, top in (("USD 35", 600), ("35%", 60)):
+            borderless(
+                self.page(),
+                [
+                    REGIONAL,
+                    ("West", value, "22"),
+                    ("A", "", "0"),
+                    ("B", "", "255"),
+                    EAST,
+                ],
+                top,
+            )
+        md = self.output()
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertEqual(md.count("| Area | Sales | Costs |"), 2)
+        for value in ("USD 35", "35%"):
+            self.assertEqual(md.count(value), 1)
+
+    def test_borderless_requires_common_metric_across_entire_sparse_run(self):
+        # Each adjacent pair shares a metric, but no metric spans the run.
+        unruled(
+            self.page(),
+            90,
+            rows=[
+                DATA[0],
+                ("A", "", "10", "23", ""),
+                ("B", "88", "", "93", ""),
+                ("C", "20", "", "", "112"),
+                DATA[1],
+            ],
+        )
+        md = self.output()
+        self.assertEqual(self.inventory["tables"], 0)
+        self.assertIn("112", md)
+        self.assertNotIn("| Area |", md)
+
+    def test_borderless_cannot_infer_amounts_from_a_lone_row_id(self):
+        borderless(
+            self.page(),
+            [
+                ("Code", "Q1", "Q2"),
+                ("01", "45", "0"),
+                ("02", "", ""),
+                ("03", "15", "40"),
+            ],
+            80,
+        )
+        md = self.output()
+        self.assertEqual(self.inventory["tables"], 0)
+        self.assertIn("02", md)
+
+    def test_borderless_grouped_heading_with_multiple_numeric_gaps(self):
+        unruled(
+            self.page(),
+            100,
+            rows=[
+                DATA[0],
+                ("North", "", "421", "", "0"),
+                ("South", "135", "", "", "(120)"),
+                DATA[1],
+            ],
+        )
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable"])
+        self.assertEqual(self.inventory["tables"], 1)
+        self.assertIn(
+            "| Area | Sales 2025 / Gross | Sales 2025 / Net | Sales 2026 / Gross | Sales 2026 / Net |",
+            md,
+        )
+        self.assertIn("| North |  | 421 |  | 0 |\n| South | 135 |  |  | (120) |", md)
+        self.assertEqual(self.details[0]["rows"], 4)
+        self.assertLess(self.details[0]["region"][1], 100 / 800)
+
+    def test_borderless_grouped_headers_and_page_anchors(self):
+        unruled(self.page(), 610)
+        unruled(self.page(), 60)
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(md.count("Sales 2025 / Gross"), 1)
+        self.assertEqual(md.count("| South | 0 | -111 | 224 | 0 |"), 2)
+
+    def test_borderless_different_parent_splits_the_table(self):
+        unruled(self.page(), 610)
+        unruled(self.page(), 60, parents=("Costs 2025", "Costs 2026"))
+        md = self.output()
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+        self.assertEqual(self.inventory["possibleJoins"], 0)
+        self.assertEqual(md.count("Sales 2025 / Gross"), 1)
+        self.assertEqual(md.count("Costs 2025 / Gross"), 1)
+
+    def test_borderless_ambiguous_group_headings_preserve_native_text(self):
+        unruled(self.page(), 60, parents=("USD 114", "189 EUR"))
+        unruled(self.page(), 60, parents=("Total: 115", "Total: 189"))
+        unruled(self.page(), 60, offset=15)
+        unruled(self.page(), 60, parents=("East", "East"))
+        unruled(self.page(), 60, parents=("Parent",))
+        unruled(
+            self.page(), 60, rows=[DATA[0], ("East", "Item", "0", "12", "5"), DATA[1]]
+        )
+        md = self.output()
+        self.assertEqual(self.events, [])
+        self.assertEqual(self.inventory["tables"], 0)
+        for text in ("USD 114", "189 EUR", "Total: 115", "Parent", "Item"):
+            self.assertEqual(md.count(text), 1)

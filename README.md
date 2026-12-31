@@ -28,7 +28,7 @@ Earlier workspace screenshots · [Engine settings](assets/screenshots/engines.pn
 
 ## Quick mode
 
-**Visual editing** · Open **Restore draft** to search titles and body text or star a draft. In a note, choose **Visual editor** to edit headings, text, tasks and individual cells. Use the controls below a regular pipe-delimited table to add rows or columns. Esc cancels the current field edit. Undo and redo apply to this editing session. Use **Split view** for code and complex Markdown. Pasted screenshots go at the end in visual mode.
+**Visual editing** · Open **Restore draft** to search titles and body text or star a draft. In a note, choose **Visual editor** to edit headings, text, tasks and individual cells. Use the controls below a regular pipe-delimited table to add rows or columns. Esc cancels the current field edit. Undo and redo apply to this editing session. Use **Split view** for code and complex Markdown. Select a heading, paragraph, quote, list or table before pasting or inserting an image. The line shows where it will appear, after the whole block. Without a marked position, images go at the end.
 
 **Categories and versions** · Under **Restore draft**, use the folder menu beside a note to assign a category. You can search by category and sort by title or last edit. Before a major edit, wait for autosave and select **Version history → Save version**. Each draft can hold up to 10 manual versions with linked images. Preview, download or restore any version as a separate draft. Deleting a draft also deletes its versions. ZIP backups preserve categories and current content only. Download older versions separately.
 
@@ -86,9 +86,9 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.10** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Source preview · v0.6.0-dev.11** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
 
-**Printing wide tables** · In the source build, tables with more than 12 columns print one record at a time, four fields across. Match column numbers to the full headings at the start. Markdown keeps its original columns. Check the print preview when a record spans several pages.
+**Printing wide tables** · In the source build, choose **Print / Save as PDF** to print wide numeric tables in column groups. Each group repeats the row names and shows the original column numbers. This requires unique row names and compact values. Other tables wider than 12 columns print one record at a time, four fields across. Markdown and HTML keep the original table.
 
 **Review a flagged line** · Open **Review OCR text** to see an enlarged source line when its location is unique. Choose **Read line again** to compare local readings. The field edits the highlighted token only. Check important amounts and identifiers before saving.
 

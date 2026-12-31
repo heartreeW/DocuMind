@@ -41,7 +41,7 @@ For Windows-only checks, a push to a `test/windows-*` branch runs the x64 instal
 
 With a local service running, build the offline page using `npm run notes`. Run `node smoke-notes.cjs` in an environment with Playwright and Chrome. Set `DOCUMIND_PORT` if the service port differs from 8765. The test uses isolated browser contexts and synthetic notes to check first-run preferences, restoration, checklist and table edits, concurrent tabs, deletion, and unavailable storage.
 
-Run `node smoke-visual.cjs` in the same environment to cover direct text edits, table expansion, image preservation, undo and redo, draft search and starring, concurrent deletion and narrow screens in all seven languages.
+Run `node smoke-picture-position.cjs` for image insertion after Markdown blocks, mixed paste, table navigation, undo, recovery and exact image bytes in the ZIP. Run `node smoke-visual.cjs` in the same environment to cover direct text edits, table expansion, image preservation, undo and redo, draft search and starring, concurrent deletion and narrow screens in all seven languages.
 
 Run `node smoke-library.cjs` to verify categories, read-only version previews, copy restoration, image cleanup and concurrent edits in both editors. The suite simulates localStorage quota errors and late IndexedDB transaction aborts.
 
@@ -79,6 +79,6 @@ Run `python check_scan_tables.py` for synthetic screenshots, compressed images a
 
 Run `python check_identifiers.py --json > identifiers.json` with RapidOCR 1.4.4 to record 180 synthetic cases. Compare another build with `python check_identifiers.py --baseline identifiers.json`. Inspect false warnings separately from wrong suggestions.
 
-Run `node smoke-print.cjs` with Chrome and the project interpreter set in `DOCUMIND_PYTHON`. This captures the export page at print time and uses Chromium to generate A4 and Letter PDFs. It checks 48-column records, repeating headers, row order, clipping, chart labels and flow steps. Set `DM_PRINT_OUT` to an existing directory to keep the PDFs for visual review. This test and the table download checks run on both installer jobs.
+Run `node smoke-print.cjs` with Chrome and the project interpreter set in `DOCUMIND_PYTHON`. This captures the export page at print time and uses Chromium to generate A4 and Letter PDFs. It checks 48-column records, grouped printing of numeric tables and ambiguous row label fallback, repeating headers, row order, clipping, chart labels and flow steps. Set `DM_PRINT_OUT` to an existing directory to keep the PDFs for visual review. This test and the table download checks run on both installer jobs.
 
 With a disposable local server, Chrome, Playwright Core and the project interpreter set in `DOCUMIND_PYTHON`, run `node smoke-review-save.cjs` to check two-window editing, History and the final archive. Run `node smoke-draft-save.cjs --offline` after building the offline editor. Run `node smoke-export-tables.cjs` to inspect real downloads without a server.

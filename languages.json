@@ -3374,6 +3374,24 @@
     "Wiederholen",
     "重做"
   ],
+  "visualPasteHere": [
+    "已将原图插入所选内容下方",
+    "Original image inserted below the selection",
+    "選択した部分の下に元の画像を挿入しました",
+    "Image originale insérée sous la sélection",
+    "Immagine originale inserita sotto la selezione",
+    "Originalbild unter der Auswahl eingefügt",
+    "已將原圖插入所選內容下方"
+  ],
+  "picturePosition": [
+    "图片将插在标记线处",
+    "Images will be inserted at the marked line",
+    "画像は目印の線の位置に挿入されます",
+    "Les images seront insérées à la ligne indiquée",
+    "Le immagini verranno inserite sulla linea indicata",
+    "Bilder werden an der markierten Linie eingefügt",
+    "圖片將插在標記線處"
+  ],
   "visualPaste": [
     "已将原图添加到笔记末尾",
     "Original image added at the end of the note",

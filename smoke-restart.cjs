@@ -2,7 +2,7 @@
 // isolated test service. No active desktop application or user profile is used.
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { readFileSync, existsSync } = require("node:fs");
 const words = require("./languages.json");
 const phase = process.argv[2];
 const url = "http://127.0.0.1:" + process.env.DOCUMIND_PORT + "/";
@@ -28,10 +28,7 @@ const name = "Source 失敗から再開.pdf";
     );
     await p.goto(url);
     if (phase === "pause" || phase === "interrupt") {
-      const pdf = execFileSync(process.env.DOCUMIND_PYTHON, [
-        "-c",
-        "import sys;from check_long_pdf import make_pdf;sys.stdout.buffer.write(make_pdf(18,True))",
-      ]);
+      const pdf = readFileSync(process.env.DOCUMIND_TEST_SOURCE);
       const upload = async () =>
         p
           .locator("input[type=file]")
@@ -75,6 +72,7 @@ const name = "Source 失敗から再開.pdf";
       }
       assert.equal(uploads.length, 1);
     } else if (phase === "recover") {
+      assert(!existsSync(process.env.DOCUMIND_TEST_SOURCE));
       const offer = p.locator(".recoverOffer");
       await offer.waitFor();
       for (let i = 0; i < 7; i++) {

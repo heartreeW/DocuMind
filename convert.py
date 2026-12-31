@@ -505,6 +505,7 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         layer="",
         page_render=False,
         header=None,
+        diagram_layer=None,
     ):
         budget.add(len(data), page_render)
         n = 1 + sum(im["status"] != "page_reference" for im in report["images"])
@@ -540,6 +541,14 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         )
         if not (transcribe or (vision and interpret)):
             return
+        if diagram_layer is not None:
+            from pdf_shadows import is_label_shadow
+
+            if is_label_shadow(im, *diagram_layer):
+                # Keep the original bytes, anchor and page reference. Only
+                # skip this read, never cache an empty OCR result as success.
+                item["decorativeShadow"] = True
+                return
         if header and header.repeated():
             item["duplicateHeader"] = True
             return
@@ -838,7 +847,18 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 else None
                             )
                             first_line = image(
-                                data, page_label(i), False, scan=mixed, header=header
+                                data,
+                                page_label(i),
+                                False,
+                                scan=mixed,
+                                header=header,
+                                diagram_layer=(block, blocks, drawings)
+                                if mode == "auto"
+                                and structure
+                                and not mixed
+                                and block.get("mask")
+                                and not page.rotation
+                                else None,
                             )
                             if mixed and cfg["ocr"] and k == parts[0]:
                                 details.append(

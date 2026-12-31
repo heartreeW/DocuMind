@@ -427,6 +427,12 @@ export function Writer({
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures, openCopy);
   const [visual, switchView] = useState(false);
+  const [pictureTail, targetPicture] = useState<number | null>(null);
+  function blockTail(target: EventTarget) {
+    if (!(target instanceof Element)) return null;
+    const block = target.closest<HTMLElement>("[data-picture-tail]");
+    return block ? Number(block.dataset.pictureTail) : null;
+  }
   const cursor = useRef<{
     value: string;
     start: number;
@@ -435,6 +441,7 @@ export function Writer({
   } | null>(null);
   function view(activate: boolean) {
     if (activate === visual) return;
+    targetPicture(null);
     const el = edit.current;
     if (el)
       cursor.current = {
@@ -523,6 +530,12 @@ export function Writer({
   // Image blobs stay in the note until closed; exports only use current links.
   function change(v: string, group?: object, all = pictures) {
     if (v === md) return;
+    // Only a grouped edit inside the current field can keep its target.
+    if (
+      pictureTail != null &&
+      (!group || !v.endsWith(md.slice(md.length - pictureTail)))
+    )
+      targetPicture(null);
     if (!group || history.group !== group) {
       history.back.push(md);
       let size = history.back.reduce((total, entry) => total + entry.length, 0);
@@ -549,6 +562,7 @@ export function Writer({
     const from = redo ? history.forward : history.back;
     const target = from.pop();
     if (target === undefined) return;
+    targetPicture(null);
     // Release the visual Markdown snapshot first, otherwise the next input
     // could replace an undo with the text from the previously focused field.
     if (visual && document.activeElement instanceof HTMLElement)
@@ -638,7 +652,11 @@ export function Writer({
       writing(false);
     }
   }
-  function insertContent(files: File[], clip?: ReturnType<typeof readClip>) {
+  function insertContent(
+    files: File[],
+    clip?: ReturnType<typeof readClip>,
+    target = pictureTail,
+  ) {
     const el = edit.current;
     if ((!el && !visual) || exporting) return;
     let media: ReturnType<typeof attach>;
@@ -650,11 +668,20 @@ export function Writer({
     }
     const { links, all } = media;
     const placed = clip && placeImages(clip, links);
+    // Recheck the parsed block before using a saved target. Never overwrite
+    // any part of the selected block or use an offset from another view.
+    const anchored =
+      !el &&
+      links.length > 0 &&
+      target != null &&
+      target <= md.length &&
+      !!surface.current?.querySelector(`[data-picture-tail="${target}"]`);
+    const at = anchored ? md.length - target : md.length;
     const {
       selectionStart: start,
       selectionEnd: end,
       value,
-    } = el ?? { selectionStart: md.length, selectionEnd: md.length, value: md };
+    } = el ?? { selectionStart: at, selectionEnd: at, value: md };
     const before = value.slice(0, start),
       after = value.slice(end);
     const inline =
@@ -665,20 +692,26 @@ export function Writer({
       !before.endsWith("\n") &&
       !!after &&
       !after.startsWith("\n");
+    const newline = anchored && after.startsWith("\r\n") ? "\r\n" : "\n";
     const prefix =
       (!el || (links.length && !placed)) &&
       !inline &&
       before &&
       !before.endsWith("\n")
-        ? "\n\n"
+        ? newline.repeat(2)
         : "";
+    const gap =
+      !anchored || after.startsWith(newline.repeat(2))
+        ? ""
+        : newline.repeat(after.startsWith(newline) ? 1 : 2);
     const tail =
       links.length && !placed
-        ? (clip?.text ? "\n\n" : "") +
-          links.join(inline ? " " : "\n\n") +
-          (inline ? "" : "\n\n")
+        ? (clip?.text ? newline.repeat(2) : "") +
+          links.join(inline ? " " : newline.repeat(2)) +
+          (inline || anchored ? "" : "\n\n")
         : "";
-    const insert = (text: string) => before + prefix + text + tail + after;
+    const insert = (text: string) =>
+      before + prefix + text + tail + gap + after;
     const content = placed ?? clip;
     const result = insert(content?.text || "");
     if (content?.formatted) {
@@ -698,7 +731,7 @@ export function Writer({
     if (links.length) store(all);
     change(result, undefined, all);
     if (!el) {
-      if (links.length) announce("visualPaste");
+      if (links.length) announce(anchored ? "visualPasteHere" : "visualPaste");
       surface.current?.focus({ preventScroll: true });
       return;
     }
@@ -832,7 +865,9 @@ export function Writer({
           </button>
         </div>
         {visual ? (
-          <small>{t("inlineEditHint")}</small>
+          <small>
+            {t(pictureTail == null ? "inlineEditHint" : "picturePosition")}
+          </small>
         ) : (
           <FormatBar
             t={t}
@@ -953,6 +988,12 @@ export function Writer({
           {!visual && <h2>{t("预览")}</h2>}
           <div
             className="read"
+            onFocusCapture={
+              visual ? (e) => targetPicture(blockTail(e.target)) : undefined
+            }
+            onClickCapture={
+              visual ? (e) => targetPicture(blockTail(e.target)) : undefined
+            }
             onDragOver={(e) => {
               if (visual && e.dataTransfer.types.includes("Files"))
                 e.preventDefault();
@@ -969,7 +1010,7 @@ export function Writer({
               e.preventDefault();
               if (document.activeElement instanceof HTMLElement)
                 document.activeElement.blur();
-              insertContent(files);
+              insertContent(files, undefined, blockTail(e.target));
             }}
             onPaste={(e) => {
               const target = e.target as HTMLElement;
@@ -996,7 +1037,7 @@ export function Writer({
               }
               e.preventDefault();
               target.blur();
-              insertContent(files, clip);
+              insertContent(files, clip, blockTail(target));
             }}
             onKeyDown={(e) => {
               if (
@@ -1023,6 +1064,7 @@ export function Writer({
               <Preview
                 key={visual ? "visual" : "split"}
                 visual={visual}
+                pictureTail={pictureTail}
                 text={md}
                 change={exporting ? undefined : change}
                 pictures={pictures}

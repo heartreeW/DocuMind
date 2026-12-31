@@ -29,6 +29,9 @@
 .visualGrid .expandTable button:disabled {
   opacity: 0.5;
 }
+.visualGrid [data-picture-anchor] {
+  box-shadow: 0 2px 0 0 #97a1ff;
+}
 .draftLabel mark {
   color: #28365c;
   background: #ffecac;

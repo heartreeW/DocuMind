@@ -54,6 +54,22 @@ export const Editing = createContext<Session | null>(null);
 // code, URLs and formatting delimiters must never be serialized from the DOM.
 export function markEditable(source: string) {
   return (tree: Root) => {
+    // Only top-level blocks provide image insertion boundaries. A cell,
+    // nested list item or formatted span is never a safe place to split.
+    // Count from the end so typing in the focused field can change its size.
+    const boundary = /[ \t]*(?=\r?\n|$)/y;
+    for (const block of tree.children) {
+      if (
+        block.type !== "element" ||
+        !/^(p|h[1-6]|ul|ol|blockquote|table)$/.test(block.tagName)
+      )
+        continue;
+      const end = block.position?.end.offset;
+      if (end == null) continue;
+      boundary.lastIndex = end;
+      if (boundary.test(source))
+        block.properties.dataPictureTail = source.length - boundary.lastIndex;
+    }
     function visit(parent: Root | Element, cell = false) {
       if (parent.type === "element") {
         const name = parent.tagName;
