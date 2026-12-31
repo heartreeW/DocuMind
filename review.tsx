@@ -1,7 +1,14 @@
 import { useState, useEffect, useRef } from "react";
+import { AddToLibrary } from "./drafts";
 import Proofread, { type Finding } from "./proofread";
 import { importNote, references } from "./pictures";
-import { CopyMarkdown, FormatBar, Preview, type Note } from "./quick";
+import {
+  CopyMarkdown,
+  ExportMenu,
+  FormatBar,
+  Preview,
+  type Note,
+} from "./quick";
 import {
   FilePenLine,
   Download,
@@ -63,6 +70,14 @@ type Report = {
   analysis: ImageRecord[];
   formulas: Formula[];
   pages: number;
+  sourcePages?: number[];
+  totalPages?: number;
+  classification?: {
+    documentType: string;
+    evidence: string;
+    recommendation: string;
+  };
+  reusedOcrPages?: number[];
   pageAnchors?: { page: number; line: number; text: string }[];
   pdfDetails?: {
     page: number;
@@ -285,6 +300,9 @@ export default function Review({
   const pageLabel = (n: number) => t("pdfPage").replace("{n}", String(n));
   const anchors = report.pageAnchors || [];
   const pageCount = report.pages;
+  const pages =
+    report.sourcePages ?? Array.from({ length: pageCount }, (_, i) => i + 1);
+  const pageIndex = pages.indexOf(currentPage);
   function pagePosition(n: number) {
     const entry = anchors.find((a) => a.page === n);
     if (!entry) return -1;
@@ -407,6 +425,22 @@ export default function Review({
           </button>
         )}
         <CopyMarkdown text={md} t={t} />
+        {!dirty && (
+          <AddToLibrary
+            key={url + ":" + report.revision}
+            url={url}
+            md={md}
+            disabled={copying || saving}
+            t={t}
+          />
+        )}
+        <ExportMenu
+          name={name.replace(/\.[^.]+$/, "")}
+          md={md}
+          t={t}
+          url={url}
+          disabled={saving}
+        />
         {dirty ? (
           <button className="primary" disabled={saving} onClick={save}>
             <Save />
@@ -459,7 +493,7 @@ export default function Review({
             className={tab === key ? "active" : ""}
             onClick={() => {
               if (key === "对照原文" && pageCount > 10) {
-                showPage(1);
+                showPage(pages[0]);
                 return;
               }
               T(key);
@@ -534,8 +568,8 @@ export default function Review({
           <button
             aria-label={t("pagePrev")}
             title={t("pagePrev")}
-            disabled={currentPage <= 1}
-            onClick={() => showPage(currentPage - 1)}
+            disabled={pageIndex <= 0}
+            onClick={() => showPage(pages[pageIndex - 1])}
           >
             <ChevronLeft />
           </button>
@@ -546,20 +580,20 @@ export default function Review({
               onChange={(e) => showPage(Number(e.target.value))}
             >
               <option value="0">{t("all")}</option>
-              {Array.from({ length: pageCount }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {pageLabel(i + 1)}
+              {pages.map((n) => (
+                <option key={n} value={n}>
+                  {pageLabel(n)}
                 </option>
               ))}
             </select>
             <ChevronDown />
           </div>
-          <span>/ {pageCount}</span>
+          <span>/ {report.totalPages ?? pageCount}</span>
           <button
             aria-label={t("pageNext")}
             title={t("pageNext")}
-            disabled={currentPage === pageCount}
-            onClick={() => showPage(currentPage + 1)}
+            disabled={pageIndex === pages.length - 1}
+            onClick={() => showPage(pages[pageIndex + 1])}
           >
             <ChevronRight />
           </button>
@@ -622,17 +656,17 @@ export default function Review({
                 </a>
               </>
             ) : report.pages ? (
-              Array.from({ length: report.pages }, (_, i) => (
+              pages.map((i) => (
                 <a
                   key={i}
-                  href={url + "preview/" + (i + 1) + ".jpg"}
+                  href={url + "preview/" + i + ".jpg"}
                   target="_blank"
                   rel="noreferrer"
                 >
                   <img
                     loading="lazy"
-                    alt={pageLabel(i + 1)}
-                    src={url + "preview/" + (i + 1) + ".jpg"}
+                    alt={pageLabel(i)}
+                    src={url + "preview/" + i + ".jpg"}
                   />
                 </a>
               ))
@@ -698,6 +732,19 @@ export default function Review({
             ))
           ) : (
             <>
+              {report.classification && (
+                <p className="docRoute">
+                  <b>{t(report.classification.documentType)}</b> ·{" "}
+                  {t(report.classification.evidence)}
+                  <br />
+                  {t(report.classification.recommendation)}
+                </p>
+              )}
+              {!!report.reusedOcrPages?.length && (
+                <p>
+                  {t("reusedOCR")} {report.reusedOcrPages.join(", ")}
+                </p>
+              )}
               <div className="metrics">
                 {items.map(([label, n, Icon]) => (
                   <div

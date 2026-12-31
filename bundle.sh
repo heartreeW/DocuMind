@@ -16,10 +16,9 @@ cat > "$base/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>local.documind.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.6.0</string>
-<key>CFBundleVersion</key><string>20</string>
+<key>CFBundleVersion</key><string>21</string>
 <key>CFBundleIconFile</key><string>DocuMind</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-codesign --force --deep --sign - "$app"
-codesign --verify --deep --strict "$app"
+"${DOCUMIND_PYTHON:-python3}" packaging-app/signing.py mac-app

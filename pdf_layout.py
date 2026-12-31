@@ -420,6 +420,7 @@ class Grid:
     first: bool
     last: bool
     region: tuple
+    borderless: bool = False
 
     @property
     def header(self):
@@ -525,6 +526,61 @@ def grouped_grid(table, blocks):
     return [header, *rows[2:]], indices, rect, cells
 
 
+def merged_header(table, rows):
+    """Flatten nested ruled headings only when their rectangles tile each level."""
+    bands = table.rows
+    width = len(rows[0])
+    if len(rows) < 3 or sum(bool(c) for c in bands[0].cells) < 2:
+        return None
+    # PyMuPDF marks all but the origin of a spanning cell as None. Use
+    # the physical borders, never an empty string, to infer its coverage.
+    xs = sorted({x for band in bands for c in band.cells if c for x in (c[0], c[2])})
+    if len(xs) != width + 1:
+        return None
+    edges = {x: i for i, x in enumerate(xs)}
+    labels = [[] for _ in range(width)]
+    bottoms = [table.bbox[1]] * width
+    for i, band in enumerate(bands[: min(4, len(rows) - 1)]):
+        top = band.bbox[1]
+        divided = True
+        for j, cell in enumerate(band.cells):
+            if not cell:
+                continue
+            value = (rows[i][j] or "").strip()
+            end = edges[cell[2]]
+            if (
+                cell[0] != xs[j]
+                or cell[1] != top
+                or end <= j
+                or not value
+                or "\n" in value
+            ):
+                return None
+            divided &= end == j + 1
+            for col in range(j, end):
+                if bottoms[col] != top:
+                    return None
+                labels[col].append(value)
+                bottoms[col] = cell[3]
+        boundary = bands[i + 1].bbox[1]
+        if any(y < boundary for y in bottoms):
+            return None
+        if divided and all(y == boundary for y in bottoms):
+            # A merged section label can also sit directly above data.
+            # Do not turn amounts into headings. Year labels are common.
+            if any(
+                not re.fullmatch(r"(19|20)\d{2}", rows[i][j].strip())
+                for j in numeric_columns(rows[i])
+            ):
+                return None
+            header = [" / ".join(parts) for parts in labels]
+            if not i or not all(header) or len(set(header)) != width:
+                return None
+            cells = [(a, table.bbox[1], b, boundary) for a, b in pairwise(xs)]
+            return [header, *rows[i + 1 :]], cells
+    return None
+
+
 def page_number_in_margin(page, block, *, top):
     """Accept a labelled page counter only when its numbers match the PDF."""
     rect = pdf.Rect(block["bbox"])
@@ -542,33 +598,147 @@ def page_number_in_margin(page, block, *, top):
     return any(re.fullmatch(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
-def page_grids(page, blocks):
-    """Use ruled grids only when the cell text accounts for the native blocks."""
+def ruled_grids(tables, blocks):
+    for table in tables:
+        rows = table.extract()
+        if not rows or len(rows[0]) < 2:
+            continue
+        merged = None
+        if not all(header_key(rows[0])):
+            merged = merged_header(table, rows)
+            if not merged:
+                recovered = grouped_grid(table, blocks)
+                if recovered:
+                    yield recovered
+                continue
+        rect = pdf.Rect(table.bbox)
+        indices = [
+            i
+            for i, b in enumerate(blocks)
+            if b["type"] == 0 and pdf.Rect(b["bbox"]) in rect
+        ]
+        original = "".join(block_text(blocks[i]) for i in indices)
+        # Check source cells before repeating any parent headings.
+        flat = "".join(v or "" for row in rows for v in row)
+        if Counter("".join(original.split())) != Counter("".join(flat.split())):
+            continue
+        if merged:
+            rows, cells = merged
+        else:
+            cells = table.rows[0].cells
+        yield rows, indices, rect, cells
+
+
+def borderless_grids(blocks, excluded):
+    """Require a labelled header, stable numeric columns and aligned records."""
+    lines = []
+    counts = Counter()
+    for i, block in enumerate(blocks):
+        if block["type"]:
+            continue
+        for line in block["lines"]:
+            value = "".join(s["text"] for s in line["spans"]).strip()
+            if not value:
+                continue
+            counts[i] += 1
+            if len(lines) >= 4000:
+                return
+            box = pdf.Rect(line["bbox"])
+            if (
+                line["dir"] != (1, 0)
+                or len(value) > 48
+                or any(unicodedata.bidirectional(c) in ("R", "AL") for c in value)
+            ):
+                value = ""
+            lines.append(((box.y0 + box.y1) / 2, i, box, value))
+    if len(lines) < 12:
+        return
+    bands = []
+    for y, index, box, value in sorted(lines, key=lambda entry: entry[0]):
+        if not bands or y - bands[-1][0] > box.height * 0.3:
+            bands.append((y, []))
+        bands[-1][1].append((index, box, value))
+    rows = []
+    for y, band in bands:
+        band.sort(key=lambda cell: cell[1].x0)
+        values = [cell[2] for cell in band]
+        rows.append((y, band, values, numeric_columns(values)))
+    for start, (y, heading, values, numbers) in enumerate(rows):
+        if (
+            numbers
+            or not 3 <= len(values) <= 12
+            or len(set(values)) != len(values)
+            or not all(any(c.isalpha() for c in v) and len(v) <= 32 for v in values)
+        ):
+            continue
+        pitch = heading[0][1].height
+        records = [values]
+        cells = list(heading)
+        pattern = None
+        for k in range(start + 1, len(rows)):
+            next_y, body, row, numeric = rows[k]
+            if not numeric or next_y - y > 3 * pitch:
+                break
+            if (
+                len(body) != len(heading)
+                or not all(row)
+                or next_y - y < 0.75 * pitch
+                or (pattern and numeric != pattern)
+                or any(
+                    v.endswith((".", "!", "?", "。", "！", "？")) or len(v.split()) > 5
+                    for j, v in enumerate(row)
+                    if j not in numeric
+                )
+            ):
+                records = []
+                break
+            records.append(row)
+            cells.extend(body)
+            pattern = numeric
+            y = next_y
+        if len(records) < 4:
+            continue
+        # Never consume only part of a paragraph or reinterpret a rejected
+        # ruled table. A clear gutter must remain between whole columns.
+        used = Counter(i for i, _, _ in cells)
+        if any(n != counts[i] for i, n in used.items()):
+            continue
+        columns = []
+        for j in range(len(heading)):
+            col = pdf.Rect()
+            anchors = []
+            for _, box, _ in cells[j :: len(heading)]:
+                col |= box
+                anchors.append((box.x0, box.x1, (box.x0 + box.x1) / 2))
+            # All entries in a column must agree on one alignment.
+            if min(max(edge) - min(edge) for edge in zip(*anchors, strict=True)) > 3:
+                break
+            columns.append(col)
+        if len(columns) != len(heading) or any(
+            b.x0 - a.x1 < 0.6 * pitch for a, b in pairwise(columns)
+        ):
+            continue
+        rect = pdf.Rect()
+        for col in columns:
+            rect |= col
+        if any(rect.intersects(r) for r in excluded):
+            continue
+        yield records, sorted(used), rect, [box for _, box, _ in heading]
+
+
+def page_grids(page, blocks, *, ruled=True):
+    """Use only grids which account for complete, contiguous native blocks."""
     if page.rotation:
         return []
     result = []
     used = set()
-    for table in page.find_tables().tables:
-        rows = table.extract()
-        if not rows or len(rows[0]) < 2:
-            continue
-        if not all(header_key(rows[0])):
-            recovered = grouped_grid(table, blocks)
-            if not recovered:
-                continue
-            rows, indices, rect, cells = recovered
-        else:
-            cells = table.rows[0].cells
-            rect = pdf.Rect(table.bbox)
-            indices = [
-                i
-                for i, b in enumerate(blocks)
-                if b["type"] == 0 and pdf.Rect(b["bbox"]) in rect
-            ]
-            original = "".join(block_text(blocks[i]) for i in indices)
-            flat = "".join(v or "" for row in rows for v in row)
-            if Counter("".join(original.split())) != Counter("".join(flat.split())):
-                continue
+    tables = page.find_tables().tables if ruled else []
+    excluded = [pdf.Rect(t.bbox) for t in tables]
+    excluded.extend(pdf.Rect(b["bbox"]) for b in blocks if b["type"])
+    candidates = list(ruled_grids(tables, blocks))
+    ruled_count = len(candidates)
+    candidates.extend(borderless_grids(blocks, excluded))
+    for i, (rows, indices, rect, cells) in enumerate(candidates):
         if not indices or used.intersection(indices):
             continue
         # Reject blocks spanning an outside paragraph or an interleaved image.
@@ -594,9 +764,11 @@ def page_grids(page, blocks):
             box.width / page.rect.width,
             box.width / box.height,
         )
-        result.append(Grid(rows, indices, columns, first, last, region))
+        result.append(
+            Grid(rows, indices, columns, first, last, region, i >= ruled_count)
+        )
         used.update(indices)
-    return result
+    return sorted(result, key=lambda grid: grid.indices[0])
 
 
 @dataclass
@@ -609,6 +781,8 @@ class Tail:
 
     def continuation(self, grid, page):
         if not (self.page + 1 == page and self.grid.last and grid.first):
+            return None
+        if self.grid.borderless != grid.borderless:
             return None
         if len(self.header) != len(grid.header) or len(self.grid.columns) != len(
             grid.columns
@@ -627,13 +801,20 @@ class Tail:
             if len(grid.rows) <= 1:
                 return None
             if len(self.grid.rows) > 1:
-                prev = numeric_columns(self.grid.rows[-1])
-                current = numeric_columns(grid.rows[1])
-                if prev and current and prev != current:
+                left, right = self.grid.rows[-1], grid.rows[1]
+                prev, current = numeric_columns(left), numeric_columns(right)
+                # An empty or spanned cell supplies no evidence of a type
+                # change. Still require a shared numeric column when present.
+                if prev != current and (
+                    not prev & current
+                    or any(left[i] and right[i] for i in prev ^ current)
+                ):
                     return None
             return grid.rows[1:]
         # No repeated header. Require a consistent numeric data schema. A lone
         # header at a page break needs two corroborating data rows on the next page.
+        if grid.borderless:
+            return None
         pattern = numeric_columns(grid.rows[0])
         if not pattern or any(numeric_columns(row) != pattern for row in grid.rows):
             return None

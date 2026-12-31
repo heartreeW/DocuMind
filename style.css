@@ -2191,3 +2191,45 @@ nav {
   font-weight: 600;
   letter-spacing: 0.035em;
 }
+.docRoute {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #54617b;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.docRoute b {
+  color: #263859;
+}
+.pageRange {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.pageRange input {
+  width: 130px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: #24334d;
+}
+.pageRange input[aria-invalid="true"] {
+  border-color: #b8312e;
+}
+.pageRange span {
+  max-height: 4em;
+  overflow: auto;
+}
+.credential {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.credential small:empty {
+  display: none;
+}

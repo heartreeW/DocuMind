@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from checkpoints import checkpointed_ocr, page_selection
 from fidelity import (
     OcrMarks,
     amounts,
@@ -195,6 +196,18 @@ def convert(path, out, cfg):
 
         resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
         resource.setrlimit(resource.RLIMIT_FSIZE, (150000000, 150000000))
+    inventory = None
+    header_ocr = None
+    selected = None
+    if path.suffix == ".pdf" and cfg.get("pageNumbers"):
+        import pymupdf as pdf
+
+        with pdf.open(path) as doc:
+            try:
+                selected = page_selection(cfg["pageNumbers"], len(doc))
+            except ValueError:
+                print("pageRangeError", flush=True)
+                raise
     mode = cfg.get("mode", "custom")
     if mode in ("auto", "faithful", "offline"):
         cfg = dict(
@@ -209,9 +222,11 @@ def convert(path, out, cfg):
             ocr=True,
         )
         if mode == "auto":
-            from inspection import inspect_file
+            from inspection import HeaderOCR, classification, inspect_file
 
-            cfg["ocr"] = inspect_file(path, count_tables=False)["ocr"]
+            inventory = inspect_file(path, count_tables=False, pages=selected)
+            cfg["ocr"] = inventory["ocr"]
+            header_ocr = HeaderOCR(inventory)
     words = json.loads(Path(__file__).with_name("languages.json").read_text())
     lang = cfg.get("lang", 1)
 
@@ -262,6 +277,10 @@ def convert(path, out, cfg):
                 warnings.append(t(probe_error) if probe_error in words else probe_error)
         return not probe_error
 
+    cache = path.parent / "resume"
+    resume = path.suffix == ".pdf" and cfg["provider"] == "local" and cache.is_dir()
+    reused = set()
+
     def reference(im, layout):
         tmp = path.parent / "reference.png"
         frame = im.copy()
@@ -272,7 +291,12 @@ def convert(path, out, cfg):
             )
         frame.save(tmp)
         try:
-            return recognize({"provider": "local"}, tmp, layout=layout)
+            result, hit = checkpointed_ocr(
+                cache / str(i) if resume else None, tmp, layout, recognize
+            )
+            if hit:
+                reused.add(i)
+            return result
         except Exception:  # noqa: BLE001 - platform OCR engines raise native exceptions
             return None
 
@@ -336,7 +360,16 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
 
     budget = ImageBudget(path.suffix == ".pdf" and cfg["provider"] == "local")
 
-    def image(data, src, interpret=True, *, scan=False, layer="", page_render=False):
+    def image(
+        data,
+        src,
+        interpret=True,
+        *,
+        scan=False,
+        layer="",
+        page_render=False,
+        header=None,
+    ):
         budget.add(len(data), page_render)
         n = 1 + sum(im["status"] != "page_reference" for im in report["images"])
         try:
@@ -371,9 +404,15 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         )
         if not (transcribe or (vision and interpret)):
             return
+        if header and header.repeated():
+            item["duplicateHeader"] = True
+            return
         layout = []
         reading = reference(im, layout)
         local_text = reading or ""
+        if header and local_text and header.record(local_text):
+            item["duplicateHeader"] = True
+            return
         if reading is None:
             item["localError"] = "localOcrFailed"
             warnings.append(src + " · " + t("localOcrFailed"))
@@ -492,8 +531,16 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
         with pdf.open(path) as doc:
             if doc.needs_pass or len(doc) > 300:
                 raise ValueError()
-            for i, page in enumerate(doc, 1):
-                print(f"{page_label(i)} / {len(doc)}", flush=True)
+            pages = selected or list(range(1, len(doc) + 1))
+            report.update(sourcePages=pages, totalPages=len(doc))
+            for position, i in enumerate(pages, 1):
+                if resume and (cache / "pause").exists():
+                    raise SystemExit(75)
+                page = doc[i - 1]
+                progress = (
+                    f" · {position} / {len(pages)}" if selected else f" / {len(doc)}"
+                )
+                print(f"{page_label(i)}{progress}", flush=True)
                 page_start = len(lines)
                 if structure:
                     page_anchors.append({"page": i, "block": page_start})
@@ -520,11 +567,13 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                             continue
                     drawings = page.get_drawings()
                     grids = []
-                    if structure and native and drawings and len(drawings) < 1500:
+                    if structure and native and len(drawings) < 1500:
                         try:
-                            grids = page_grids(page, blocks)
+                            grids = page_grids(page, blocks, ruled=bool(drawings))
                         except Exception:  # noqa: BLE001 - retain native text when grid parsing fails
                             warnings.append(page_label(i) + " · " + t("gridFallback"))
+                    if inventory is not None and grids:
+                        inventory["tables"] += len(grids)
                     tables = {index: grid for grid in grids for index in grid.indices}
                     ordered = enumerate(blocks)
                     if structure and native:
@@ -564,7 +613,14 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                                 if mixed and combine
                                 else block["image"]
                             )
-                            first_line = image(data, page_label(i), False, scan=mixed)
+                            header = (
+                                header_ocr.candidate(page, block, native_text)
+                                if header_ocr and not mixed
+                                else None
+                            )
+                            first_line = image(
+                                data, page_label(i), False, scan=mixed, header=header
+                            )
                             if mixed and cfg["ocr"] and k == parts[0]:
                                 details.append(
                                     {
@@ -613,6 +669,8 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
                         details.append(
                             {"page": i, "kind": "pdfScan", "anchor": first_line}
                         )
+        if reused:
+            report["reusedOcrPages"] = sorted(reused)
         index_table_rows(lines, details + page_anchors)
         # A single diagram can consist of dozens of embedded images. Keep
         # individual image results but show repeated page warnings only once.
@@ -694,6 +752,13 @@ Output only visual relationships. For a flowchart, link exact visible labels wit
             lines.extend(visual_blocks)
     else:
         image(path.read_bytes(), t("原图"))
+    if inventory is not None:
+        sample = (
+            report["images"][0].get("text", "")
+            if "pixels" in inventory and report["images"]
+            else ""
+        )
+        report["classification"] = classification(inventory, sample)
     if not native and ext in (".xlsx", ".docx", ".pptx"):
         lines = visual_blocks
         report["formulas"] = []

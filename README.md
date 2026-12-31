@@ -82,7 +82,11 @@ In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 see
 
 **Limits** · 20 files per batch, 30 MB each, 100 MB total, 300 pages per PDF and 100 images per document. Remove encryption first. Each file has a six-minute timeout.
 
-**Source preview · v0.6.0-dev.1** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+In the full workspace, enter a PDF range like `2-4, 8` to keep those original page numbers. Pause one local PDF and resume it from History before quitting. A retry reuses successful OCR and keeps the previous result if one exists. Review the detected document type, text and table headings against the original.
+
+Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
+
+**Source preview · v0.6.0-dev.2** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
 
 Local full-page PDF scans can exceed 100 images, up to 300 images total with at most 100 embedded images. Above 100 images, rendered scan pages must fit in 256 MiB. The 30 MB file limit, six-minute timeout and 100-image limit for external recognition still apply.
 
@@ -92,7 +96,7 @@ Local full-page PDF scans can exceed 100 images, up to 300 images total with at 
 - **Local model** connects to a running compatible service such as Ollama or LM Studio. The interface was tested with a mock server.
 - **Cloud and custom** options include OpenAI, Cloudflare, Claude, Gemini, DeepSeek, Grok and compatible APIs. Request formats were tested with mocks. Live credentials have not been verified. Use **Test image recognition** with a vision model. Text-only models cannot perform OCR.
 
-See [provider setup](docs/providers.md) before sending images to another service. External OCR sends images or rendered pages to the chosen endpoint and may incur charges. API keys are temporary. Only process trusted files.
+See [provider setup](docs/providers.md) before sending images to another service. External OCR sends images or rendered pages to the chosen endpoint and may incur charges. Keys are temporary by default. You can explicitly save one in the system key store and select it again in Models. Only process trusted files.
 
 ## Keep your results
 

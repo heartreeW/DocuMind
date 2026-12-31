@@ -1,6 +1,8 @@
 import React, { useState as state, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { useUpdateNotice, UpdateCheck } from "./UpdateCheck";
 import Review from "./review";
+import { pageNumbers } from "./page_range";
 import { QuickStart, Writer, type Note } from "./quick";
 import {
   LayoutGrid,
@@ -60,9 +62,19 @@ type Item = {
   status: string;
   ok?: boolean;
   warnings?: number;
+  failedPages?: number[];
   folder: string;
 };
-type Job = { items: Item[]; done: boolean; id: string; error?: string };
+type Job = {
+  canPause?: boolean;
+  paused?: boolean;
+  pausing?: boolean;
+  canResume?: boolean;
+  items: Item[];
+  done: boolean;
+  id: string;
+  error?: string;
+};
 async function request(
   url: string,
   method = "GET",
@@ -87,7 +99,7 @@ const capabilityLabels = {
 };
 function useModelPicker({
   passed,
-  connection: { provider, key, base, account },
+  connection: { provider, key, base, account, useSaved },
   model,
   choose,
   t,
@@ -97,6 +109,7 @@ function useModelPicker({
   connection: {
     provider: keyof typeof models;
     key: string;
+    useSaved?: boolean;
     base: string;
     account: string;
   };
@@ -116,7 +129,7 @@ function useModelPicker({
     setFilter("");
     setStatus("");
     return () => active.current?.abort();
-  }, [provider, key, base, account]);
+  }, [provider, key, base, account, useSaved]);
 
   useEffect(() => {
     setStatus((value) =>
@@ -129,7 +142,7 @@ function useModelPicker({
       ? ["modelBase", "enterBase"]
       : provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test(account)
         ? ["modelAccount", "account_invalid"]
-        : provider !== "loopback" && !key.trim()
+        : provider !== "loopback" && !key.trim() && !useSaved
           ? [
               "modelKey",
               provider === "custom" ? "key_missing" : "enterModelKey",
@@ -148,7 +161,7 @@ function useModelPicker({
       const data = await request(
         "/api/models",
         "POST",
-        JSON.stringify({ provider, key, base, account }),
+        JSON.stringify({ provider, key, base, account, useSaved }),
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -290,8 +303,8 @@ function useModelPicker({
         {model.trim() && <strong>{t(capabilityLabels[current])}</strong>}
         {incompatible
           ? t("chooseVisionModel")
-          : current === "unknown" && model.trim()
-            ? t("verifyVision")
+          : current === "unknown" && model.trim() && provider === "loopback"
+            ? t("视觉要求")
             : !model.trim()
               ? t("视觉要求")
               : null}
@@ -316,10 +329,14 @@ function useModelPicker({
 }
 type Inventory = Record<string, number | string | boolean>;
 function FileInfo({
+  range,
+  onRange,
   file,
   t,
   mode,
 }: {
+  range: string;
+  onRange: (input: string, pages?: number) => void;
   file: File;
   t: (key: string) => string;
   mode: string;
@@ -341,6 +358,11 @@ function FileInfo({
       live = false;
     };
   }, [file]);
+  const total = Number(info?.pages) || undefined;
+  const selection = pageNumbers(range, total);
+  useEffect(() => {
+    if (total) onRange(range, total);
+  }, [total, file]);
   return (
     <div className="inventory">
       {!info ? (
@@ -370,6 +392,12 @@ function FileInfo({
                 {t(k)} {info[k]}
               </span>
             ))}
+          {!!info.documentType && (
+            <div className="docRoute">
+              <b>{t(String(info.documentType))}</b> · {t(String(info.evidence))}
+              {mode === "auto" && <div>{t(String(info.recommendation))}</div>}
+            </div>
+          )}
           {info.partialTables && (
             <span className="warn">{t("gridFallback")}</span>
           )}
@@ -382,6 +410,30 @@ function FileInfo({
             </strong>
           )}
         </>
+      )}
+      {/\.pdf$/i.test(file.name) && (
+        <label className="pageRange">
+          {t("pdfRange")}
+          <input
+            type="text"
+            maxLength={1200}
+            placeholder="1-3, 5, 8"
+            value={range}
+            aria-invalid={!selection}
+            onChange={(e) => onRange(e.target.value, total)}
+          />
+          <span role="status" className={selection ? "" : "warn"}>
+            {!selection
+              ? t("pageRangeError")
+              : selection.length
+                ? t("pages") +
+                  " " +
+                  selection.length +
+                  " · " +
+                  selection.join(", ")
+                : t("all")}
+          </span>
+        </label>
       )}
     </div>
   );
@@ -404,6 +456,7 @@ function remember(key: string, value: string) {
   }
 }
 function App() {
+  const updates = useUpdateNotice();
   const [lang, setLang] = state(() => {
     const n = locales.indexOf(preference("documind.lang") || "en");
     return n < 0 ? 1 : n;
@@ -475,6 +528,8 @@ function App() {
     star(n);
   }
   function selectProfile(p: Profile) {
+    setVaultScope("");
+    setVaultStatus("");
     P(p.provider);
     M(p.model);
     A(p.account);
@@ -535,11 +590,19 @@ function App() {
     return true;
   }
   const [base, setBase] = state("");
+  const [ranges, setRanges] = state<
+    Map<File, { input: string; total?: number }>
+  >(new Map());
   const [files, F] = state<File[]>([]),
     [drag, D] = state(false),
     [online, O] = state(false),
     [help, H] = state(false),
     [history, L] = state<Job[] | null>(null);
+  useEffect(() => {
+    setRanges(
+      (old) => new Map([...old].filter(([file]) => files.includes(file))),
+    );
+  }, [files]);
   const [labelLanguage, setLabelLanguage] = state("auto");
   const [output, setOutput] = state({
     includeImages: true,
@@ -552,6 +615,9 @@ function App() {
   const [provider, P] = state<keyof typeof models>("local"),
     [model, M] = state(models.local),
     [key, K] = state(""),
+    [vaultAvailable, setVaultAvailable] = state(false),
+    [vaultScope, setVaultScope] = state(""),
+    [vaultStatus, setVaultStatus] = state(""),
     [account, A] = state(""),
     [native, setNative] = state(true),
     [vision, setVision] = state(false),
@@ -567,7 +633,16 @@ function App() {
   const local = provider === "local",
     loop = provider === "loopback",
     custom = provider === "custom",
+    scope = JSON.stringify([provider, base, account]),
+    useSaved = !!(
+      vaultAvailable &&
+      !key &&
+      !local &&
+      !loop &&
+      vaultScope === scope
+    ),
     cfg = {
+      ...(useSaved ? { useSaved: true } : {}),
       mode,
       lang,
       labelLanguage,
@@ -588,6 +663,7 @@ function App() {
       request("/api/health")
         .then((data) => {
           O(true);
+          setVaultAvailable(!!data.vault);
           setEngine(data.engine || "Apple Vision");
         })
         .catch(() => O(false));
@@ -599,7 +675,7 @@ function App() {
   const [passedModels, setPassedModels] = state<Set<string>>(new Set());
   useEffect(() => {
     setPassedModels(new Set());
-  }, [provider, key, account, base]);
+  }, [provider, key, account, base, useSaved]);
   const {
     picker,
     incompatible,
@@ -617,7 +693,7 @@ function App() {
   useEffect(() => {
     testVersion.current++;
     V("");
-  }, [provider, key, account, model, base]);
+  }, [provider, key, account, model, base, useSaved]);
   useEffect(() => {
     setReconnecting(false);
     if (!job || job.done || history) return;
@@ -721,6 +797,50 @@ function App() {
       S(false);
     }
   }
+  const vaultRevision = useRef(0);
+  useEffect(() => {
+    vaultRevision.current++;
+    setVaultScope("");
+    setVaultStatus("");
+  }, [scope]);
+  async function credential(action: "select" | "save" | "forget") {
+    if (
+      action !== "select" &&
+      !window.confirm(
+        t(action === "save" ? "vaultConfirm" : "vaultRemoveConfirm") +
+          "\n" +
+          (custom ? base : provider) +
+          (account ? " · " + account : ""),
+      )
+    )
+      return;
+    const revision = vaultRevision.current;
+    setVaultStatus("");
+    try {
+      const response = await request(
+        "/api/credentials/" + action,
+        "POST",
+        JSON.stringify({
+          provider,
+          base,
+          account,
+          ...(action === "save" ? { key: key.trim() } : {}),
+        }),
+      );
+      if (revision !== vaultRevision.current) return;
+      K("");
+      setVaultScope(response.saved ? scope : "");
+      setVaultStatus(
+        response.saved
+          ? "vaultSelected"
+          : action === "forget"
+            ? "vaultRemoved"
+            : "vaultNone",
+      );
+    } catch {
+      if (revision === vaultRevision.current) setVaultStatus("vaultError");
+    }
+  }
   async function testEngine() {
     if (!validateSelection()) return;
     const version = testVersion.current;
@@ -734,7 +854,11 @@ function App() {
       "/api/test",
       "POST",
       JSON.stringify(cfg),
-    ).catch(() => ({ ok: false, error: "操作失败，请检查本地服务" }));
+    ).catch((e) => ({
+      ok: false,
+      error:
+        e.message === "vaultError" ? e.message : "操作失败，请检查本地服务",
+    }));
     if (version !== testVersion.current) return;
     if (!local && result.ok) {
       setPassedModels((previous) => new Set(previous).add(model.trim()));
@@ -757,16 +881,32 @@ function App() {
       (vision || (ocr && !files.every((f) => /\.pdf$/i.test(f.name)))) &&
       !local &&
       (!model.trim() ||
-        (!loop && !key.trim()) ||
+        (!loop && !key.trim() && !useSaved) ||
         ((loop || custom) && !base.trim()) ||
         (provider === "cloudflare" && !account.trim()))
     )
       return U("请填写云端识别配置，或选择本地识别");
-    await submit(
-      files,
+    const pageRanges = files.map((f) => {
+      const entry = ranges.get(f);
+      return entry?.input.trim()
+        ? pageNumbers(entry.input, entry.total)
+        : undefined;
+    });
+    if (pageRanges.includes(null)) return U("pageRangeError");
+    const options =
       ocr || vision
         ? cfg
-        : { ...cfg, key: "", account: "", provider: "local", model: "" },
+        : {
+            ...cfg,
+            useSaved: undefined,
+            key: "",
+            account: "",
+            provider: "local",
+            model: "",
+          };
+    await submit(
+      files,
+      pageRanges.some(Boolean) ? { ...options, pageRanges } : options,
     );
     F([]);
   }
@@ -867,6 +1007,7 @@ function App() {
             <button onClick={() => H(true)} aria-label={t("使用帮助")}>
               <CircleHelp />{" "}
               <span className="max-sm:hidden">{t("使用帮助")}</span>
+              {updates.newTag && <small>{updates.newTag}</small>}
             </button>
           </div>
         </div>
@@ -906,7 +1047,39 @@ function App() {
             </p>
           </div>
           {job && !history ? (
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
+              {job.canPause && (
+                <button
+                  className="small"
+                  disabled={busy || job.pausing}
+                  onClick={() =>
+                    act(async () => {
+                      await request(api + job.id + "/pause", "POST", "{}");
+                    })
+                  }
+                >
+                  {t(job.pausing ? "pdfPausing" : "pdfPause")}
+                </button>
+              )}
+              {job.done && job.canResume && (
+                <button
+                  className="primary"
+                  disabled={busy || dirty}
+                  onClick={() =>
+                    act(async () => {
+                      const next = await request(
+                        api + job.id + "/resume",
+                        "POST",
+                        "{}",
+                      );
+                      J(next);
+                      I(0);
+                    })
+                  }
+                >
+                  {t(job.paused ? "pdfResume" : "retryOCR")}
+                </button>
+              )}
               <button
                 className="small"
                 onClick={() => act(() => remove(job.id))}
@@ -914,7 +1087,7 @@ function App() {
                 <Trash2 />
                 {job.done ? t("删除任务") : t("取消任务")}
               </button>
-              {job.done && !dirty && !job.error && (
+              {job.done && !job.paused && !dirty && !job.error && (
                 <a className="primary" href={api + job.id + "/DocuMind.zip"}>
                   <Archive />
                   {t("下载完整 ZIP")}
@@ -986,7 +1159,11 @@ function App() {
                       {h.items.length} {t("个文件")}
                     </button>
                     <span className="ml-auto">
-                      {h.done ? t("已结束") : t("处理中")}
+                      {h.paused
+                        ? t("pdfPaused")
+                        : h.done
+                          ? t("已结束")
+                          : t("处理中")}
                     </span>
                     {h.done && !h.error && h.items.some((i) => i.ok) && (
                       <a
@@ -1033,6 +1210,11 @@ function App() {
                     <span className="block truncate">{it.name}</span>
                     <small>
                       {t(it.status)}
+                      {!!it.failedPages?.length &&
+                        " · " +
+                          t("ocrFailedPages") +
+                          " " +
+                          it.failedPages.join(", ")}
                       {it.warnings
                         ? " · " + it.warnings + " " + t("条提醒")
                         : ""}
@@ -1045,6 +1227,9 @@ function App() {
                   ) : null}
                 </button>
               ))}
+              {(job.canPause || job.canResume) && (
+                <p className="docRoute">{t("checkpointHint")}</p>
+              )}
               <button className="small mt-5" onClick={reset}>
                 <Plus />
                 {t("新建转换")}
@@ -1188,7 +1373,18 @@ function App() {
                           <X />
                         </button>
                       </div>
-                      <FileInfo t={t} file={f} mode={mode} />
+                      <FileInfo
+                        t={t}
+                        file={f}
+                        mode={mode}
+                        range={ranges.get(f)?.input || ""}
+                        onRange={(input, total) => {
+                          setRanges((old) =>
+                            new Map(old).set(f, { input, total }),
+                          );
+                          U("");
+                        }}
+                      />
                     </div>
                   ))
                 )}
@@ -1493,18 +1689,75 @@ function App() {
                   id="modelAccount"
                   placeholder="Account ID"
                   value={account}
-                  onChange={(e) => A(e.target.value)}
+                  onChange={(e) => {
+                    A(e.target.value);
+                    K("");
+                  }}
                 />
               )}
               <input
                 id="modelKey"
                 type="password"
                 autoComplete="off"
-                placeholder={t(loop ? "密钥可选" : "API Key · 仅本次使用")}
+                placeholder={t(
+                  useSaved
+                    ? "vaultSelected"
+                    : loop
+                      ? "密钥可选"
+                      : "API Key · 仅本次使用",
+                )}
                 value={key}
-                onChange={(e) => K(e.target.value)}
+                disabled={busy}
+                onChange={(e) => {
+                  K(e.target.value);
+                  setVaultStatus("");
+                  setVaultScope("");
+                }}
               />
+              {!loop && vaultAvailable && (
+                <div className="credential">
+                  {key.trim() ? (
+                    <button
+                      className="small"
+                      disabled={busy}
+                      onClick={() => act(() => credential("save"))}
+                    >
+                      {t("vaultSave")}
+                    </button>
+                  ) : useSaved ? (
+                    <>
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() => {
+                          setVaultScope("");
+                          setVaultStatus("");
+                        }}
+                      >
+                        {t("vaultStop")}
+                      </button>
+                      <button
+                        className="small"
+                        disabled={busy}
+                        onClick={() => act(() => credential("forget"))}
+                      >
+                        {t("vaultRemove")}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      className="small"
+                      disabled={busy}
+                      onClick={() => act(() => credential("select"))}
+                    >
+                      {t("vaultSelect")}
+                    </button>
+                  )}
+                  <small role="status">{t(vaultStatus)}</small>
+                </div>
+              )}
               {picker}
+              {!loop && <small className="modelCost">{t("modelCost")}</small>}
               <button
                 className="small mt-2"
                 disabled={busy || loadingModels || incompatible}
@@ -1587,6 +1840,7 @@ function App() {
               </button>
             </div>
             <small>DocuMind · v{version}</small>
+            <UpdateCheck t={t} updates={updates} />
             {quick && (
               <p>
                 {t("quickHint")} {t("quickLimit")}

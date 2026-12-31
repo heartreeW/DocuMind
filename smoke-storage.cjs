@@ -1,4 +1,4 @@
-const { chromium } = require("playwright"),
+const { chromium } = require("playwright-core"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   { pathToFileURL } = require("node:url"),

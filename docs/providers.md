@@ -1,6 +1,6 @@
 # Configure recognition
 
-Open **Models** to configure and test a vision model. Save a named profile and star it to select it when entering **AI enhanced** from a local mode. Browser profiles retain endpoint, account ID and model ID. Re-enter the key after switching profiles or submitting a job. Automatic, Source fidelity and Local only use the built-in engine.
+Open **Models** to configure and test a vision model. Save a named profile and star it to select it when entering **AI enhanced** from a local mode. Browser profiles retain endpoint, account ID and model ID. Re-enter a temporary key after switching profiles or submitting a job. In v0.6.0-dev.2 you can also select a saved key explicitly. Automatic, Source fidelity and Local only use the built-in engine.
 
 ## Choose a model / 选择模型
 
@@ -36,3 +36,9 @@ Use a public HTTPS host on port 443. Leave credentials, query strings and the ro
 **Test image recognition** sends a generated image with five random digits. The answer must match the digits. External engines repeat this check when a file needs model recognition. A failed test can indicate an incorrect URL, credentials, a model without image input, or a response with extra text. A pass only confirms this example. Compare extracted numbers and tables with the originals.
 
 模型测试会发送随机数字图片，正式识别前还会再次测试。请核对服务地址、模型 ID 和密钥。使用第三方接口可能计费，请勿发送敏感文件。
+
+## System credentials / 系统凭据
+
+In the development build you can choose **Save in system key store** and confirm the destination. The same provider, endpoint and account share a key across models. Saving again replaces the previous key. **Stop using saved key** detaches it for this session. **Delete saved key** removes it from the operating system. Local model endpoints use temporary keys only. If the operating system denies access, type a temporary key. A model list or a previous test does not guarantee future access.
+
+开发版默认临时使用密钥。输入密钥后点「存入系统凭据库」，确认服务商、地址和账号。同一接口和账号下的模型共用一把密钥，再次保存会替换。切换后可点「使用本机已存密钥」。停用只断开当前选择，删除需单独确认。系统拒绝访问时可以手动填写。本地模型仅使用临时密钥。

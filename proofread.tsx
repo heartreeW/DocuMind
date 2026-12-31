@@ -7,6 +7,7 @@ import {
   Undo2,
   ScanText,
   Check,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -27,7 +28,7 @@ type Options = {
   change: (v: string) => void;
 };
 
-function collect(images: Options["images"], text: string) {
+export function collectFindings(images: Options["images"], text: string) {
   const result: Occurrence[] = [];
   for (const { path, checks } of images) {
     for (const finding of checks || []) {
@@ -39,6 +40,17 @@ function collect(images: Options["images"], text: string) {
           !text.startsWith(finding.text, at)
         )
           continue;
+        if (finding.reason === "duplicateLine") {
+          const previous = at - finding.text.length - 1;
+          if (
+            previous < 0 ||
+            (previous > 0 && text[previous - 1] !== "\n") ||
+            !text.startsWith(finding.text + "\n", previous) ||
+            (at + finding.text.length < text.length &&
+              text[at + finding.text.length] !== "\n")
+          )
+            continue;
+        }
         const line =
           text
             .slice(Math.max(0, at - 512), at)
@@ -58,15 +70,27 @@ function collect(images: Options["images"], text: string) {
       }
     }
   }
-  return result.sort((a, b) => a.at - b.at);
+  let end = 0;
+  return result
+    .sort((a, b) => a.at - b.at)
+    .filter((item) => {
+      if (item.at < end) return false;
+      end = item.at + item.text.length;
+      return true;
+    });
 }
-function patch(text: string, items: Occurrence[], values: Map<number, string>) {
+export function patchFindings(
+  text: string,
+  items: Occurrence[],
+  values: Map<number, string>,
+) {
   let cursor = 0;
   const out: string[] = [];
-  for (const { at, text: word } of items) {
+  for (const { at, text: word, reason } of items) {
     const value = values.get(at);
     if (value === undefined || value === word) continue;
-    out.push(text.slice(cursor, at), value);
+    const removeLine = reason === "duplicateLine" && value === "";
+    out.push(text.slice(cursor, removeLine ? at - 1 : at), value);
     cursor = at + word.length;
   }
   out.push(text.slice(cursor));
@@ -86,7 +110,7 @@ export default function Proofread({
   // after free-form edits, and re-enable them if those edits are undone.
   const [base] = useState(() => ({
     text: md,
-    items: revision ? [] : collect(images, md),
+    items: revision ? [] : collectFindings(images, md),
   }));
   const { items, text } = base;
   const [index, move] = useState(0);
@@ -94,7 +118,7 @@ export default function Proofread({
   const [values, setValues] = useState(new Map<number, string>());
   const [input, setInput] = useState<string>();
   const rendered = useMemo(
-    () => patch(text, items, values),
+    () => patchFindings(text, items, values),
     [text, items, values],
   );
   useEffect(() => {
@@ -108,6 +132,7 @@ export default function Proofread({
   const item = items[index];
   const { at, path, reason, text: word, suggestion, alt } = item;
   const replacement = values.get(at);
+  const duplicate = reason === "duplicateLine";
   const value = input ?? replacement ?? suggestion ?? word;
   const left = text
     .slice(Math.max(0, at - 48), at)
@@ -126,7 +151,7 @@ export default function Proofread({
     const next = new Map(values);
     if (value === undefined) next.delete(at);
     else next.set(at, value);
-    change(patch(text, items, next));
+    change(patchFindings(text, items, next));
     setValues(next);
     setInput(undefined);
     if (value !== undefined && next.size < items.length) {
@@ -183,34 +208,55 @@ export default function Proofread({
               <small>{alt ? t("proofAlt") : path}</small>
             </div>
             <div className="proofLine">
+              {duplicate && (
+                <>
+                  {word}
+                  <br />
+                </>
+              )}
               {left}
-              <mark>{replacement ?? word}</mark>
+              <mark>
+                {replacement === "" ? <del>{word}</del> : (replacement ?? word)}
+              </mark>
               {right}
             </div>
             <small>{t(reason)}</small>
-            <label>
-              {t("proofInput")}
-              <input
-                disabled={saving}
-                value={value}
-                onChange={(e) => setInput(e.target.value)}
-                maxLength={180}
-              />
-            </label>
+            {!duplicate && (
+              <label>
+                {t("proofInput")}
+                <input
+                  disabled={saving}
+                  value={value}
+                  onChange={(e) => setInput(e.target.value)}
+                  maxLength={180}
+                />
+              </label>
+            )}
             <div className="proofButtons">
-              <button
-                className="small"
-                disabled={
-                  saving ||
-                  !value.trim() ||
-                  value === (replacement ?? word) ||
-                  (alt && /[\[\]\\]/.test(value))
-                }
-                onClick={() => decide(value)}
-              >
-                <Check />
-                {t("proofChange")}
-              </button>
+              {duplicate ? (
+                <button
+                  className="small"
+                  disabled={saving || replacement === ""}
+                  onClick={() => decide("")}
+                >
+                  <Trash2 />
+                  {t("removeRepeat")}
+                </button>
+              ) : (
+                <button
+                  className="small"
+                  disabled={
+                    saving ||
+                    !value.trim() ||
+                    value === (replacement ?? word) ||
+                    (alt && /[\[\]\\]/.test(value))
+                  }
+                  onClick={() => decide(value)}
+                >
+                  <Check />
+                  {t("proofChange")}
+                </button>
+              )}
               {replacement !== undefined ? (
                 <button disabled={saving} onClick={() => decide()}>
                   <Undo2 />

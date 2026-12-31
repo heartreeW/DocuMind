@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0-dev.2 · build 21
+
+- Review local document classification, OCR omissions, repeated lines, and numeric discrepancies. Preserve original images and check complex headers against the source. Aligned borderless numeric tables are supported under conservative conditions.
+- Select PDF pages and keep physical page numbers. Pause or retry a single local PDF before the service shuts down. Successful OCR can be reused while the layout is rebuilt.
+- Edit tables, numbered lists and image descriptions. Add converted Markdown and linked images to the local library. Search by field and date. Export DOCX, HTML and text or use the print dialog for PDF.
+- Opt in to system credentials and startup update checks separately. Improved startup checks prevent opening an unrelated service on a busy port. Public CI still uses ad hoc Mac signing and unsigned Windows builds.
+
+本次开发版增加文档类型判断、重复行与数字校对、复杂表格、选页和本机识别恢复。可视化编辑、文档库与多格式导出支持日常笔记整理。系统凭据和启动时检查更新均需主动启用。当前构建仅供验证。
+
 ## v0.6.0-dev.1
 
 - **Compare original** now opens PDFs over ten pages one page at a time. Choose a page, step forward or backward, expand a table crop, or return to the full document. If edits make a location ambiguous, the reader shows the source page and a notice.

@@ -1,6 +1,12 @@
 import { draftExcerpt, Versions, versionKey } from "./versions";
-import { linkedPictures, pictureStore, type Pictures } from "./pictures";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  importNote,
+  missingPictures,
+  linkedPictures,
+  pictureStore,
+  type Pictures,
+} from "./pictures";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   backupDrafts,
   readBackup,
@@ -11,6 +17,8 @@ import {
 import { foldersAvailable, openFolder } from "./folder";
 import {
   FolderClock,
+  BookPlus,
+  Check,
   Trash2,
   Star,
   Search,
@@ -28,6 +36,7 @@ export type Note = {
   fromResult?: boolean;
   pictures?: Pictures;
   draft?: { key: string; revision: string };
+  match?: { start: number; end: number };
 };
 const prefix = "documind.draft.v1.";
 const preference = "documind.autosave";
@@ -143,6 +152,122 @@ function usePreference() {
   return { on, toggle, error };
 }
 
+// A converted result becomes an independent local copy only on request.
+// Reuse the portable archive, which excludes the upload and other batch items.
+export function AddToLibrary({
+  url,
+  md,
+  t,
+  disabled,
+}: {
+  url: string;
+  md: string;
+  t: Translate;
+  disabled?: boolean;
+}) {
+  const [busy, working] = useState(false);
+  const [error, fail] = useState("");
+  const [saved, savedAs] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!saved) return;
+    function refresh() {
+      try {
+        if (!read(saved)) savedAs("");
+      } catch {
+        savedAs("");
+      }
+    }
+    window.addEventListener("storage", refresh);
+    window.addEventListener(updated, refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(updated, refresh);
+    };
+  }, [saved]);
+  async function add() {
+    if (busy || disabled || saved || !confirm(t("libraryConfirm"))) return;
+    working(true);
+    fail("");
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const res = await fetch(url + "note.zip", { signal: controller.signal });
+      if (!res.ok) throw Error();
+      const { name, text, pictures } = await importNote(
+        new File([await res.blob()], "note.zip"),
+      );
+      if (controller.signal.aborted) return;
+      if (text !== md.replace(/\r\n?/g, "\n")) return fail("draftChanged");
+      if (missingPictures(pictures, text).length) return fail("backupMissing");
+      const draft = {
+        name,
+        text,
+        time: Date.now(),
+        revision: crypto.randomUUID(),
+        paths: Object.keys(pictures),
+      };
+      const [entry] = await restoreCopies([{ draft, pictures }], prefix);
+      savedAs(entry.key);
+      notify();
+    } catch {
+      if (!controller.signal.aborted) fail("draftFail");
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <>
+      <button
+        className="small"
+        type="button"
+        title={t("libraryConfirm")}
+        disabled={!!saved || busy || disabled || !md}
+        onClick={add}
+      >
+        {saved ? <Check /> : <BookPlus />}
+        {t(saved ? "libraryDone" : busy ? "正在处理…" : "addLibrary")}
+      </button>
+      {error && (
+        <small role="alert" className="warn">
+          {t(error)}
+        </small>
+      )}
+    </>
+  );
+}
+const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
+
+// Never use normalized offsets to select original text without checking them.
+// Unicode normalization can change length (for example, a ligature or accent).
+function bodyMatch(text: string, folded: string, terms: string[]) {
+  for (const term of terms) {
+    const start = folded.indexOf(term);
+    if (start === -1) continue;
+    const end = start + term.length;
+    if (normalize(text.slice(start, end)) === term) return { start, end };
+    const exact = text.indexOf(term);
+    if (exact !== -1) return { start: exact, end: exact + term.length };
+  }
+}
+
+function excerpt(text: string, name: string, match?: Note["match"]) {
+  if (!match) return draftExcerpt(text, name);
+  const { start, end } = match;
+  const left = Array.from(text.slice(Math.max(0, start - 32), start))
+    .slice(-14)
+    .join("");
+  return (
+    <>
+      {start > left.length ? "…" : ""}
+      {left}
+      <mark>{text.slice(start, Math.min(end, start + 96))}</mark>
+      {text.slice(end, end + 64)}
+    </>
+  );
+}
+
 export function DraftShelf({
   t,
   open,
@@ -165,17 +290,47 @@ export function DraftShelf({
   const categories = Array.from(
     new Set(list.map((d) => d.category).filter((x): x is string => !!x)),
   ).sort((a, b) => a.localeCompare(b, locale));
-  const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
+  const [scope, setScope] = useState("");
+  const [days, setDays] = useState(0);
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const filtered = stars || terms.length > 0 || !!category;
-  const visible = list.filter((item) => {
-    if (stars && !item.starred) return false;
-    if (category && category !== "c:" + (item.category || "")) return false;
-    if (!terms.length) return true;
-    const content = normalize(
-      (item.category || "") + "\n" + item.name + "\n" + item.text,
-    );
-    return terms.every((term) => content.includes(term));
+  const filtered = stars || terms.length > 0 || !!category || !!days || !!scope;
+  // This index only lives in memory. It is rebuilt when the records change,
+  // never on each keystroke, and isn't included in backups or local storage.
+  const searching = terms.length > 0;
+  const index = useMemo(
+    () =>
+      list.map((item) => ({
+        item,
+        title: searching ? normalize(item.name) : "",
+        body: searching ? normalize(item.text) : "",
+        group: searching ? normalize(item.category || "") : "",
+      })),
+    [list, searching],
+  );
+  const since = Date.now() - days * 86400000;
+  const visible = index.flatMap(({ item, title, body, group }) => {
+    if (stars && !item.starred) return [];
+    if (category && category !== "c:" + (item.category || "")) return [];
+    if (days && item.time < since) return [];
+    if (
+      !terms.every((term) =>
+        scope === "title"
+          ? title.includes(term)
+          : scope === "body"
+            ? body.includes(term)
+            : title.includes(term) ||
+              group.includes(term) ||
+              body.includes(term),
+      )
+    )
+      return [];
+    return [
+      {
+        ...item,
+        match:
+          scope === "title" ? undefined : bodyMatch(item.text, body, terms),
+      },
+    ];
   });
   if (order === "recent") visible.sort((a, b) => b.time - a.time);
   if (order === "name")
@@ -186,6 +341,8 @@ export function DraftShelf({
     );
   function reset() {
     selectCategory("");
+    setScope("");
+    setDays(0);
     search("");
     filterStars(false);
   }
@@ -365,7 +522,7 @@ export function DraftShelf({
         <details ref={details}>
           <summary>
             <FolderClock />
-            {t("restoreDraft")} ({list.length})
+            {t("libraryTitle")} ({list.length})
           </summary>
           <div className="shelfFilters">
             <label>
@@ -378,6 +535,26 @@ export function DraftShelf({
                 onChange={(e) => search(e.currentTarget.value)}
               />
             </label>
+            <select
+              className="scopeFilter"
+              aria-label={t("libraryScope")}
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+            >
+              <option value="">{t("libraryAll")}</option>
+              <option value="title">{t("libraryName")}</option>
+              <option value="body">{t("libraryText")}</option>
+            </select>
+            <select
+              className="dateFilter"
+              aria-label={t("libraryTime")}
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+            >
+              <option value="0">{t("libraryAny")}</option>
+              <option value="7">{t("libraryWeek")}</option>
+              <option value="30">{t("libraryMonth")}</option>
+            </select>
             <select
               className="groupFilter"
               aria-label={t("draftGroup")}
@@ -447,6 +624,8 @@ export function DraftShelf({
                         pictures,
                         name: d.name,
                         text: d.text,
+                        match:
+                          item.revision === d.revision ? item.match : undefined,
                         draft: { key: item.key, revision: d.revision },
                       });
                     } catch {
@@ -456,7 +635,7 @@ export function DraftShelf({
                 >
                   <span className="draftLabel">
                     <strong>{item.name}</strong>
-                    <small>{draftExcerpt(item.text, item.name)}</small>
+                    <small>{excerpt(item.text, item.name, item.match)}</small>
                   </span>
                   <small>{dateFormat.format(item.time)}</small>
                 </button>

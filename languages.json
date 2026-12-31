@@ -3454,5 +3454,761 @@
     "Testo alternativo",
     "Alternativtext",
     "圖片替代文字"
+  ],
+  "pdfRange": [
+    "页码范围",
+    "Page range",
+    "ページ範囲",
+    "Pages à convertir",
+    "Intervallo di pagine",
+    "Seitenbereich",
+    "頁碼範圍"
+  ],
+  "pageRangeError": [
+    "请填写有效页码，如 1-3, 5",
+    "Enter pages within this PDF, e.g. 1-3, 5",
+    "有効なページを入力してください（例 1-3, 5）",
+    "Pages incorrectes. Exemple 1-3, 5",
+    "Pagine non valide. Esempio 1-3, 5",
+    "Gültige Seiten angeben, z. B. 1-3, 5",
+    "請填寫有效頁碼，例如 1-3, 5"
+  ],
+  "pdfPause": [
+    "暂停",
+    "Pause",
+    "一時停止",
+    "Suspendre",
+    "Pausa",
+    "Pausieren",
+    "暫停"
+  ],
+  "pdfPaused": [
+    "已暂停",
+    "Paused",
+    "一時停止中",
+    "En pause",
+    "In pausa",
+    "Angehalten",
+    "已暫停"
+  ],
+  "pdfPausing": [
+    "处理完本页后暂停",
+    "Pausing after this page",
+    "このページの後で停止",
+    "Pause après cette page",
+    "Pausa dopo questa pagina",
+    "Pause nach dieser Seite",
+    "處理完本頁後暫停"
+  ],
+  "pdfResume": [
+    "继续转换",
+    "Resume conversion",
+    "変換を再開",
+    "Reprendre la conversion",
+    "Riprendi conversione",
+    "Konvertierung fortsetzen",
+    "繼續轉換"
+  ],
+  "retryOCR": [
+    "重试本地识别",
+    "Retry local OCR",
+    "ローカル OCR を再試行",
+    "Relancer l’OCR local",
+    "Riprova OCR locale",
+    "Lokale OCR wiederholen",
+    "重試本機辨識"
+  ],
+  "ocrFailedPages": [
+    "识别失败的页码",
+    "OCR failed on pages",
+    "OCR に失敗したページ",
+    "Échec OCR aux pages",
+    "OCR non riuscito nelle pagine",
+    "OCR fehlgeschlagen auf Seiten",
+    "辨識失敗的頁碼"
+  ],
+  "reusedOCR": [
+    "沿用本地识别结果的页码",
+    "Reused local OCR on pages",
+    "ローカル OCR を再利用したページ",
+    "Pages avec OCR local réutilisé",
+    "Pagine con OCR locale riutilizzato",
+    "Seiten mit wiederverwendeter OCR",
+    "沿用本機辨識結果的頁碼"
+  ],
+  "checkpointHint": [
+    "暂停或识别失败时，原文件和识别进度暂存于本机。删除任务或退出服务后清除。",
+    "Paused or failed OCR jobs keep the source and progress on this device until you delete the job or quit the service.",
+    "一時停止中や OCR 失敗時は原本と進捗を端末に保持します。タスク削除またはサービス終了で消去されます。",
+    "En cas de pause ou d’échec OCR, le fichier et la progression restent sur cet appareil jusqu’à la suppression de la tâche ou l’arrêt du service.",
+    "In caso di pausa o errore OCR, il file e i progressi restano sul dispositivo fino alla cancellazione del lavoro o alla chiusura del servizio.",
+    "Bei Pause oder OCR-Fehler bleiben Original und Fortschritt bis zum Löschen des Auftrags oder Beenden des Dienstes lokal gespeichert.",
+    "暫停或辨識失敗時，原檔案和進度暫存於本機。刪除任務或退出服務後清除。"
+  ],
+  "orderedMd": [
+    "编号列表",
+    "Numbered list",
+    "番号付きリスト",
+    "Liste numérotée",
+    "Elenco numerato",
+    "Nummerierte Liste",
+    "編號清單"
+  ],
+  "belowRow": [
+    "下方插入行",
+    "Insert row below",
+    "下に行を挿入",
+    "Insérer une ligne en dessous",
+    "Inserisci riga sotto",
+    "Zeile darunter einfügen",
+    "下方插入列"
+  ],
+  "rightCol": [
+    "右侧插入列",
+    "Insert column right",
+    "右に列を挿入",
+    "Insérer une colonne à droite",
+    "Inserisci colonna a destra",
+    "Spalte rechts einfügen",
+    "右側插入欄"
+  ],
+  "removeRow": [
+    "删除当前行",
+    "Delete selected row",
+    "選択した行を削除",
+    "Supprimer la ligne",
+    "Elimina riga",
+    "Zeile löschen",
+    "刪除目前列"
+  ],
+  "removeCol": [
+    "删除当前列",
+    "Delete selected column",
+    "選択した列を削除",
+    "Supprimer la colonne",
+    "Elimina colonna",
+    "Spalte löschen",
+    "刪除目前欄"
+  ],
+  "confirmRemove": [
+    "确定删除所选内容？",
+    "Delete the selected content?",
+    "選択した内容を削除しますか？",
+    "Supprimer le contenu sélectionné ?",
+    "Eliminare il contenuto selezionato?",
+    "Ausgewählten Inhalt löschen?",
+    "確定刪除所選內容？"
+  ],
+  "pictureAlt": [
+    "编辑图片替代文字",
+    "Edit image alt text",
+    "画像の代替テキストを編集",
+    "Modifier le texte alternatif",
+    "Modifica testo alternativo",
+    "Alternativtext bearbeiten",
+    "編輯圖片替代文字"
+  ],
+  "insertPicture": [
+    "插入图片",
+    "Insert image",
+    "画像を挿入",
+    "Insérer une image",
+    "Inserisci immagine",
+    "Bild einfügen",
+    "插入圖片"
+  ],
+  "deletePicture": [
+    "移除图片",
+    "Remove image",
+    "画像を削除",
+    "Retirer l’image",
+    "Rimuovi immagine",
+    "Bild entfernen",
+    "移除圖片"
+  ],
+  "moreFormats": [
+    "其他格式",
+    "More formats",
+    "他の形式",
+    "Autres formats",
+    "Altri formati",
+    "Weitere Formate",
+    "其他格式"
+  ],
+  "printPdf": [
+    "打印 / 另存为 PDF",
+    "Print / Save as PDF",
+    "印刷 / PDF に保存",
+    "Imprimer / Enregistrer en PDF",
+    "Stampa / Salva come PDF",
+    "Drucken / Als PDF speichern",
+    "列印 / 另存為 PDF"
+  ],
+  "textFile": [
+    "纯文本 (.txt)",
+    "Plain text (.txt)",
+    "テキスト (.txt)",
+    "Texte brut (.txt)",
+    "Testo semplice (.txt)",
+    "Nur Text (.txt)",
+    "純文字 (.txt)"
+  ],
+  "exportFail": [
+    "无法导出，请检查图片或改用 Markdown。",
+    "Export failed. Check images or save as Markdown.",
+    "書き出せません。画像を確認するか Markdown で保存してください。",
+    "Échec de l’export. Vérifiez les images ou enregistrez en Markdown.",
+    "Esportazione non riuscita. Controlla le immagini o salva in Markdown.",
+    "Export fehlgeschlagen. Bilder prüfen oder als Markdown speichern.",
+    "無法匯出，請檢查圖片或改用 Markdown。"
+  ],
+  "docScan": [
+    "扫描件",
+    "Scanned document",
+    "スキャン文書",
+    "Document numérisé",
+    "Documento scansionato",
+    "Scan",
+    "掃描文件"
+  ],
+  "docScanEvidence": [
+    "页面缺少可见文字层",
+    "No visible text layer",
+    "可視テキスト層なし",
+    "Aucun texte visible intégré",
+    "Nessun livello di testo visibile",
+    "Keine sichtbare Textebene",
+    "頁面缺少可見文字層"
+  ],
+  "docScanHint": [
+    "建议本机 OCR，逐页核对数字。",
+    "Use local OCR and check numbers on each page.",
+    "端末で OCR を実行し、各ページの数値を確認します。",
+    "Utilisez l’OCR local et vérifiez les chiffres de chaque page.",
+    "Usa l’OCR locale e verifica le cifre di ogni pagina.",
+    "Lokale OCR nutzen und Zahlen pro Seite prüfen.",
+    "建議使用本機 OCR，逐頁核對數字。"
+  ],
+  "docMixed": [
+    "混合型 PDF",
+    "Mixed PDF",
+    "混在 PDF",
+    "PDF mixte",
+    "PDF misto",
+    "Gemischtes PDF",
+    "混合型 PDF"
+  ],
+  "docMixedEvidence": [
+    "原生文字与扫描区域并存",
+    "Embedded text and scanned areas",
+    "テキストとスキャン領域が混在",
+    "Texte intégré et zones numérisées",
+    "Testo incorporato e aree scansionate",
+    "Text und gescannte Bereiche",
+    "原生文字與掃描區域並存"
+  ],
+  "docMixedHint": [
+    "建议保留原生文字，对扫描区域做本机 OCR。",
+    "Keep embedded text and run local OCR on scans.",
+    "テキストを保持し、スキャン部分に端末で OCR を実行します。",
+    "Conservez le texte et utilisez l’OCR local sur les zones numérisées.",
+    "Mantieni il testo ed esegui l’OCR locale sulle scansioni.",
+    "Text beibehalten und Scans lokal per OCR erfassen.",
+    "建議保留原生文字，對掃描區域做本機 OCR。"
+  ],
+  "docPaper": [
+    "学术论文",
+    "Research paper",
+    "論文",
+    "Article scientifique",
+    "Articolo scientifico",
+    "Fachartikel",
+    "學術論文"
+  ],
+  "docPaperEvidence": [
+    "检测到摘要和学术标记",
+    "Abstract and research markers",
+    "要旨と論文の特徴を検出",
+    "Résumé et repères scientifiques",
+    "Abstract e indicatori scientifici",
+    "Abstract und wissenschaftliche Merkmale",
+    "偵測到摘要和學術標記"
+  ],
+  "docPaperHint": [
+    "建议保留段落顺序，核对分栏和引文。",
+    "Preserve paragraph order and check columns and citations.",
+    "段落順を保持し、段組みと引用を確認します。",
+    "Conservez l’ordre des paragraphes et vérifiez les colonnes et citations.",
+    "Mantieni l’ordine dei paragrafi e verifica colonne e citazioni.",
+    "Absatzfolge erhalten und Spalten und Zitate prüfen.",
+    "建議保留段落順序，核對分欄與引文。"
+  ],
+  "docContract": [
+    "合同或协议",
+    "Contract or agreement",
+    "契約書",
+    "Contrat ou accord",
+    "Contratto o accordo",
+    "Vertrag oder Vereinbarung",
+    "合約或協議"
+  ],
+  "docContractEvidence": [
+    "包含合同、当事方和条款用语",
+    "Contract, party and clause markers",
+    "契約、当事者、条項の表記",
+    "Mentions du contrat, des parties et des clauses",
+    "Riferimenti a contratto, parti e clausole",
+    "Vertrags-, Parteien- und Klauselangaben",
+    "包含合約、當事方與條款用語"
+  ],
+  "docContractHint": [
+    "建议本机处理，核对金额、日期和条款编号。",
+    "Process locally and check amounts, dates and clause numbers.",
+    "端末で処理し、金額、日付、条項番号を確認します。",
+    "Traitez localement et vérifiez montants, dates et numéros de clauses.",
+    "Elabora in locale e verifica importi, date e numeri delle clausole.",
+    "Lokal verarbeiten und Beträge, Daten und Klauselnummern prüfen.",
+    "建議本機處理，核對金額、日期與條款編號。"
+  ],
+  "docTable": [
+    "表格文档",
+    "Tabular document",
+    "表を含む文書",
+    "Document avec tableaux",
+    "Documento con tabelle",
+    "Tabellendokument",
+    "表格文件"
+  ],
+  "docSheetEvidence": [
+    "包含工作表",
+    "Spreadsheet structure",
+    "ワークシートあり",
+    "Feuilles de calcul",
+    "Fogli di calcolo",
+    "Arbeitsblätter vorhanden",
+    "包含工作表"
+  ],
+  "docTableEvidence": [
+    "检测到行列结构",
+    "Rows and columns detected",
+    "行と列を検出",
+    "Lignes et colonnes détectées",
+    "Righe e colonne rilevate",
+    "Zeilen und Spalten erkannt",
+    "偵測到列與欄結構"
+  ],
+  "docTableHint": [
+    "建议保留表格结构，核对表头和数字。",
+    "Keep the table structure and check headers and numbers.",
+    "表の構造を保持し、見出しと数値を確認します。",
+    "Conservez la structure et vérifiez les en-têtes et chiffres.",
+    "Mantieni la struttura delle tabelle e verifica intestazioni e cifre.",
+    "Tabellenstruktur erhalten und Überschriften und Zahlen prüfen.",
+    "建議保留表格結構，核對表頭與數字。"
+  ],
+  "docInfographic": [
+    "疑似信息图",
+    "Likely infographic",
+    "インフォグラフィックの可能性",
+    "Infographie probable",
+    "Probabile infografica",
+    "Vermutlich Infografik",
+    "疑似資訊圖"
+  ],
+  "docGraphicEvidence": [
+    "短文本配有步骤或箭头",
+    "Short labels with steps or arrows",
+    "短いラベルと手順または矢印",
+    "Libellés courts avec étapes ou flèches",
+    "Etichette brevi con passaggi o frecce",
+    "Kurze Texte mit Schritten oder Pfeilen",
+    "短文字搭配步驟或箭頭"
+  ],
+  "docInfographicHint": [
+    "建议保留原图，对照检查阅读顺序。",
+    "Keep the image and compare the reading order.",
+    "元画像を保持し、読み順を照合します。",
+    "Conservez l’image et comparez l’ordre de lecture.",
+    "Mantieni l’immagine e confronta l’ordine di lettura.",
+    "Bild behalten und Lesereihenfolge abgleichen.",
+    "建議保留原圖，對照檢查閱讀順序。"
+  ],
+  "docImage": [
+    "图片",
+    "Image",
+    "画像",
+    "Image",
+    "Immagine",
+    "Bild",
+    "圖片"
+  ],
+  "docImageEvidence": [
+    "单张图像",
+    "Single image file",
+    "単一画像ファイル",
+    "Fichier image unique",
+    "File immagine singolo",
+    "Einzelne Bilddatei",
+    "單張圖像"
+  ],
+  "docImageHint": [
+    "建议保留原图，用本机 OCR 提取文字。",
+    "Keep the image and extract text with local OCR.",
+    "元画像を保持し、端末の OCR で文字を抽出します。",
+    "Conservez l’image et extrayez le texte par OCR local.",
+    "Mantieni l’immagine ed estrai il testo con l’OCR locale.",
+    "Bild behalten und Text lokal per OCR erfassen.",
+    "建議保留原圖，用本機 OCR 擷取文字。"
+  ],
+  "docSlides": [
+    "演示文稿",
+    "Presentation",
+    "プレゼンテーション",
+    "Présentation",
+    "Presentazione",
+    "Präsentation",
+    "簡報"
+  ],
+  "docSlideEvidence": [
+    "包含幻灯片",
+    "Slide structure",
+    "スライドあり",
+    "Diapositives détectées",
+    "Diapositive rilevate",
+    "Folien erkannt",
+    "包含投影片"
+  ],
+  "docSlidesHint": [
+    "建议按幻灯片顺序保留图文。",
+    "Keep images and text in slide order.",
+    "スライド順に画像と文字を保持します。",
+    "Conservez les images et le texte dans l’ordre des diapositives.",
+    "Mantieni immagini e testo nell’ordine delle diapositive.",
+    "Bilder und Text in Folienreihenfolge behalten.",
+    "建議按投影片順序保留圖文。"
+  ],
+  "docText": [
+    "普通文档",
+    "General document",
+    "一般文書",
+    "Document standard",
+    "Documento standard",
+    "Allgemeines Dokument",
+    "一般文件"
+  ],
+  "docTextEvidence": [
+    "未检测到特定版式",
+    "No distinctive layout detected",
+    "特定のレイアウトなし",
+    "Aucune mise en page particulière détectée",
+    "Nessun layout specifico rilevato",
+    "Kein besonderes Layout erkannt",
+    "未偵測到特定版面"
+  ],
+  "docTextHint": [
+    "建议优先提取原生文字。",
+    "Extract embedded text first.",
+    "埋め込みテキストを優先します。",
+    "Extrayez le texte intégré en priorité.",
+    "Estrai prima il testo incorporato.",
+    "Eingebetteten Text zuerst übernehmen.",
+    "建議優先擷取原生文字。"
+  ],
+  "duplicateLine": [
+    "疑似连续重复行，请对照原图。",
+    "Possible repeated line. Check the image.",
+    "連続する同じ行を元画像で確認してください。",
+    "Ligne répétée possible. Comparez avec l’image.",
+    "Possibile riga ripetuta. Verifica l’immagine.",
+    "Mögliche doppelte Zeile. Mit dem Bild abgleichen.",
+    "疑似連續重複列，請對照原圖。"
+  ],
+  "missingGlyph": [
+    "疑似缺失字符，请对照原图。",
+    "Possible missing character. Check the image.",
+    "欠落の可能性がある文字を元画像で確認してください。",
+    "Caractère potentiellement manquant. Comparez avec l’image.",
+    "Possibile carattere mancante. Verifica l’immagine.",
+    "Möglicherweise fehlt ein Zeichen. Mit dem Bild abgleichen.",
+    "疑似缺少字元，請對照原圖。"
+  ],
+  "removeRepeat": [
+    "移除重复行",
+    "Remove repeated line",
+    "重複行を削除",
+    "Retirer la ligne répétée",
+    "Rimuovi riga ripetuta",
+    "Doppelte Zeile entfernen",
+    "移除重複列"
+  ],
+  "checkUpdates": [
+    "检查更新",
+    "Check for updates",
+    "更新を確認",
+    "Rechercher des mises à jour",
+    "Verifica aggiornamenti",
+    "Nach Updates suchen",
+    "檢查更新"
+  ],
+  "checkUpdatesHint": [
+    "仅查询 GitHub 正式版，不发送文档或密钥，不自动安装。",
+    "Checks GitHub for stable releases. No documents or keys are sent. Installation is manual.",
+    "GitHub の正式版のみ確認します。文書やキーの送信、自動インストールは行いません。",
+    "Recherche les versions stables sur GitHub. Aucun document ni clé ne sont envoyés. Installation manuelle.",
+    "Cerca versioni stabili su GitHub. Nessun documento o chiave viene inviato. Installazione manuale.",
+    "Prüft stabile Versionen auf GitHub. Dokumente und Schlüssel bleiben lokal. Manuelle Installation.",
+    "僅查詢 GitHub 正式版，不傳送文件或金鑰，不自動安裝。"
+  ],
+  "checkingUpdates": [
+    "正在检查…",
+    "Checking…",
+    "確認中…",
+    "Recherche…",
+    "Verifica in corso…",
+    "Suche läuft…",
+    "正在檢查…"
+  ],
+  "updateError": [
+    "暂时无法检查更新，请稍后再试。",
+    "Could not check for updates. Please try again later.",
+    "更新を確認できません。しばらくしてから再試行してください。",
+    "Vérification impossible. Réessayez plus tard.",
+    "Verifica non riuscita. Riprova più tardi.",
+    "Suche fehlgeschlagen. Bitte später erneut versuchen.",
+    "暫時無法檢查更新，請稍後再試。"
+  ],
+  "updateCurrent": [
+    "暂无更新的正式版",
+    "No newer stable release",
+    "新しい正式版はありません",
+    "Aucune version stable plus récente",
+    "Nessuna versione stabile più recente",
+    "Keine neuere stabile Version",
+    "暫無更新的正式版"
+  ],
+  "updateOpen": [
+    "前往 GitHub 查看新版",
+    "View release on GitHub",
+    "GitHub で新版を表示",
+    "Voir la version sur GitHub",
+    "Vedi la versione su GitHub",
+    "Version auf GitHub ansehen",
+    "前往 GitHub 查看新版"
+  ],
+  "libraryTitle": [
+    "本地文档库与草稿",
+    "Local library & drafts",
+    "ローカル文書と下書き",
+    "Bibliothèque locale et brouillons",
+    "Libreria locale e bozze",
+    "Lokale Bibliothek und Entwürfe",
+    "本機文件庫與草稿"
+  ],
+  "addLibrary": [
+    "加入本地文档库",
+    "Save to local library",
+    "ローカルに保存",
+    "Ajouter à la bibliothèque locale",
+    "Salva nella libreria locale",
+    "Lokal ablegen",
+    "加入本機文件庫"
+  ],
+  "libraryConfirm": [
+    "将 Markdown 和引用的图片作为独立草稿保存在此浏览器？原始文件不会加入文档库。",
+    "Save the Markdown and linked images as a separate draft in this browser? The original file stays outside the library.",
+    "Markdown と参照画像を別の下書きとしてこのブラウザに保存しますか？元のファイルは含まれません。",
+    "Enregistrer le Markdown et les images liées comme brouillon dans ce navigateur ? Le fichier original est exclu.",
+    "Salvare Markdown e immagini come bozza separata in questo browser? Il file originale non verrà incluso.",
+    "Markdown und verknüpfte Bilder als eigenen Entwurf in diesem Browser speichern? Die Originaldatei bleibt außerhalb der Bibliothek.",
+    "將 Markdown 和引用的圖片儲存為此瀏覽器中的獨立草稿？原始檔案不會加入文件庫。"
+  ],
+  "libraryDone": [
+    "已保存到本地文档库",
+    "Saved to local library",
+    "ローカルに保存しました",
+    "Ajouté à la bibliothèque locale",
+    "Salvato nella libreria locale",
+    "Lokal gespeichert",
+    "已儲存到本機文件庫"
+  ],
+  "libraryScope": [
+    "搜索范围",
+    "Search in",
+    "検索範囲",
+    "Rechercher dans",
+    "Cerca in",
+    "Suchbereich",
+    "搜尋範圍"
+  ],
+  "libraryAll": [
+    "全部内容",
+    "All fields",
+    "すべて",
+    "Tous les champs",
+    "Tutti i campi",
+    "Alle Felder",
+    "全部內容"
+  ],
+  "libraryName": [
+    "仅标题",
+    "Title only",
+    "タイトルのみ",
+    "Titre seul",
+    "Solo titolo",
+    "Nur Titel",
+    "僅標題"
+  ],
+  "libraryText": [
+    "仅正文",
+    "Body only",
+    "本文のみ",
+    "Texte seul",
+    "Solo testo",
+    "Nur Text",
+    "僅內文"
+  ],
+  "libraryTime": [
+    "修改时间",
+    "Last modified",
+    "更新日",
+    "Dernière modification",
+    "Ultima modifica",
+    "Zuletzt geändert",
+    "修改時間"
+  ],
+  "libraryAny": [
+    "不限时间",
+    "Any time",
+    "期間指定なし",
+    "Toute période",
+    "Qualsiasi data",
+    "Jederzeit",
+    "不限時間"
+  ],
+  "libraryWeek": [
+    "最近 7 天",
+    "Last 7 days",
+    "過去 7 日間",
+    "7 derniers jours",
+    "Ultimi 7 giorni",
+    "Letzte 7 Tage",
+    "最近 7 天"
+  ],
+  "libraryMonth": [
+    "最近 30 天",
+    "Last 30 days",
+    "過去 30 日間",
+    "30 derniers jours",
+    "Ultimi 30 giorni",
+    "Letzte 30 Tage",
+    "最近 30 天"
+  ],
+  "autoUpdates": [
+    "启动时自动检查 GitHub 正式版，每天最多一次",
+    "Check GitHub at startup, at most once a day",
+    "起動時に GitHub を自動確認（1日1回まで）",
+    "Vérifier GitHub au démarrage, une fois par jour au maximum",
+    "Verifica GitHub all’avvio, al massimo una volta al giorno",
+    "Beim Start auf GitHub prüfen, höchstens einmal täglich",
+    "啟動時自動檢查 GitHub 正式版，每天最多一次"
+  ],
+  "vaultSave": [
+    "存入系统凭据库",
+    "Save in system key store",
+    "システムにキーを保存",
+    "Enregistrer dans le trousseau",
+    "Salva nel portachiavi",
+    "Im Schlüsselspeicher sichern",
+    "存入系統憑證庫"
+  ],
+  "vaultStop": [
+    "停用已存密钥",
+    "Stop using saved key",
+    "保存キーの使用を停止",
+    "Ne plus utiliser la clé",
+    "Disattiva chiave salvata",
+    "Gespeicherten Schlüssel deaktivieren",
+    "停用已存金鑰"
+  ],
+  "vaultRemove": [
+    "删除已存密钥",
+    "Delete saved key",
+    "保存キーを削除",
+    "Supprimer la clé",
+    "Elimina chiave",
+    "Schlüssel löschen",
+    "刪除已存金鑰"
+  ],
+  "vaultSelect": [
+    "使用本机已存密钥",
+    "Use saved key",
+    "保存済みキーを使用",
+    "Utiliser la clé enregistrée",
+    "Usa chiave salvata",
+    "Gespeicherten Schlüssel verwenden",
+    "使用本機已存金鑰"
+  ],
+  "vaultSelected": [
+    "正在使用本机已存密钥",
+    "Using saved key",
+    "保存済みキーを使用中",
+    "Clé enregistrée utilisée",
+    "Chiave salvata in uso",
+    "Gespeicherter Schlüssel aktiv",
+    "正在使用本機已存金鑰"
+  ],
+  "vaultRemoved": [
+    "已从系统凭据库删除",
+    "Key removed from system storage",
+    "保存キーを削除しました",
+    "Clé retirée du trousseau",
+    "Chiave rimossa dal portachiavi",
+    "Schlüssel aus dem System entfernt",
+    "已從系統憑證庫刪除"
+  ],
+  "vaultNone": [
+    "此接口没有保存的密钥",
+    "No key saved for this endpoint",
+    "この接続先に保存キーはありません",
+    "Aucune clé pour ce service",
+    "Nessuna chiave per questo servizio",
+    "Kein Schlüssel für diesen Endpunkt",
+    "此介面沒有儲存的金鑰"
+  ],
+  "vaultConfirm": [
+    "在本机系统凭据库中保存密钥？这会替换该接口和账号已保存的密钥。",
+    "Save this API key in the system key store? This replaces any key for this endpoint and account.",
+    "システムにキーを保存し、この接続先とアカウントの既存キーを上書きしますか？",
+    "Enregistrer cette clé dans le trousseau système et remplacer celle de ce service et compte ?",
+    "Salvare la chiave nel portachiavi e sostituire quella di questo servizio e account?",
+    "Schlüssel im System speichern und einen vorhandenen Schlüssel für diesen Endpunkt und dieses Konto ersetzen?",
+    "在本機系統憑證庫儲存金鑰？這會取代此介面和帳號已儲存的金鑰。"
+  ],
+  "vaultRemoveConfirm": [
+    "从本机系统凭据库删除此接口和账号的密钥？",
+    "Delete the key for this endpoint and account from the system key store?",
+    "接続先とアカウントのキーをシステムから削除しますか？",
+    "Supprimer la clé de ce service et compte du trousseau système ?",
+    "Rimuovere la chiave di questo servizio e account dal portachiavi?",
+    "Schlüssel für diesen Endpunkt und dieses Konto aus dem System löschen?",
+    "從本機系統憑證庫刪除此介面和帳號的金鑰？"
+  ],
+  "vaultError": [
+    "无法访问已存密钥。请检查接口和系统权限，或手动输入密钥。",
+    "Key store unavailable. Check the endpoint and system permissions or enter the key manually.",
+    "キーを使用できません。接続先と権限を確認するか手動で入力してください。",
+    "Vérifiez le service et les autorisations ou entrez la clé manuellement.",
+    "Verifica servizio e permessi o inserisci la chiave manualmente.",
+    "Endpunkt und Systemrechte prüfen oder Schlüssel manuell eingeben.",
+    "無法存取已存金鑰。請檢查介面和系統權限，或手動輸入金鑰。"
+  ],
+  "modelCost": [
+    "获取列表不发送图片。测试会发送一张样图，转换前还会再次测试，服务商可能按次或用量计费。",
+    "Loading models sends no images. Testing sends one sample and conversion repeats the check. Your provider may charge for both.",
+    "一覧取得では画像を送りません。テストと変換前に各1枚の確認画像を送り、料金がかかる場合があります。",
+    "La liste ne transmet aucune image. Le test et la vérification avant conversion envoient chacun un exemple et peuvent être facturés.",
+    "La lista non invia immagini. Il test e il controllo prima della conversione inviano un esempio ciascuno e possono comportare costi.",
+    "Die Modellliste sendet keine Bilder. Test und Prüfung vor der Konvertierung senden je ein Beispiel und können Kosten verursachen.",
+    "取得清單不傳送圖片。測試會傳送一張範例圖，轉換前會再次測試，供應商可能收費。"
   ]
 }

@@ -11,6 +11,10 @@ import {
   Heading2,
   List,
   ListChecks,
+  ListOrdered,
+  Trash2,
+  Rows3,
+  Columns3,
   Pilcrow,
   Quote,
   Table2,
@@ -149,19 +153,22 @@ function Field({
   cell = false,
   mark,
   done,
+  continuing = false,
 }: {
   from: number;
   to: number;
   value: string;
   cell?: boolean;
   mark?: string;
-  done?: () => void;
+  done?: (next: boolean) => void;
+  continuing?: boolean;
 }) {
   const session = useContext(Editing)!;
   const ref = useRef<HTMLSpanElement>(null);
   const group = useRef({});
   const { source, t, change } = session;
   const adding = mark !== undefined;
+  const proceed = useRef(false);
   const label = t(adding ? "writeHere" : cell ? "editCell" : "editText");
   // Let the browser own the caret and IME composition until this field blurs.
   useLayoutEffect(() => {
@@ -172,7 +179,8 @@ function Field({
   function update(el: HTMLSpanElement) {
     const next = el.innerText.replace(/\r\n?/g, "\n").replace(/\n$/, "");
     if (next === value) return change(source, group.current);
-    const prefix = adding && next ? spacing(source) + mark : "";
+    const prefix =
+      adding && next ? (continuing ? "\n" : spacing(source)) + mark : "";
     const text = literal(next, cell);
     change(
       source.slice(0, from) + prefix + text + source.slice(to),
@@ -196,7 +204,8 @@ function Field({
       onBlur={(e) => {
         e.currentTarget.textContent = value;
         session.focus(false);
-        done?.();
+        done?.(proceed.current);
+        proceed.current = false;
       }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -206,6 +215,7 @@ function Field({
           e.currentTarget.blur();
         } else if (e.key === "Enter" && (!e.shiftKey || cell)) {
           e.preventDefault();
+          proceed.current = adding && !!e.currentTarget.innerText.trim();
           e.currentTarget.blur();
           if (adding) session.append();
         }
@@ -218,10 +228,13 @@ function Field({
 export function AddBlock() {
   const { t, source, append, change } = useContext(Editing)!;
   const [mark, setMark] = useState("");
+  const [continuing, resume] = useState(false);
+  const numbered = /^\d+\. $/.test(mark);
   const choices = [
     ["", "visualParagraph", Pilcrow],
     ["## ", "headingMd", Heading2],
     ["- ", "listMd", List],
+    ["1. ", "orderedMd", ListOrdered],
     ["- [ ] ", "checkMd", ListChecks],
     ["> ", "quoteMd", Quote],
   ] as const;
@@ -235,8 +248,9 @@ export function AddBlock() {
             type="button"
             aria-label={t("appendBlock") + " " + t(key)}
             title={t(key)}
-            aria-pressed={mark === prefix}
+            aria-pressed={numbered ? prefix === "1. " : mark === prefix}
             onClick={() => {
+              resume(false);
               setMark(prefix);
               append();
             }}
@@ -268,7 +282,13 @@ export function AddBlock() {
       <div className={mark === "## " ? "newHeading" : ""}>
         {mark && mark !== "## " && (
           <span aria-hidden="true">
-            {mark === "> " ? "❯ " : mark === "- " ? "• " : "☐ "}
+            {numbered
+              ? mark
+              : mark === "> "
+                ? "❯ "
+                : mark === "- "
+                  ? "• "
+                  : "☐ "}
           </span>
         )}
         <Field
@@ -276,7 +296,12 @@ export function AddBlock() {
           to={source.length}
           value=""
           mark={mark}
-          done={() => setMark("")}
+          continuing={continuing}
+          done={(next) => {
+            const more = next && (numbered || mark.startsWith("- "));
+            resume(more);
+            setMark(more ? (numbered ? parseInt(mark) + 1 + ". " : mark) : "");
+          }}
         />
       </div>
     </div>
@@ -288,8 +313,17 @@ function spacing(source: string) {
   return source.endsWith("\n") ? "\n" : "\n\n";
 }
 
-// Only expand rectangular top-level GFM tables with explicit outer pipes.
-// Preserve every existing cell, including escaped pipes and column alignment.
+// Retain verbatim GFM cells (including escaped pipes, whitespace and alignment).
+// Structural edits only apply to rectangular top-level tables with outer pipes.
+function cells(line: string) {
+  const cuts = Array.from(line.matchAll(/\\.|\|/g))
+    .filter((m) => m[0] === "|")
+    .map((m) => m.index!);
+  if (cuts[0] !== 0 || cuts.length < 2 || line.slice(cuts.at(-1)! + 1).trim())
+    return [];
+  return cuts.slice(1).map((end, i) => line.slice(cuts[i] + 1, end));
+}
+
 export const VisualTable: NonNullable<Components["table"]> = ({
   node,
   children,
@@ -297,8 +331,20 @@ export const VisualTable: NonNullable<Components["table"]> = ({
 }) => {
   const session = useContext(Editing);
   const ref = useRef<HTMLTableElement>(null);
+  const [selection, select] = useState<{ row: number; col: number }>();
+  function identify(target: EventTarget) {
+    if (!session || !(target instanceof HTMLElement)) return;
+    const cell = target.closest("td, th") as HTMLTableCellElement | null;
+    if (cell && cell.parentElement instanceof HTMLTableRowElement)
+      select({ row: cell.parentElement.rowIndex, col: cell.cellIndex });
+  }
   const table = (
-    <table ref={ref} {...props}>
+    <table
+      ref={ref}
+      {...props}
+      onFocusCapture={(e) => identify(e.target)}
+      onClick={(e) => identify(e.target)}
+    >
       {children}
     </table>
   );
@@ -307,51 +353,108 @@ export const VisualTable: NonNullable<Components["table"]> = ({
   const start = node?.position?.start,
     end = node?.position?.end.offset;
   const lines = source.slice(start?.offset, end).split("\n");
-  const count = (line: string) =>
-    line.replace(/\\./g, "").split("|").length - 2;
-  const columns = count(lines[0]);
+  const grid = lines.map(cells);
+  const columns = grid[0].length;
   const safe =
     start?.column === 1 &&
     start.offset != null &&
     end != null &&
     columns > 0 &&
-    lines.every(
-      (line) =>
-        /^\|.*\|[ \t]*$/.test(line) &&
-        count(line) === columns &&
-        /\|[ \t]*$/.test(line.replace(/\\./g, "")),
-    );
-  function expand(row: boolean) {
-    if (!safe || !start) return;
-    const updated = row
-      ? [...lines, "|" + "   |".repeat(columns)]
-      : lines.map((line, i) => line + (i === 1 ? " --- |" : "   |"));
+    grid.length >= 2 &&
+    grid.every((row) => row.length === columns);
+  const current =
+    selection && selection.row < lines.length - 1 && selection.col < columns
+      ? selection
+      : undefined;
+  function update(row: boolean, index: number, remove = false) {
+    if (
+      !safe ||
+      !start ||
+      index < 0 ||
+      (remove && (row ? !index : columns < 2))
+    )
+      return;
+    // Row zero is the header, the following source line is the alignment rule.
+    const at = row ? index + 1 : index;
+    if (remove) {
+      const values = row
+        ? grid[at]
+        : grid.flatMap((r, i) => (i === 1 ? [] : [r[at]]));
+      if (values.some((v) => v.trim()) && !confirm(t("confirmRemove"))) return;
+    }
+    const updated = lines.slice();
+    if (row) {
+      if (remove) updated.splice(at, 1);
+      else updated.splice(at, 0, "|" + "   |".repeat(columns));
+    } else {
+      grid.forEach((r, i) => {
+        if (remove) r.splice(at, 1);
+        else r.splice(at, 0, i === 1 ? " --- " : "   ");
+        updated[i] =
+          "|" +
+          r.join("|") +
+          "|" +
+          lines[i].slice(lines[i].lastIndexOf("|") + 1);
+      });
+    }
+    select(undefined);
     change(
       source.slice(0, start.offset) + updated.join("\n") + source.slice(end),
     );
-    focusAfterRender(() => {
-      ref.current
-        ?.querySelector<HTMLElement>(
-          row
-            ? "tbody tr:last-child td:first-child .visualText"
-            : "thead th:last-child .visualText",
-        )
-        ?.focus();
-    });
+    if (!remove)
+      focusAfterRender(() => {
+        const target =
+          ref.current?.rows[row ? index : 0]?.cells[row ? 0 : index];
+        target?.querySelector<HTMLElement>(".visualText")?.focus();
+      });
   }
   return (
     <div className="noteTable">
       <div>{table}</div>
       {safe && (
         <div className="expandTable">
-          <button onClick={() => expand(true)}>
+          <button type="button" onClick={() => update(true, lines.length - 1)}>
             <Plus />
             {t("addNoteRow")}
           </button>
-          <button onClick={() => expand(false)}>
+          <button type="button" onClick={() => update(false, columns)}>
             <Plus />
             {t("addNoteCol")}
           </button>
+          {current && (
+            <>
+              <button
+                type="button"
+                onClick={() => update(true, current.row + 1)}
+              >
+                <Rows3 />
+                {t("belowRow")}
+              </button>
+              <button
+                type="button"
+                onClick={() => update(false, current.col + 1)}
+              >
+                <Columns3 />
+                {t("rightCol")}
+              </button>
+              <button
+                type="button"
+                disabled={!current.row}
+                onClick={() => update(true, current.row, true)}
+              >
+                <Trash2 />
+                {t("removeRow")}
+              </button>
+              <button
+                type="button"
+                disabled={columns < 2}
+                onClick={() => update(false, current.col, true)}
+              >
+                <Trash2 />
+                {t("removeCol")}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

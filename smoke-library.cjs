@@ -1,5 +1,5 @@
 // Run after building both editors and starting the local server.
-const { chromium } = require("playwright");
+const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const fs = require("node:fs");

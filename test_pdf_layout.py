@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 
 from convert import ImageBudget, convert
 from inspection import inspect_file
+from pdf_layout import page_grids
 
 HEADER = ("Code", "Item", "Amount")
 A = ("01", "Alpha", "1,200")
@@ -29,6 +30,39 @@ def grid(page, rows, top, left=40):
             page.insert_text(
                 (left + 150 * j + 8, top + i * 30 + 18), value, fontsize=10
             )
+
+
+def borderless(page, rows, top):
+    # The PDF stream is column-major. Last column is right-aligned.
+    for col in (2, 0, 1):
+        for i, row in enumerate(rows):
+            value = row[col]
+            if value:
+                x = (52, 186, 466 - pdf.get_text_length(value, fontsize=10))[col]
+                page.insert_text((x, top + 24 * i), value, fontsize=10)
+
+
+def nested(page, top, name="Revenue", blank=False):
+    # Region spans all three header rows, Revenue spans three columns,
+    # FY25 spans two columns. One body label also spans two records.
+    for row in range(6):
+        y = top + row * 30
+        page.draw_line((160 if row in (1, 2, 4) else 40, y), (520, y))
+    for j, start in enumerate((0, 0, 2, 1, 0)):
+        x = 40 + j * 120
+        page.draw_line((x, top + start * 30), (x, top + 150))
+    for i, row in enumerate(
+        (
+            ("Region", name, "", ""),
+            ("", "FY25", "", "FY26"),
+            ("", "Q1", "" if blank else "Q2", "Q1"),
+            ("East", "1,200", "", "3"),
+            ("", "4", "5.2%", "6"),
+        )
+    ):
+        for j, value in enumerate(row):
+            if value:
+                page.insert_text((48 + j * 120, top + 18 + i * 30), value, fontsize=10)
 
 
 class LayoutTests(unittest.TestCase):
@@ -233,6 +267,78 @@ class LayoutTests(unittest.TestCase):
         self.assertNotIn("pdfTable", self.events)
         self.assertIn("note", md.split("Source note")[0])
         self.assertIn("52", md)
+
+    def test_nested_headers_preserve_merged_body_and_cross_page_rows(self):
+        nested(self.page(), 580)
+        nested(self.page(), 50)
+        md = self.convert()
+        self.assertEqual(
+            md.count(
+                "| Region | Revenue / FY25 / Q1 | Revenue / FY25 / Q2 | Revenue / FY26 / Q1 |"
+            ),
+            1,
+        )
+        self.assertEqual(md.count("| East | 1,200 |  | 3 |\n|  | 4 | 5.2% | 6 |"), 2)
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+
+    def test_changed_parent_headers_do_not_join(self):
+        nested(self.page(), 580)
+        nested(self.page(), 50, name="Cost")
+        md = self.convert()
+        self.assertIn("Revenue / FY25 / Q2", md)
+        self.assertIn("Cost / FY25 / Q2", md)
+        self.assertEqual(self.events, ["pdfTable", "pdfTable"])
+
+    def test_empty_subheading_is_not_filled_from_its_neighbor(self):
+        nested(self.page(), 60, blank=True)
+        md = self.convert()
+        self.assertNotIn("pdfTable", self.events)
+        self.assertEqual(md.count("Revenue"), 1)
+        self.assertIn("1,200", md)
+
+    def test_borderless_table_between_paragraphs(self):
+        p = self.page()
+        p.insert_text((40, 50), "Annual report")
+        borderless(p, [HEADER, A, ("02", "A|B", "8.6%"), C], 100)
+        p.insert_text((40, 220), "Source note")
+        md = self.convert()
+        self.assertIn(
+            "| Code | Item | Amount |\n|---|---|---|\n| 01 | Alpha | 1,200 |", md
+        )
+        self.assertIn(r"| 02 | A\|B | 8.6% |", md)
+        self.assertLess(md.index("Annual report"), md.index("| Code |"))
+        self.assertLess(md.index("| 03 |"), md.index("Source note"))
+        self.assertEqual(self.events, ["pdfTable"])
+        self.assertEqual(self.inventory["tables"], 1)
+        self.ocr.assert_not_called()
+
+    def test_borderless_repeated_header_and_anchors(self):
+        borderless(self.page(), [HEADER, A, B, C], 650)
+        borderless(self.page(), [HEADER, B, C, A], 60)
+        md = self.convert()
+        self.assertEqual(md.count("| Code |"), 1)
+        self.assertEqual(md.count("| 03 | Gamma | 900 |"), 2)
+        self.assertEqual(self.inventory["possibleJoins"], 1)
+        self.assertEqual(self.events, ["pdfTable", "pdfJoined"])
+        for entry in self.report["pdfDetails"]:
+            self.assertEqual(md.splitlines()[entry["line"] - 1], entry["anchor"])
+
+    def test_borderless_rejects_sparse_or_unlabelled_rows_and_prose(self):
+        for rows in (
+            [HEADER, A, B],
+            [A, B, C, A],
+            [HEADER, A, B, C, ("04", "", "1")],
+            [HEADER, A, B, ("03", "Gamma", "USD")],
+            [HEADER, *(("Brief", "Small", "Notes") for _ in range(4))],
+        ):
+            with self.subTest(rows=rows):
+                p = self.page()
+                borderless(p, rows, 75)
+                self.assertEqual(
+                    page_grids(p, p.get_text("dict", sort=True)["blocks"], ruled=False),
+                    [],
+                )
 
     def test_indented_headers_do_not_interleave_prose_columns(self):
         p = self.page()

@@ -20,29 +20,25 @@ if __name__ == "__main__":
 
         from server import PORT, app
 
-        if sys.platform == "win32" and "--test" not in sys.argv:
-            import threading
-            import time
-            import webbrowser
+        class DesktopServer(uvicorn.Server):
+            async def startup(self, sockets=None):
+                await super().startup(sockets=sockets)
+                if not self.started:
+                    return
+                if "--launcher-pipe" in sys.argv:
+                    print("DOCUMIND_READY", flush=True)
+                elif sys.platform == "win32" and "--test" not in sys.argv:
+                    import threading
+                    import webbrowser
 
-            import httpx
+                    print("DocuMind - keep this window open. Press Ctrl+C to quit.")
+                    threading.Thread(
+                        target=webbrowser.open,
+                        args=(f"http://127.0.0.1:{PORT}/",),
+                        daemon=True,
+                    ).start()
 
-            def launch():
-                for _ in range(80):
-                    try:
-                        if httpx.get(
-                            f"http://127.0.0.1:{PORT}/api/health",
-                            trust_env=False,
-                            timeout=1,
-                        ).json()["online"]:
-                            webbrowser.open(f"http://127.0.0.1:{PORT}/")
-                            return
-                    except (httpx.HTTPError, ValueError, KeyError, TypeError, OSError):
-                        time.sleep(0.25)
-
-            print("DocuMind - keep this window open. Press Ctrl+C to quit.")
-            threading.Thread(target=launch, daemon=True).start()
-        uvicorn.run(
+        config = uvicorn.Config(
             app,
             host="127.0.0.1",
             port=PORT,
@@ -51,3 +47,4 @@ if __name__ == "__main__":
             http="h11",
             ws="none",
         )
+        DesktopServer(config).run()

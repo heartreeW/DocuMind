@@ -1,3 +1,4 @@
+import "./editor.css";
 import { saveFolder, foldersAvailable } from "./folder";
 import {
   linkedPictures,
@@ -39,6 +40,8 @@ import {
   Italic,
   List,
   ListChecks,
+  ListOrdered,
+  ImagePlus,
   Plus,
   Quote,
   ShieldCheck,
@@ -307,9 +310,14 @@ export function FormatBar({
       }
     } else {
       const lines = content.split("\n");
-      const remove = lines.every((line) => line.startsWith(mark));
+      const markers = lines.map((_, i) =>
+        mark === "1. " ? i + 1 + ". " : mark,
+      );
+      const remove = lines.every((line, i) => line.startsWith(markers[i]));
       content = lines
-        .map((line) => (remove ? line.slice(mark.length) : mark + line))
+        .map((line, i) =>
+          remove ? line.slice(markers[i].length) : markers[i] + line,
+        )
         .join("\n");
       if (el.selectionStart === el.selectionEnd)
         offset = Math.max(
@@ -332,6 +340,7 @@ export function FormatBar({
     ["boldMd", "**", Bold],
     ["italicMd", "_", Italic],
     ["listMd", "- ", List],
+    ["orderedMd", "1. ", ListOrdered],
     ["checkMd", "- [ ] ", ListChecks],
     ["quoteMd", "> ", Quote],
     ["tableMd", "table", Table2],
@@ -371,6 +380,12 @@ export function Writer({
   const [md, set] = useState(note.text),
     [name, rename] = useState(note.name);
   const edit = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!note.match || !edit.current) return;
+    const { start, end } = note.match;
+    edit.current.focus();
+    edit.current.setSelectionRange(start, end);
+  }, [note.match]);
   const [paste, setPaste] = useState(note);
   const [pictures, store] = useState<Pictures>(note.pictures || {});
   const draft = useDraft(note, setDirty, pictures, openCopy);
@@ -411,6 +426,7 @@ export function Writer({
   const hasPictures = Object.keys(linkedPictures(pictures, md)).length > 0;
   const missing = missingPictures(pictures, md);
   const repair = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   function reconnect(files: FileList) {
     const all = { ...pictures };
     let count = 0;
@@ -560,6 +576,13 @@ export function Writer({
           }}
         />
         <CopyMarkdown text={md} t={t} />
+        <ExportMenu
+          t={t}
+          md={md}
+          name={file}
+          pictures={pictures}
+          disabled={exporting}
+        />
         {foldersAvailable && (
           <button
             className="small"
@@ -663,6 +686,27 @@ export function Writer({
           <FormatBar t={t} edit={edit} change={change} disabled={exporting} />
         )}
         <div className="noteHistory">
+          <input
+            ref={picker}
+            hidden
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            onChange={(e) => {
+              if (e.target.files?.length)
+                insertPictures(Array.from(e.target.files));
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={exporting}
+            title={t("insertPicture")}
+            aria-label={t("insertPicture")}
+            onClick={() => picker.current?.click()}
+          >
+            <ImagePlus />
+          </button>
           <button
             disabled={!history.back.length || exporting}
             aria-label={t("noteUndo")}
@@ -804,5 +848,70 @@ export function Writer({
         </div>
       </div>
     </section>
+  );
+}
+
+export function ExportMenu({
+  name,
+  md,
+  t,
+  pictures,
+  url,
+  disabled,
+}: {
+  name: string;
+  md: string;
+  t: Translate;
+  pictures?: Pictures;
+  url?: string;
+  disabled?: boolean;
+}) {
+  const [busy, working] = useState(false);
+  const [message, show] = useState("");
+  async function start(format: string) {
+    if (!format || !md || busy || disabled) return;
+    const reason = noteLimit(md, pictures || {});
+    if (reason) return show(reason);
+    if (
+      format !== "txt" &&
+      pictures &&
+      missingPictures(pictures, md).length &&
+      !confirm(t("partialNote"))
+    )
+      return;
+    working(true);
+    show("");
+    try {
+      const { exportDocument } = await import("./noteExport");
+      await exportDocument(format, name, md, pictures, url, t("uiLocale"));
+    } catch {
+      show("exportFail");
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <>
+      <select
+        className="small exportFormats"
+        aria-label={t("moreFormats")}
+        disabled={!md || busy || disabled}
+        value=""
+        onChange={(e) => start(e.target.value)}
+      >
+        <option value="" disabled>
+          {t(busy ? "正在处理…" : "moreFormats")}
+        </option>
+        <option value="docx">Word (.docx)</option>
+        <option value="pdf">{t("printPdf")}</option>
+        <option value="html">HTML (.html)</option>
+        <option value="txt">{t("textFile")}</option>
+      </select>
+      {message && (
+        <small className="warn" role="alert">
+          {t(message)}
+        </small>
+      )}
+    </>
   );
 }

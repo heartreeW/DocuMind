@@ -2,7 +2,7 @@ name: Desktop installers
 on:
   workflow_dispatch:
   push:
-    branches: ['test/windows-*']
+    branches: ['main', 'test/windows-*']
     tags: ['v*']
     paths-ignore:
       - '.github/workflows/upgrade-test.yml'
@@ -12,6 +12,9 @@ permissions:
   contents: read
 jobs:
   build:
+    # Normal main pushes skip the expensive installer jobs. A marked commit
+    # builds both packages for validation without creating a release.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || contains(github.event.head_commit.message, '[build-desktop]')
     strategy:
       fail-fast: false
       matrix:
@@ -20,6 +23,8 @@ jobs:
     timeout-minutes: 25
     env:
       PYTHONUTF8: '1'
+      # Public runners have no signing credentials. Keep release notes accurate.
+      DOCUMIND_SIGNING: local
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +41,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node test-portable.cjs
+      - run: node test-update.cjs
+      - run: node test-proofread.cjs
       - run: npm run build
       - if: runner.os == 'macOS'
         run: npm run notes
@@ -52,6 +59,7 @@ jobs:
           clang -fobjc-arc vision.m -framework Foundation -framework Vision -o vision
           DOCUMIND_PYTHON=python zsh freeze.sh
           zsh bundle.sh
+          python packaging-app/check-startup.py release/DocuMind.app/Contents/Resources/DocuMindServer/DocuMindServer
           python packaging-app/check.py release/DocuMind.app/Contents/Resources/DocuMindServer/DocuMindServer
           zsh packaging-app/dmg.sh
       - uses: actions/upload-artifact@v4
@@ -63,7 +71,7 @@ jobs:
             release/DocuMind-Notes.html
           if-no-files-found: error
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

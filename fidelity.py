@@ -71,58 +71,50 @@ def prefer_rescan(layer, reading):
     """Require a substantial, corroborated gain before replacing an OCR layer."""
     if not reading.strip() or wrong_language(layer, reading):
         return False
-    # A missing multi-digit value, sign or unit warrants manual comparison.
-    missing = Counter(amounts(layer)) - Counter(amounts(reading))
-    if any(len(value) > 1 for value in missing):
+    # Even one lost or reordered digit may be a date or a clause number.
+    # An iterator preserves order and consumes each occurrence only once.
+    fresh_amounts = iter(amounts(reading))
+    if any(value not in fresh_amounts for value in amounts(layer)):
         return False
     # Even a very short layer may contain only the page title. Keep all of
     # its text intact when accepting a longer reading in that case.
     original = " ".join(layer.split())
     fresh = " ".join(reading.split())
-    if (
-        not missing
-        and len(original) >= 4
-        and len(fresh) >= 2 * len(original)
-        and original in fresh
-    ):
-        return True
-    old, new = Counter(tokens(layer)), Counter(tokens(reading))
-    common = old & new
-    return (
-        new.total() >= 2 * old.total()
-        and common.total() >= max(8, 0.6 * old.total())
-        and sum(word.isalpha() for word in common) >= 4
-    )
-
-
-def _low_overlap(source, answer):
-    if not answer.strip() or wrong_language(source, answer):
-        return True
-    if re.match(
-        r"(?i)^(?:the|this) (?:image|picture|diagram) (?:shows|presents|depicts|illustrates|provides)",
-        answer.strip(),
-    ) and not source.lower().startswith(answer[:15].lower()):
-        return True
-    a, b = Counter(tokens(source)), Counter(tokens(answer))
-    if a.total() < 8:
+    if original and fresh.count(original) > 1:
         return False
-    common = (a & b).total()
-    return common < 0.55 * a.total() or common < 0.55 * b.total()
+    if Counter(m[0] for m in _repetitions(reading)) - Counter(
+        m[0] for m in _repetitions(layer)
+    ):
+        return False
+    if len(original) >= 4 and len(fresh) >= 2 * len(original) and original in fresh:
+        return True
+    old, new = tokens(layer), tokens(reading)
+    remaining = iter(new)
+    return (
+        len(old) >= 8
+        and len(new) >= 2 * len(old)
+        and sum(word.isalpha() for word in set(old)) >= 4
+        and all(word in remaining for word in old)
+    )
 
 
 # Keep signs, scale, units and the order of values. A grouping comma is
 # equivalent only in an unambiguous thousands group.
 _AMOUNT = re.compile(
-    r"(?:(?:USD|EUR|GBP|CNY|JPY|RMB|[$¥€£])\s*)?[+\-−]?"
+    r"(?:(?:<=|>=|[<>≤≥≈≠±])[ \t]*)?"
+    r"(?:[+\-−][ \t]*)?(?:(?:USD|EUR|GBP|CNY|JPY|RMB|[$¥€£])[ \t]*(?:[+\-−][ \t]*)?)?"
     r"(?:\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
     r"(?:[eE][+\-]?\d+)?"
-    r"(?:[ \t]?(?:%|‰|万元|亿元|元|美元|分钟|小时|千克|公斤|毫升|公里|°[CF]|[$¥€£]|"
+    r"(?:[ \t]?(?:%|‰|万元|亿元|萬元|億元|元|美元|分钟|分鐘|小时|小時|千克|公斤|毫升|公里|°[CF]|[$¥€£]|"
     r"(?:km|kg|mg|ml|GB|MB|USD|EUR|GBP|JPY|CNY|RMB|mm|cm|ms|kWh|mL|MHz|kHz|Hz|m|g|s|h|L)(?![a-zA-Z])))?"
 )
 # Only flag letter/digit mixtures with numerical context. Never correct an ID.
 _SUSPECT = re.compile(
-    r"(?<![A-Za-z0-9])[+-]?[\dOolI]+(?:[.,][\dOolI]+)*(?:[%‰]|(?![a-zA-Z0-9]))"
+    r"(?<![A-Za-z0-9])(?:"
+    r"(?:2[0Oo]|[1lI]9)[\dOolISB]{2}(?=年|[-/]\d{1,2}\b)|"
+    r"[+-]?[\dOolI]+(?:[.,][\dOolI]+)*(?:[%‰]|(?![a-zA-Z0-9])))"
 )
+_MISSING = re.compile(r"\ufffd+")
 _ISOLATED = re.compile(r"^[^\S\r\n]*([A-Za-zΑ-ωА-я])[^\S\r\n]*$", re.MULTILINE)
 _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
 # An embedded zero in a lowercase word or a letter before a zero-led
@@ -130,17 +122,46 @@ _TERM = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*")
 _MIXED_CODE = re.compile(r"[a-z]0[a-z]|[a-z][lI]0[0-9]{1,5}$")
 
 
+def _value(match):
+    value = re.sub(r"\s", "", match.group()).replace("<=", "≤").replace(">=", "≥")
+    if re.search(r"\d,\d{3}(?:[.,]|\D|$)", value) and not re.search(
+        r"\d\.\d+,|(?<!\d)0,", value
+    ):
+        value = value.replace(",", "")
+    return value
+
+
 def amounts(text):
     text = normalize("NFKC", text).replace("−", "-")
     result = []
     for match in _AMOUNT.finditer(text):
-        value = re.sub(r"\s", "", match.group())
-        if re.search(r"\d,\d{3}(?:[.,]|\D|$)", value) and not re.search(
-            r"\d\.\d+,", value
+        value = _value(match)
+        # Parentheses can signify a loss in financial statements.
+        if (
+            match.start()
+            and text[match.start() - 1] == "("
+            and text[match.end() : match.end() + 1] == ")"
         ):
-            value = value.replace(",", "")
+            value = "(" + value + ")"
         result.append(value)
     return result
+
+
+def _repetitions(text):
+    """Return just the second and subsequent identical prose lines."""
+    previous = ""
+    for match in re.finditer(r"(?m)^[^\n]*", text):
+        line = match[0]
+        if (
+            previous == line
+            and 12 <= len(line) <= 160
+            and "|" not in line
+            and "\t" not in line
+            and "\r" not in line
+            and sum(ch.isalpha() for ch in line) >= 8
+        ):
+            yield match
+        previous = line
 
 
 def review_fragments(text):
@@ -155,7 +176,7 @@ def review_fragments(text):
             value = match.group()
             if (
                 any(ch.isdigit() for ch in value)
-                and any(ch in "OolI" for ch in value)
+                and any(ch in "OolISB" for ch in value)
                 and (
                     sum(ch.isdigit() for ch in value) >= 2
                     or any(c in value for c in ".,%‰")
@@ -167,6 +188,15 @@ def review_fragments(text):
                 fragments[word] = "ambiguousLetter"
             elif word.isalnum() and _MIXED_CODE.search(word) and word not in fragments:
                 fragments[word] = "ambiguousCode"
+        for match in _MISSING.finditer(line):
+            fragments[match[0]] = "missingGlyph"
+    for match in _repetitions(text):
+        if not any(
+            m[0] in fragments
+            for pattern in (_SUSPECT, _MISSING, _TERM)
+            for m in pattern.finditer(match[0])
+        ):
+            fragments.setdefault(match[0], "duplicateLine")
     return [{"text": word, "reason": reason} for word, reason in fragments.items()]
 
 
@@ -189,10 +219,16 @@ def differences(source, answer):
 
     if terms(source) != terms(answer):
         reasons.append("terms")
-    a, b = tokens(source), tokens(answer)
+
+    # A single dropped negation or duplicated clause can be critical even when
+    # the two readings otherwise overlap. Normalize grouping, not wording.
+    def words(text):
+        return tokens(_AMOUNT.sub(_value, normalize("NFKC", text).replace("−", "-")))
+
+    a, b = words(source), words(answer)
     if a != b and Counter(a) == Counter(b):
         reasons.append("order")
-    if not reasons and _low_overlap(source, answer):
+    if not reasons and (a != b or not answer.strip()):
         reasons.append("wording")
     return reasons
 
@@ -204,7 +240,7 @@ def unfaithful(source, answer):
 def alternative(text, reason):
     """Offer a candidate only. Names, IDs and even numbers can be intentional."""
     if reason == "ambiguousNumber":
-        return text.translate(str.maketrans("OolI", "0011"))
+        return text.translate(str.maketrans("OolISB", "001158"))
     if reason == "ambiguousLetter":
         if text in {"Al", "A1"}:
             return "AI"
@@ -230,7 +266,12 @@ class OcrMarks:
         by_text = {check["text"]: check for check in checks}
 
         matches = []
+        for match in _repetitions(text):
+            check = by_text.get(match[0])
+            if check and check["reason"] == "duplicateLine":
+                matches.append((*match.span(), check))
         for matcher, reason in (
+            (_MISSING, "missingGlyph"),
             (_SUSPECT, "ambiguousNumber"),
             (_TERM, "ambiguousLetter"),
             (_TERM, "ambiguousCode"),

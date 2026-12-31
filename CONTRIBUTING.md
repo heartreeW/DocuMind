@@ -64,3 +64,9 @@ Run `node smoke-reconnect.cjs` with Playwright, Chrome and a running test server
 For the RC acceptance run, add `--mixed-batches 5` to the stability command. Each round converts the same set of ten JPEGs, ten scanned PDFs, and two each of Word, Excel, PowerPoint and two-page table PDFs. The service stays running between the text and mixed phases. Use the project's Python dependencies and install psutil on Windows for resident memory readings.
 
 The Windows upgrade workflow passes `--stability` to the upgrade check. It uses the exact upgraded executable for 100 cycles and five mixed rounds. On the disposable Windows runner it starts the application without `--test` and checks the home page and engine on a temporary loopback port. This verifies the local service. Interactive installation prompts and the default browser window still require desktop testing.
+
+## Development build checks
+
+Run `node test-proofread.cjs` and `node test-update.cjs` without a server. With Playwright Core, Chrome and the desktop test service, run `node smoke-ranges.cjs` for selected pages and local PDF recovery. Build both web and offline bundles before running `node smoke-shelf.cjs` and `node smoke-editor.cjs` for library search, visual editing and export.
+
+Use **Desktop installers → Run workflow** on main for both platforms. A main commit containing `[build-desktop]` also runs the two installer jobs. The publish job requires a pushed version tag. See [signing instructions](packaging-app/SIGNING.md).

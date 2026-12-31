@@ -38,3 +38,9 @@ FastAPI serves the Vite build and API on 127.0.0.1. The desktop app uses port 87
 ## Localization
 
 Indices are shared across the frontend, workers and saved language preferences. Preserve the order zh-CN, en, ja, fr, it, de, zh-TW. Add new languages at the end. Display order is independent. Check placeholder substitution, especially `{host}`, and page labels when adding a locale.
+
+## Recovery and ranges
+
+The upload configuration can include `pageRanges`, aligned with its file list. Each entry is null or a list of one-based physical PDF pages. A worker validates the selection against the actual file and sorts and deduplicates it. The inventory in the queue describes the whole file. The report describes only the selection.
+
+`POST /api/jobs/{id}/pause` requests a stop at a page boundary for a single local PDF. The worker stores nonempty local OCR output under the job's private source directory. `POST /api/jobs/{id}/resume` rebuilds layout and anchors while reusing matching image reads on the same page. A partial result remains available under its original ID. Checkpoints are temporary and do not support a service restart. Cloud jobs never retry this way.

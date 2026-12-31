@@ -72,22 +72,29 @@ const ImageNode: NonNullable<Components["img"]> = ({ src: raw, alt, node }) => {
     position !== undefined
   ) {
     return (
-      <InlinePicture
-        key={src}
-        blob={pictures[src]}
-        alt={alt || ""}
-        t={t}
-        insert={(ocr) => {
-          if (text === deferred)
-            change(
-              text.slice(0, position) +
-                "\n\n" +
-                ocr.trimEnd() +
-                (text.slice(position).startsWith("\n\n") ? "" : "\n\n") +
-                text.slice(position),
-            );
-        }}
-      />
+      <>
+        <InlinePicture
+          key={src}
+          blob={pictures[src]}
+          alt={alt || ""}
+          t={t}
+          insert={(ocr) => {
+            if (text === deferred)
+              change(
+                text.slice(0, position) +
+                  "\n\n" +
+                  ocr.trimEnd() +
+                  (text.slice(position).startsWith("\n\n") ? "" : "\n\n") +
+                  text.slice(position),
+              );
+          }}
+        />
+        <PictureTools
+          start={node?.position?.start.offset}
+          end={position}
+          alt={alt || ""}
+        />
+      </>
     );
   }
   return url &&
@@ -197,5 +204,54 @@ export default function Preview({
         </article>
       </ImageContext.Provider>
     </Editing.Provider>
+  );
+}
+
+// Restrict alt edits to inline links. Reference images may be shared across
+// the document and changing their label would also change the destination.
+function PictureTools({
+  start,
+  end,
+  alt,
+}: {
+  start?: number;
+  end: number;
+  alt: string;
+}) {
+  const session = useContext(Editing);
+  if (!session || start === undefined) return null;
+  const { source, change, t } = session;
+  const image = source.slice(start, end);
+  const match = /^!\[(?:\\.|[^\[\]\\])*\]\(/.exec(image);
+  if (!match) return null;
+  return (
+    <span className="pictureTools">
+      <button
+        type="button"
+        onClick={() => {
+          const next = prompt(t("pictureAlt"), alt);
+          if (next === null || next === alt) return;
+          const label = next
+            .replace(/[\r\n]+/g, " ")
+            .replace(/([\\\x60*_[\]<>~&|])/g, "\\$1");
+          change(
+            source.slice(0, start + 2) +
+              label +
+              source.slice(start + match[0].length - 2),
+          );
+        }}
+      >
+        {t("pictureAlt")}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (confirm(t("confirmRemove")))
+            change(source.slice(0, start) + source.slice(end));
+        }}
+      >
+        {t("deletePicture")}
+      </button>
+    </span>
   );
 }

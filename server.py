@@ -16,10 +16,14 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
+import vault
+from checkpoints import page_selection
 from provider import diagnose, list_models, recognize
+from update_check import router as update_router
 
 PORT = int(os.environ.get("DOCUMIND_PORT", "8765"))
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(update_router)
 work = tempfile.TemporaryDirectory(prefix="documind-")
 root = Path(work.name)
 jobs = {}
@@ -55,6 +59,7 @@ async def guard(req: Request, next_call):
 def health():
     return {
         "online": True,
+        "vault": vault.available(),
         "build": os.environ.get("DOCUMIND_BUILD", ""),
         "engine": "RapidOCR" if sys.platform == "win32" else "Apple Vision",
     }
@@ -67,9 +72,45 @@ async def history():
 
 def snapshot(j, job):
     result = {"id": j, "items": job["items"], "done": job["done"]}
+    for flag in ("canPause", "pausing", "paused", "canResume"):
+        if job.get(flag):
+            result[flag] = True
     if job.get("error"):
         result["error"] = job["error"]
     return result
+
+
+@app.post("/api/credentials/{action}")
+async def credentials(action: str, req: Request):
+    # A browser can explicitly save, select or remove a credential. It can
+    # never read it back, even as a masked value.
+    if (
+        action not in ("save", "select", "forget")
+        or int(req.headers["content-length"]) > 16384
+    ):
+        raise HTTPException(400, "vaultError")
+    try:
+        cfg = await req.json()
+        async with slots:
+            if action == "select":
+                return {"saved": await asyncio.to_thread(vault.saved, cfg)}
+            await asyncio.to_thread(
+                vault.save if action == "save" else vault.forget, cfg
+            )
+            return {"saved": action == "save"}
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "vaultError") from None
+
+
+async def connection(cfg):
+    if not isinstance(cfg, dict):
+        raise HTTPException(400, "vaultError")
+    if "useSaved" not in cfg:
+        return cfg
+    try:
+        return await asyncio.to_thread(vault.resolve, cfg)
+    except vault.VaultError:
+        raise HTTPException(400, "vaultError") from None
 
 
 @app.post("/api/models")
@@ -78,7 +119,7 @@ async def models(req: Request):
         if int(req.headers["content-length"]) <= 16384:
             cfg = await req.json()
             async with slots:
-                return await asyncio.to_thread(list_models, cfg)
+                return await asyncio.to_thread(list_models, await connection(cfg))
     except (ValueError, RecursionError):
         pass
     return {"models": [], "error": "listFailed"}
@@ -90,7 +131,9 @@ async def test(req: Request):
         cfg = await req.json()
         async with slots:
             with tempfile.TemporaryDirectory() as d:
-                error = await asyncio.to_thread(diagnose, cfg, Path(d) / "test.png")
+                error = await asyncio.to_thread(
+                    diagnose, await connection(cfg), Path(d) / "test.png"
+                )
                 return {"ok": not error, "error": error}
     except (ValueError, AttributeError, TypeError, OSError):
         return {"ok": False}
@@ -274,23 +317,48 @@ async def edit_document(j: str, number: int, req: Request):
     return {"revision": report["revision"]}
 
 
+# Only local, single-PDF jobs support checkpoints. Keep the exact input and
+# successful OCR in the private temporary directory until retry/delete/exit.
+def allow_resume(cfg, items):
+    return (
+        len(items) == 1
+        and items[0]["name"].lower().endswith(".pdf")
+        and (
+            cfg.get("provider") == "local"
+            or cfg.get("mode") in ("auto", "faithful", "offline")
+        )
+    )
+
+
+def start_job(j, items, cfg):
+    job = jobs[j] = {"items": items, "done": False}
+    if allow_resume(cfg, items):
+        job["canPause"] = True
+        (root / j / "0" / "resume").mkdir(exist_ok=True)
+    job["task"] = asyncio.create_task(run(j, cfg))
+    return job
+
+
 async def run(j, cfg):
     folder = root / j
     job = jobs[j]
     try:
+        ranges = cfg.pop("pageRanges", None)
         async with slots:
             for i, item in enumerate(job["items"]):
                 src = folder / str(i)
                 out = folder / "export" / str(i + 1)
                 out.mkdir(parents=True)
                 item["status"] = "正在解析"
+                checkpoint = src / "resume"
+                keep = False
                 proc = None
                 try:
                     async with asyncio.timeout(360):
                         proc = await asyncio.create_subprocess_exec(
                             sys.executable,
                             "convert.py",
-                            str(next(src.iterdir())),
+                            str(next(src.glob("source.*"))),
                             str(out),
                             stdin=-1,
                             stdout=-1,
@@ -299,12 +367,30 @@ async def run(j, cfg):
                             creationflags=0x08000000 if sys.platform == "win32" else 0,
                         )
                         proc.stdin.write(
-                            json.dumps(dict(cfg, name=item["name"])).encode()
+                            json.dumps(
+                                dict(
+                                    cfg,
+                                    name=item["name"],
+                                    pageNumbers=ranges[i] if ranges else None,
+                                )
+                            ).encode()
                         )
                         proc.stdin.close()
                         async for line in proc.stdout:
                             item["status"] = line.decode().strip()
-                        if await proc.wait():
+                        code = await proc.wait()
+                        if code == 75 and job.get("pausing"):
+                            item.update(
+                                status="pdfPaused",
+                                ok=False,
+                                cachedPages=len(
+                                    {f.parent for f in checkpoint.glob("*/*.json")}
+                                ),
+                            )
+                            job["paused"] = keep = True
+                            shutil.rmtree(out, ignore_errors=True)
+                            return
+                        if code:
                             raise ValueError()
                         r = json.loads((out / "report.json").read_text())
                         item.update(
@@ -313,8 +399,25 @@ async def run(j, cfg):
                             ok=True,
                             includeImages=r.get("includeImages", True),
                         )
+                        if checkpoint.is_dir():
+                            failed = sorted(
+                                {
+                                    im["page"]
+                                    for im in r["images"]
+                                    if im.get("localError") and im.get("page")
+                                }
+                            )
+                            if failed:
+                                item["failedPages"] = failed
+                                keep = True
                 except Exception:  # noqa: BLE001 - isolate file failures within a batch
-                    item.update(status="转换失败，请检查加密、页数或文件内容", ok=False)
+                    keep = checkpoint.is_dir() and any(checkpoint.glob("*/*.json"))
+                    item.update(
+                        status="pageRangeError"
+                        if item.get("status") == "pageRangeError"
+                        else "转换失败，请检查加密、页数或文件内容",
+                        ok=False,
+                    )
                     shutil.rmtree(out)
                     out.mkdir()
                     dump(out / "report.json", dict(item, status="failed"))
@@ -325,12 +428,44 @@ async def run(j, cfg):
                         else:
                             os.killpg(proc.pid, signal.SIGKILL)
                         await proc.wait()
-                    shutil.rmtree(src, ignore_errors=True)
+                    if keep:
+                        # Recreate native text and previews on resume so table joins and
+                        # document-wide labels stay consistent, even across a pause.
+                        job["canResume"] = True
+                        job["options"] = {
+                            k: v
+                            for k, v in cfg.items()
+                            if k
+                            in (
+                                "mode",
+                                "lang",
+                                "labelLanguage",
+                                "includeImages",
+                                "structure",
+                                "joinTables",
+                                "ocrLabel",
+                                "includeAnalysis",
+                                "qualityNotes",
+                                "native",
+                                "extract",
+                                "ocr",
+                                "vision",
+                            )
+                            and type(v) in (int, str, bool)
+                        }
+                        job["options"].update(provider="local", pageRanges=ranges)
+                        for temp in src.iterdir():
+                            if temp.is_file() and temp.name != "source.pdf":
+                                temp.unlink(missing_ok=True)
+                    else:
+                        shutil.rmtree(src, ignore_errors=True)
             pack(folder, job["items"])
     except (OSError, ValueError, RuntimeError, zipfile.LargeZipFile):
         job["error"] = "打包失败，请检查磁盘空间"
     finally:
         cfg.clear()
+        job.pop("canPause", None)
+        job.pop("pausing", None)
         job["done"] = True
 
 
@@ -345,6 +480,20 @@ async def create(req: Request):
         async with req.form(max_files=20, max_fields=2) as form:
             cfg = json.loads(form["config"])
             files = form.getlist("files")
+            ranges = cfg.get("pageRanges")
+            if ranges is not None:
+                if not isinstance(ranges, list) or len(ranges) != len(files):
+                    raise HTTPException(400, "pageRangeError")
+                for f, nums in zip(files, ranges):
+                    if nums is not None:
+                        if not isinstance(
+                            nums, list
+                        ) or not f.filename.lower().endswith(".pdf"):
+                            raise HTTPException(400, "pageRangeError")
+                        try:
+                            page_selection(nums)
+                        except ValueError:
+                            raise HTTPException(400, "pageRangeError")
             if sum(f.size for f in files) > 100 * MB:
                 raise HTTPException(400, "每次最多 20 个文件，总计 100 MB")
             for i, f in enumerate(files):
@@ -352,6 +501,14 @@ async def create(req: Request):
                 items.append({"name": name, "status": "等待中", "folder": str(i + 1)})
             if not items:
                 raise ValueError()
+            if (
+                cfg.get("mode") in ("auto", "offline", "faithful")
+                or cfg.get("provider") == "local"
+            ):
+                cfg.pop("useSaved", None)
+                cfg["key"] = ""
+            else:
+                cfg = await connection(cfg)
     except asyncio.CancelledError:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -360,8 +517,7 @@ async def create(req: Request):
         if isinstance(e, HTTPException):
             raise
         raise HTTPException(400, "文件格式、大小或内容不符合要求，请检查后重试")
-    jobs[j] = {"items": items, "done": False}
-    jobs[j]["task"] = asyncio.create_task(run(j, cfg))
+    start_job(j, items, cfg)
     return {"id": j}
 
 
@@ -369,6 +525,39 @@ def get(j):
     if j not in jobs:
         raise HTTPException(404)
     return jobs[j]
+
+
+@app.post("/api/jobs/{j}/pause")
+async def pause(j: str):
+    job = get(j)
+    if not job.get("canPause") or job["task"].cancelling():
+        raise HTTPException(409, "jobMissing")
+    (root / j / "0" / "resume" / "pause").touch()
+    job["pausing"] = True
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{j}/resume")
+async def resume(j: str):
+    old = get(j)
+    if not old["done"] or not old.get("canResume") or old.get("deleting"):
+        raise HTTPException(409, "jobMissing")
+    # Preserve the earlier result and any manual corrections during a retry.
+    new_id = uuid.uuid4().hex if old["items"][0].get("ok") else j
+    src = root / j / "0"
+    if new_id != j:
+        if len(jobs) >= 15:
+            raise HTTPException(429, "任务过多，请先清理或重启服务")
+        (root / new_id).mkdir()
+        src = src.rename(root / new_id / "0")
+    else:
+        for sub in ("export", "preview"):
+            shutil.rmtree(root / j / sub, ignore_errors=True)
+        (root / j / "DocuMind.zip").unlink(missing_ok=True)
+    (src / "resume" / "pause").unlink(missing_ok=True)
+    old.pop("canResume")
+    items = [{"name": old["items"][0]["name"], "status": "等待中", "folder": "1"}]
+    return snapshot(new_id, start_job(new_id, items, old.pop("options")))
 
 
 @app.get("/api/jobs/{j}/status")
@@ -394,7 +583,9 @@ async def events(j: str):
 
 @app.delete("/api/jobs/{j}")
 async def delete(j: str):
-    task = get(j)["task"]
+    job = get(j)
+    job["deleting"] = True
+    task = job["task"]
     # Concurrent tabs may cancel the same job. Do not interrupt a second
     # time while the worker is being terminated and its files cleaned up.
     if not task.cancelling():
