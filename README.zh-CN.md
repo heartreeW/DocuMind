@@ -5,6 +5,8 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
+[图文使用教程](docs/guide.zh-CN.md) · [English guide](docs/guide.md)
+
 **在本机将文档和图片转为 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，均无需密钥。
 
 **升级前**请下载需要保留的转换结果并备份草稿。需要保留的历史版本请单独下载。

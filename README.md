@@ -5,6 +5,8 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
+[Getting started with DocuMind](docs/guide.md) · [简体中文使用教程](docs/guide.zh-CN.md)
+
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
 **Before upgrading**, download your conversion results and back up your drafts. Download older note versions separately.
