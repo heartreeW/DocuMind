@@ -1,4 +1,4 @@
-"""Review possible missing spaces without rewriting identifiers in the OCR."""
+"""Review spacing and repeated stems without rewriting OCR identifiers."""
 
 import re
 from collections import Counter
@@ -97,17 +97,83 @@ def _tight_suffix(frame):
     return True
 
 
+_REPEATED_STEM = re.compile(r"[A-Za-z]{2,36}(?:l[a-z]l|1[0-9]1)")
+
+
+def _unlike_stems(gray, threshold):
+    """Check two repeated stems around one glyph, even if its loop is split.
+
+    Slanted characters can overlap in projection. Trace the last few connected
+    components instead and require distinct feet on the same baseline.
+    """
+    from PIL import ImageDraw
+
+    ink = gray.point([255] * threshold + [0] * (256 - threshold))
+    parts = []
+    for _ in range(4):
+        bounds = ink.getbbox()
+        if not bounds:
+            break
+        x = bounds[2] - 1
+        y = ink.crop((x, 0, x + 1, ink.height)).getbbox()[1]
+        ImageDraw.floodfill(ink, (x, y), 128)
+        mask = ink.point([0] * 128 + [255] + [0] * 127)
+        ink = ink.point([0] * 255 + [255])
+        parts.append(mask.getbbox())
+        if len(parts) == 1:
+            a, top, b, base = parts[0]
+            h = base - top
+            if not 23 <= h <= 0.99 * gray.height or not 0.22 * h <= b - a <= 0.62 * h:
+                return False
+            band = max(2, round(h * 0.06))
+            l, _, r, _ = mask.crop((a, base - band, b, base)).getbbox()
+            foot = r - l
+            if foot < 0.26 * h or foot < 0.55 * (b - a):
+                return False
+            continue
+        if len(parts) < 3:
+            continue
+        left, y, right, end = parts[-1]
+        if (
+            abs(end - base) > 2
+            or abs(y - top) > 2
+            or not 0.18 * h <= right - left <= 0.47 * h
+        ):
+            continue
+        middle = parts[1:-1]
+        u = min(p[0] for p in middle)
+        v = max(p[2] for p in middle)
+        if not (
+            0.45 * h <= v - u <= 0.95 * h
+            and -2 <= a - v <= 0.3 * h
+            and -2 <= u - right <= 0.3 * h
+            and all(abs(p[3] - base) <= 2 for p in middle)
+        ):
+            continue
+        l, _, r, _ = mask.crop((left, end - band, right, end)).getbbox()
+        return (
+            foot >= 1.35 * (r - l)
+            and foot - (r - l) >= 3
+            and b - a >= 1.15 * (right - left)
+        )
+    return False
+
+
 def flag_spacing(image, layout, text, checks):
-    """A possible extra space before a letter needs independent OCR evidence."""
+    """Require competing OCR for a spaced suffix, distinct shapes for joined stems."""
     flag_missing_space(image, layout, text, checks)
     candidates = [
         r
         for r in layout
-        if r.get("possibleOne") is True
-        and re.fullmatch(r"[A-Za-z]{3,40} [Il]", r["text"])
+        if (
+            r.get("possibleOne") is True
+            and re.fullmatch(r"[A-Za-z]{3,40} [Il]", r["text"])
+        )
+        or _REPEATED_STEM.fullmatch(r["text"])
     ]
     if not candidates:
         return
+    tokens = Counter(_TERM.findall(text))
     seen = Counter(r["text"] for r in layout)
     lines = Counter(line.strip() for line in text.splitlines())
     flagged = {c["text"] for c in checks}
@@ -125,10 +191,23 @@ def flag_spacing(image, layout, text, checks):
         l, t, r, b = bounds
         if not 20 <= b - t <= 256 or not b - t < r - l <= 2048:
             continue
-        if _tight_suffix(image.crop(bounds)):
-            item = {"text": line, "reason": "letterOrOne"}
-            source_region(item, bounds, image.size)
-            checks.append(item)
+        frame = image.crop(bounds)
+        item = {"text": line, "reason": "letterOrOne"}
+        if " " in line:
+            if not _tight_suffix(frame):
+                continue
+        else:
+            if frame.height > 100 or tokens[line] != 1:
+                continue
+            gray = frame.crop(
+                (max(0, frame.width - 3 * frame.height), 0, frame.width, frame.height)
+            ).convert("L")
+            if not all(_unlike_stems(gray, t) for t in (95, 105)):
+                continue
+            if line.endswith("1"):
+                item.update(reason="ambiguousCode", evidence="digitShapes")
+        source_region(item, bounds, image.size)
+        checks.append(item)
 
 
 def flag_missing_space(image, layout, text, checks):

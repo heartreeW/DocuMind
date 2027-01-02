@@ -1,7 +1,7 @@
 [Setup]
 AppId=DocuMindDesktop
 AppName=DocuMind
-AppVersion=0.6.0-dev.13+32
+AppVersion=0.6.0+33
 DefaultDirName={localappdata}\Programs\DocuMind
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

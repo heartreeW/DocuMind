@@ -464,19 +464,43 @@ export function DraftShelf({
     count?: number;
     error?: boolean;
   }>({ key: "" });
-  async function transfer(kind: "save" | "restore" | "folder", file?: File) {
+  const historyCount = visible.reduce(
+    (n, d) => n + (d.versions?.length ?? 0),
+    0,
+  );
+  async function transfer(
+    kind: "save" | "history" | "restore" | "folder",
+    file?: File,
+  ) {
     if (working) return;
     setWorking(true);
     status({ key: "" });
     try {
-      if (kind === "save") {
-        if (!confirm(t("backupConfirm").replace("{n}", String(visible.length))))
+      if (kind === "save" || kind === "history") {
+        const history = kind === "history";
+        if (
+          !confirm(
+            t(history ? "backupHistoryConfirm" : "backupConfirm")
+              .replace("{n}", String(visible.length))
+              .replace("{v}", String(historyCount)),
+          )
+        )
           return;
-        await backupDrafts(visible, read);
+        await backupDrafts(visible, read, history);
         status({ key: "backupDone", count: visible.length });
       } else if (kind === "restore" && file) {
         const copies = await readBackup(file);
-        if (!confirm(t("restoreConfirm").replace("{n}", String(copies.length))))
+        const count = copies.reduce(
+          (n, copy) => n + (copy.draft.versions?.length ?? 0),
+          0,
+        );
+        if (
+          !confirm(
+            t(count ? "restoreHistoryConfirm" : "restoreConfirm")
+              .replace("{n}", String(copies.length))
+              .replace("{v}", String(count)),
+          )
+        )
           return;
         await restoreCopies(copies, prefix).catch(() => {
           throw Error("restoreFull");
@@ -499,6 +523,7 @@ export function DraftShelf({
           "draftChanged",
           "backupMissing",
           "backupLimit",
+          "backupHistoryMissing",
           "restoreFull",
           "bundleLimit",
           "textLimit",
@@ -706,6 +731,19 @@ export function DraftShelf({
               <Archive />
               {t("backupDrafts")} ({visible.length})
             </button>
+            {historyCount > 0 && (
+              <span>
+                <button
+                  className="small"
+                  style={{ whiteSpace: "normal" }}
+                  disabled={working}
+                  onClick={() => transfer("history")}
+                >
+                  <Archive />
+                  {t("backupWithHistory")} ({historyCount})
+                </button>
+              </span>
+            )}
             {!filtered && list.length > 1 && (
               <button className="small" onClick={() => remove(list)}>
                 {t("clearDrafts")}

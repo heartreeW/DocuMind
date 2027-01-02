@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.5.0 · Windows x64 / macOS arm64 · 7 种界面语言</p>
+<p align="center">v0.6.0 · 构建 33 · Windows x64 / macOS arm64 · 7 种界面语言</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -9,11 +9,11 @@
 
 **在本机将文档和图片转为 Markdown。** macOS 使用 Apple Vision，Windows 使用 RapidOCR，均无需密钥。
 
-**升级前**请下载需要保留的转换结果并备份草稿。需要保留的历史版本请单独下载。
+**升级前**请下载转换结果并备份草稿。如果当前版本没有「连同历史版本备份」，请单独下载需要保留的旧版本。
 
-## 安装 v0.5.0
+## 安装 v0.6.0
 
-[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg) · [离线笔记编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt)
+[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-macOS-arm64.dmg) · [离线笔记编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/SHA256SUMS.txt)
 
 Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind 拖入“应用程序”。Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。
 
@@ -32,7 +32,7 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 
 **直接编辑** · 在「恢复草稿」里搜索标题和正文，常用草稿可加星标置顶。打开笔记，切换到「直接编辑」，点击标题、文字或单元格即可修改。规则表格下方可加行、加列。按 Esc 取消本次输入，撤销和重做只在本次编辑期间有效。代码、复杂排版请用「双栏编辑」。插图或粘贴截图前，先点选段落、标题、引用、列表或表格。标记线表示插图位置，在整块内容下方。没有标记线时，原图会追加到文末。
 
-**分类与历史版本** · 展开「恢复草稿」，用每篇笔记旁的文件夹菜单设置分类。可按分类搜索，也可按标题或最近修改时间排序。大改之前，等草稿自动保存后，点「历史版本 → 保存当前版本」。每篇最多手动保存 10 个版本，包含引用的原图。可先预览，再下载或恢复为新副本。删除草稿会一并删除历史版本。草稿备份 ZIP 会保留分类和当前内容，需要保留的旧版请单独下载。
+**分类与历史版本** · 展开「恢复草稿」，用每篇笔记旁的文件夹菜单设置分类。可按分类搜索，也可按标题或最近修改时间排序。大改之前，等草稿自动保存后，点「历史版本 → 保存当前版本」。每篇最多手动保存 10 个版本，包含引用的原图。可先预览，再下载或恢复为新副本。删除草稿会一并删除历史版本。默认备份包含当前草稿和分类。选择「连同历史版本备份」可同时保存旧版本及其图片。ZIP 未加密，旧版本可能包含已从正文删除的敏感内容。
 
 **本地备份** · 展开「恢复草稿」，可先筛选，再点「备份当前列表」。ZIP 未加密，每篇笔记有独立的 `note.md` 和引用的图片。使用「导入备份」会新增副本，保留已有草稿。支持目录读写的浏览器还可点「另存到文件夹」，每次新建一个子文件夹并核对内容。下次用「打开笔记文件夹」选择这个子文件夹。其他浏览器可下载 MD 或图文包。支持单篇 10 MiB 的 UTF-8 正文和最多 1000 张图片，图文合计不超过 110 MiB。浏览器草稿空间可能更小。
 
@@ -46,7 +46,7 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 - 在 Markdown 输入框粘贴截图，原图会插入光标处。本机应用中点 **识别文字**，校对后可插入到原图下方。独立 HTML 版能保存原图和导出图文包，文字识别需要本机应用。
 - 从电子表格复制矩形区域，粘贴并选中对应行，然后点 **转成表格**。第一行用作表头。在预览里勾选待办事项，Markdown 会同步更新。
 - **下载 MD** 保存文字。**下载图文包** 只打包当前文档和引用的本地图片。可以直接在简易模式打开图文包继续编辑。用其他编辑器时，解压后请把 `assets` 文件夹和 Markdown 放在一起。整批文件和报告可通过 **下载完整 ZIP** 获取。
-- 只想写笔记时，[下载离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html)，双击 HTML 文件即可使用，无需安装。清理浏览器数据前请下载笔记备份。开发者可运行 `npm run notes` 自行构建。
+- 只想写笔记时，[下载离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html)，双击 HTML 文件即可使用，无需安装。清理浏览器数据前请下载笔记备份。开发者可运行 `npm run notes` 自行构建。
 
 ## 第一次转换
 
@@ -80,6 +80,8 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 
 **图片文字校对** · 转换结果出现疑点时，先点「校对图片文字」，再自由编辑 Markdown。逐处对照原图，可以保留原文、输入正确文字或采用建议。点「保存并更新 ZIP」后下载，原图保持不变。Excel 转换支持常见的编号前导零、固定小数位、百分比和数字日期格式。
 
+**长文档校对** · 有多个疑点时，打开「疑点清单」，按文字、页码或图片名搜索。选择「待核对的数字与编号」可筛选清单。在校对面板开启「优先核对数字与编号」可调整核对顺序。请对照原图逐处确认。
+
 [示例表格](assets/screenshots/preview.png)里，215 株幼苗存活了 185 株。公式 `=E2/D2` 没有缓存值，程序按原表精度显示为 86.0%。[报告](assets/screenshots/report.png)保留了公式、输入值和计算结果，原文件不变。
 
 **处理上限** · 每批最多 20 个文件，每个 30 MB，合计 100 MB。每份 PDF 最多 300 页，每份文件最多处理 100 张图片，单文件超时 6 分钟。请先解除加密。
@@ -88,7 +90,7 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 
 点击「加入本地文档库」可将当前 Markdown 和关联图片保存到本机，按标题、正文或日期查找。可导出 Markdown、Word、HTML 和纯文本。导出 PDF 时在系统打印窗口选择保存为 PDF。帮助页可开启每日更新检查。
 
-**源码预览 · v0.6.0-dev.13** · 上方安装包仍为 v0.5.0。[从源码运行](docs/installation.md)后，在「对照原文」里选择 PDF 页码。超过 10 页时默认逐页查看，点「查看全部」可连续滚动。点「质量报告」里的表格，再点「查看整页」可核对上下文。多栏顺序和跨页合并结果请对照原件确认。
+**对照 PDF 页面** · 在「对照原文」里选择 PDF 页码。超过 10 页时默认逐页查看，点「查看全部」可连续滚动。点「质量报告」里的表格，再点「查看整页」可核对上下文。多栏顺序和跨页合并结果请对照原件确认。
 
 **重新打开转换结果** · 把 DocuMind 完整 ZIP 拖到简易模式或完整工作台，也可用离线编辑器打开。按原文件名和编号选一篇，正文和引用的图片会作为独立笔记打开。请保留原 ZIP 中的报告。如需对照原始 PDF 继续校对，请在服务退出前从「任务记录」恢复。
 
@@ -98,7 +100,7 @@ Windows 用户运行 Setup。Apple 芯片 Mac 用户打开 DMG，将 DocuMind �
 
 **移动图片** · 在「直接编辑」中，独立成段的本机图片可点「上移图片」或「下移图片」。焦点在移动按钮上时，也可按 Alt + Shift + ↑ 或 ↓。移动后可以撤销。行内图和段落边界不明确的图片保留原位。
 
-**打印宽表** · 源码版中，选择「打印 / 另存为 PDF」可将数字宽表按列分组打印。每组重复最左侧的行名，并标明原列号。需要行名唯一、数值简短。其他超过 12 列的表格按原行分组，每排显示四个字段。Markdown 和 HTML 保留原表格。
+**打印宽表** · 选择「打印 / 另存为 PDF」可将数字宽表按列分组打印。每组重复最左侧的行名，并标明原列号。需要行名唯一、数值简短。其他超过 12 列的表格按原行分组，每排显示四个字段。Markdown 和 HTML 保留原表格。
 
 **校对图片文字** · 系统能唯一定位疑点时，校对面板会放大对应原文行。点击「复读这一行」可比较本机识别结果，输入框只用于修改高亮部分。金额、合同编号请核对原图再保存。
 

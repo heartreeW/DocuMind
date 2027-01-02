@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.6.0 · build 33
+
+- Search flagged OCR text by context, page or image name. Prioritize numbers and IDs and decide each correction against the original.
+- Zoom in on a scan, compare local readings and save your review progress. Select PDF pages or opt into local recovery for unfinished conversions.
+- Reopen conversion ZIPs, choose a document and edit a copy with its linked images. Print wide tables and export Markdown, Word, HTML or plain text.
+- Choose **Back up with history** to include saved versions and their images. The default backup still covers current drafts only. Keep unencrypted backups private.
+
+可按文字、页码或图片名查找 OCR 疑点，优先核对数字与编号。扫描件支持放大、框选复读和逐处确认。长 PDF 支持指定页码和可选的本机恢复。打开完整 ZIP 可选取一篇图文继续编辑。草稿备份可选包含历史版本及图片。备份未加密，请妥善保管。
+
+Windows installers are unsigned. The Apple silicon app is ad hoc signed without notarization. Windows 安装包未签名，Apple 芯片 Mac 应用仅有本地签名，未经公证。
+
 ## v0.6.0-dev.13 · build 32
 
 - Reopen a conversion ZIP as a note from either workspace or the offline editor. Choose by document number and filename. Read the selected Markdown and linked images locally, checking their sizes and CRCs.

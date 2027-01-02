@@ -1,5 +1,7 @@
 // Corrections are patches to the original conversion. Never search and replace
 // the same label in unrelated native paragraphs, file paths or other images.
+import ProofIndex, { numberCheck } from "./proofIndex";
+import { ListFilter } from "lucide-react";
 import { Crop, ComparedText } from "./regionReview";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
@@ -17,12 +19,18 @@ export type Finding = {
   reason: string;
   suggestion?: string;
   arrow?: "→" | "←";
-  evidence?: "matchingGlyph" | "repeatReading" | "digitShapes" | "letterHeight" | "wordGap";
+  evidence?:
+    | "matchingGlyph"
+    | "repeatReading"
+    | "digitShapes"
+    | "letterHeight"
+    | "wordGap";
   offsets?: number[];
   region?: [number, number, number, number];
   rect?: [number, number, number, number];
 };
-type Occurrence = Finding & {
+export type Occurrence = Finding & {
+  source?: string;
   path: string;
   origin: number;
   at: number;
@@ -38,7 +46,7 @@ type Options = {
   open: boolean;
   expand: (open: boolean) => void;
   saving: boolean;
-  images: { path: string; checks?: Finding[] }[];
+  images: { path: string; source?: string; checks?: Finding[] }[];
   change: (v: string, pending?: Pending) => void;
 };
 
@@ -49,7 +57,7 @@ export function collectFindings(
 ) {
   const positions = pending && new Map(pending);
   const result: Occurrence[] = [];
-  for (const { path, checks } of images) {
+  for (const { path, source, checks } of images) {
     for (const finding of checks || []) {
       for (const origin of finding.offsets || []) {
         const at = positions ? (positions.get(origin) ?? -1) : origin;
@@ -82,6 +90,7 @@ export function collectFindings(
         result.push({
           ...finding,
           path,
+          source,
           origin,
           at,
           alt:
@@ -311,6 +320,9 @@ export default function Proofread({
   }));
   const { items, text } = base;
   const [index, move] = useState(0);
+  const [showIndex, toggleIndex] = useState(false);
+  const [numbersFirst, prioritize] = useState(false);
+  const previews = useRef(new Map<number, string>());
 
   const [values, setValues] = useState(new Map<number, string>());
   const [input, setInput] = useState<string>();
@@ -323,6 +335,8 @@ export default function Proofread({
   useEffect(() => {
     if (md === text && rendered !== text) {
       setValues(new Map());
+      previews.current.clear();
+      toggleIndex(false);
       move(0);
       setInput(undefined);
       place(false);
@@ -336,7 +350,8 @@ export default function Proofread({
   const value = input ?? replacement ?? suggestion ?? word;
   const current = replacement ?? word;
   const compare = !duplicate && !arrow && !!value.trim() && current !== value;
-  const space = item.evidence === "wordGap" &&
+  const space =
+    item.evidence === "wordGap" &&
     /^[A-Za-z]+[0-9]+$/.test(value) &&
     value.length < 180;
   const left = text
@@ -347,6 +362,10 @@ export default function Proofread({
     .slice(at + word.length, at + word.length + 48)
     .split("\n")[0];
   const done = values.size === items.length;
+  const numbers = items.reduce(
+    (count, i) => count + Number(!values.has(i.at) && numberCheck(i)),
+    0,
+  );
   function insertArrow() {
     const el = field.current;
     if (!el || !arrow || !placed || saving || value.includes(arrow)) return;
@@ -361,10 +380,11 @@ export default function Proofread({
       }
     });
   }
-  function go(to: number) {
+  function go(to: number, remember = true) {
+    if (remember && input !== undefined) previews.current.set(at, input);
     place(false);
     move(to);
-    setInput(undefined);
+    setInput(previews.current.get(items[to].at));
   }
   function decide(value?: string) {
     if (saving) return;
@@ -376,12 +396,16 @@ export default function Proofread({
       next.size ? remainingFindings(text, items, next) : undefined,
     );
     place(false);
+    previews.current.delete(at);
     setValues(next);
     setInput(undefined);
     if (value !== undefined && next.size < items.length) {
+      const numeric =
+        numbersFirst && items.some((i) => !next.has(i.at) && numberCheck(i));
       let i = (index + 1) % items.length;
-      while (next.has(items[i].at)) i = (i + 1) % items.length;
-      go(i);
+      while (next.has(items[i].at) || (numeric && !numberCheck(items[i])))
+        i = (i + 1) % items.length;
+      go(i, false);
     }
   }
   return (
@@ -396,6 +420,17 @@ export default function Proofread({
                 String(items.length - values.size),
               )}
         </span>
+        {open && items.length > 1 && (
+          <button
+            className="small"
+            aria-haspopup="dialog"
+            disabled={saving}
+            onClick={() => toggleIndex(true)}
+          >
+            <ListFilter />
+            {t("proofIndex")}
+          </button>
+        )}
         <button
           className="small"
           aria-expanded={open}
@@ -405,6 +440,35 @@ export default function Proofread({
           {t(open ? "dismiss" : "checkOcr")}
         </button>
       </div>
+      {open && showIndex && (
+        <ProofIndex
+          t={t}
+          text={text}
+          items={items}
+          values={values}
+          active={index}
+          close={() => toggleIndex(false)}
+          select={(i) => {
+            toggleIndex(false);
+            go(i);
+          }}
+        />
+      )}
+      {open && numbers > 0 && items.length - values.size > 1 && (
+        <button
+          className="proofPriority"
+          aria-pressed={numbersFirst}
+          disabled={saving}
+          onClick={() => {
+            if (!numbersFirst && (!numberCheck(item) || values.has(item.at)))
+              go(items.findIndex((i) => !values.has(i.at) && numberCheck(i)));
+            prioritize(!numbersFirst);
+          }}
+        >
+          {numbersFirst && <Check />}
+          {t("proofPriority").replace("{n}", String(numbers))}
+        </button>
+      )}
       {open && (
         <div className="proofPanel">
           <SourceLine

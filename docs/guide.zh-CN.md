@@ -4,15 +4,15 @@
 
 第一次使用，建议拿一页带图片和数字的 PDF 练习。完成后，你会得到一份**可以继续编辑、图片也能打开的 Markdown 笔记**。整个练习可以在本机完成，无需注册或填写 API Key。
 
-本文以 [v0.5.0 公开安装包](https://github.com/heartreeW/DocuMind/releases/tag/v0.5.0) 为起点。[构建 32 的新功能](#构建-32-的新功能)对应 v0.6.0-dev.13，尚未正式发布。
+本教程适用于 [DocuMind v0.6.0](https://github.com/heartreeW/DocuMind/releases/tag/v0.6.0) 构建 33。处理长文档时可直接查看[校对与恢复](#5-校对与恢复)。
 
 ## 1. 打开 DocuMind
 
-- **Windows x64** 下载并运行 [Setup](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe)。
-- **Apple 芯片 Mac** 打开 [DMG](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg)，将 DocuMind 拖入「应用程序」，再打开应用。
-- **只想写笔记** 可下载[离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html)，在浏览器打开 HTML 文件。转换 PDF 和识别截图文字需要桌面服务。
+- **Windows x64** 下载并运行 [Setup](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Windows-x64-Setup.exe)。
+- **Apple 芯片 Mac** 打开 [DMG](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-macOS-arm64.dmg)，将 DocuMind 拖入「应用程序」，再打开应用。
+- **只想写笔记** 可下载[离线编辑器](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html)，在浏览器打开 HTML 文件。转换 PDF 和识别截图文字需要桌面服务。
 
-Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。请从项目发布页下载并核对[校验值](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt)。
+Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。请从项目发布页下载并核对[校验值](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/SHA256SUMS.txt)。
 
 首次启动默认显示英文。在右上角语言菜单选择「简体中文」。另有繁體中文、日语、法语、意大利语和德语。**切换界面语言不会翻译原文。** 如果看见文件队列和识别设置，点击「简易模式」即可跟随下面的步骤。
 
@@ -42,7 +42,9 @@ Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。请�
 | 只要文字 | 下载 MD | 用任意文本编辑器打开。图片链接仍在，图片文件需另存。 |
 | 当前文章和配图 | 下载图文包 | 有关联图片时得到 ZIP。回到首页直接选择这个 ZIP，继续编辑。 |
 | 整批结果和报告 | 下载完整 ZIP | 保留原包。解压后按编号打开各目录下的 `document.md`，让 `assets/` 和正文放在一起。 |
-| 浏览器里的多篇笔记 | 恢复草稿 → 备份当前列表 | 在另一处用「导入备份」还原副本。备份未加密，历史版本请另行下载。 |
+| 浏览器里的多篇笔记 | 恢复草稿 → 备份当前列表 | 保存当前草稿和关联图片。用「导入备份」新增副本。 |
+
+**换浏览器时如何保留历史版本？** 要备份所有草稿，先清除筛选条件。当前列表中有手动保存的版本时，才会显示「连同历史版本备份」。点击后，核对草稿和历史版本数量再确认。旧版本和图片会一起导出。在新浏览器用「导入备份」还原，打开一篇笔记检查历史版本，再清理旧浏览器。备份未加密，旧版本可能包含后来删除的敏感内容。
 
 **建议做一次回读检查。** 确认下载已完成，在新标签页打开 DocuMind，选取刚才的图文包，检查图片是否出现、修改后的金额是否保留。确认后再退出原任务。带图文件放进 Obsidian 时，先解压，把正文和对应的资源文件夹一起复制到同一目录。
 
@@ -66,9 +68,9 @@ Windows 安装包未签名，Mac 应用仅有本地签名，未经公证。请�
 
 如果列表为空，先核对密钥、接口地址和模型权限。如果可以对话却不能识图，检查模型是否支持图片输入。使用外部服务时，图片可能发给所选服务商并产生费用。敏感资料建议使用本地模式。详见[服务商配置](providers.md)。
 
-## 构建 32 的新功能
+## 5. 校对与恢复
 
-以下步骤适用于 [v0.6.0-dev.13 源码快照](https://github.com/heartreeW/DocuMind/tree/878112c68dae84968b775922f551f0de939261fe)。Mac 用户可按[源码启动说明](installation.md)准备环境。
+有多个疑点时，在「校对图片文字」中打开「疑点清单」。输入文字、页码或图片名，点选结果跳到对应位置。处理发票时，可用「待核对的数字与编号」筛选。在校对面板开启「优先核对数字与编号」，即可先处理这些疑点。金额即使没有提示，也请对照原图核实。
 
 ### 对照原图，逐处修改
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import "./regionZoom.css";
+import "./proofIndex.css";
 import { AddToLibrary } from "./drafts";
 import {
   RegionReader,

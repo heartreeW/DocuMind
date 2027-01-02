@@ -1,0 +1,113 @@
+.proofIndex {
+  margin: auto;
+  width: min(40rem, 94vw);
+  max-height: 90dvh;
+  border: 1px solid #dde3f1;
+  border-radius: 16px;
+  padding: 16px;
+  background: #fff;
+  color: #1c2841;
+  box-shadow: 0 20px 72px #0e163532;
+}
+.proofIndex[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.proofIndex::backdrop {
+  background: #17213766;
+}
+.proofIndexHead,
+.proofPagination,
+.proofTabs,
+.proofIndex li small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.proofIndexHead h2,
+.proofPagination span {
+  margin: 0 auto 0 0;
+}
+.proofIndex input {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+}
+.proofIndex .proofTabs button {
+  color: #515d78;
+  border-radius: 8px;
+  white-space: normal;
+}
+.proofIndex .proofTabs button[aria-pressed="true"] {
+  background: #e9edff;
+  color: #3841b7;
+}
+.proofIndex ol {
+  overflow: auto;
+  max-height: 52dvh;
+  overscroll-behavior: contain;
+}
+.proofIndex li + li {
+  border-top: 1px solid #e8ecf5;
+}
+.proofIndex li button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  color: #182138;
+  font-size: 15px;
+}
+.proofIndex li small {
+  color: #576582;
+  font-size: 12px;
+}
+.proofIndex li small bdi {
+  margin-right: auto;
+}
+.proofIndex li button[aria-current] {
+  background: #f2f4ff;
+  box-shadow: inset 3px 0 #515df6;
+}
+.proofIndex li button:hover {
+  background: #eef1fa;
+}
+.proofIndex li button:focus-visible {
+  outline-offset: -3px;
+}
+.proofIndex mark {
+  background: #ffedb8;
+  color: #653a07;
+  border-radius: 3px;
+}
+.proofIndex button > bdi {
+  color: #167458;
+}
+.proofIndex button:disabled {
+  cursor: default;
+}
+@media (max-height: 460px) {
+  .proofIndex[open] {
+    display: block;
+  }
+  .proofIndex ol {
+    max-height: none;
+  }
+}
+.proofPriority {
+  margin-top: 6px;
+  color: #4c5380;
+  border-radius: 8px;
+  white-space: normal;
+}
+.proofPriority[aria-pressed="true"] {
+  color: #323caa;
+  background: #e6ebff;
+}

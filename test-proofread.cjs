@@ -165,3 +165,26 @@ const movedImages = [
 ];
 assert.deepEqual(rebaseFindings(movedImages, "Al", "Header\nAl"), [[0, 7]]);
 assert.deepEqual(rebaseFindings(movedImages, "Al", "Al\nAl"), []);
+
+// A repeated label must stay individually addressable even at the review cap.
+{
+  const api = { exports: {} };
+  const js = buildSync({
+    entryPoints: ["proofIndex.tsx"], platform:"node", format:"cjs",
+    packages:"external", bundle:true, write:false,
+  }).outputFiles[0].text;
+  new Function("require","module","exports",js)(require,api,api.exports);
+  const { matchingChecks } = api.exports;
+  const labels = Array.from({length:5000},(_,i)=>({
+    text: "A1", at: 3*i, path: "assets/"+(i+1)+".png", source:"Page "+(i+1),
+  }));
+  const text = "A1\n".repeat(5000);
+  const choices = new Map([[0,"AI"],[3,"A1"]]);
+  const find = (filter,query="")=>matchingChecks(labels,choices,text,filter,query);
+  assert.deepEqual(find("proofReviewed"),[0,1]);
+  assert.equal(find("proofNumbers").length,4998);
+  assert.deepEqual(find("all","AI"),[0]);
+  assert.deepEqual(find("待核对","PAGE 5000"),[4999]);
+  assert.deepEqual(find("all","assets/125.png"),[124]);
+  assert.deepEqual(find("all","no such code"),[]);
+}

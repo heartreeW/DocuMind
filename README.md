@@ -1,7 +1,7 @@
 <p align="center"><img src="public/logo.svg" width="80" alt="DocuMind"></p>
 <h1 align="center">DocuMind</h1>
 <p align="center"><strong>Any Document. Any Model. Structured Knowledge.</strong></p>
-<p align="center">v0.5.0 · Windows x64 / macOS arm64 · 7 interface languages</p>
+<p align="center">v0.6.0 · build 33 · Windows x64 / macOS arm64 · 7 interface languages</p>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
@@ -9,11 +9,11 @@
 
 **Convert documents and images to Markdown locally.** Apple Vision on macOS and RapidOCR on Windows work without an API key.
 
-**Before upgrading**, download your conversion results and back up your drafts. Download older note versions separately.
+**Before upgrading**, download your conversion results and back up your drafts. If your current version lacks **Back up with history**, download any older versions you want to keep separately.
 
-## Install v0.5.0
+## Install v0.6.0
 
-[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg) · [Offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt)
+[Windows x64](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Windows-x64-Setup.exe) · [macOS · Apple Silicon](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-macOS-arm64.dmg) · [Offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html) · [SHA-256](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/SHA256SUMS.txt)
 
 Run Setup on Windows or open the DMG and drag DocuMind into Applications on Mac. The Windows installer is unsigned. The Mac app has a local signature and is not notarized.
 
@@ -32,7 +32,7 @@ Earlier workspace screenshots · [Engine settings](assets/screenshots/engines.pn
 
 **Visual editing** · Open **Restore draft** to search titles and body text or star a draft. In a note, choose **Visual editor** to edit headings, text, tasks and individual cells. Use the controls below a regular pipe-delimited table to add rows or columns. Esc cancels the current field edit. Undo and redo apply to this editing session. Use **Split view** for code and complex Markdown. Select a heading, paragraph, quote, list or table before pasting or inserting an image. The line shows where it will appear, after the whole block. Without a marked position, images go at the end.
 
-**Categories and versions** · Under **Restore draft**, use the folder menu beside a note to assign a category. You can search by category and sort by title or last edit. Before a major edit, wait for autosave and select **Version history → Save version**. Each draft can hold up to 10 manual versions with linked images. Preview, download or restore any version as a separate draft. Deleting a draft also deletes its versions. ZIP backups preserve categories and current content only. Download older versions separately.
+**Categories and versions** · Under **Restore draft**, use the folder menu beside a note to assign a category. You can search by category and sort by title or last edit. Before a major edit, wait for autosave and select **Version history → Save version**. Each draft can hold up to 10 manual versions with linked images. Preview, download or restore any version as a separate draft. Deleting a draft also deletes its versions. The default backup includes current drafts and categories. Choose **Back up with history** to include saved versions and their pictures. The ZIP is unencrypted and older versions may contain sensitive text or images you have since deleted.
 
 **Local copies** · Under **Restore draft**, filter the list if needed and choose **Back up listed drafts**. The unencrypted ZIP contains a folder per note with `note.md` and any linked images. Use **Import backup** to add copies without replacing existing drafts. In supported browsers, **Save to folder** creates and verifies a new subfolder each time. Use **Open note folder** to select that subfolder. Other browsers can use MD or ZIP downloads. DocuMind accepts up to 10 MiB of UTF-8 text and 1,000 pictures per note, with a combined 110 MiB limit. Browser draft storage may be smaller.
 
@@ -46,7 +46,7 @@ New visitors start in Quick mode. A browser with earlier DocuMind settings start
 - In the Markdown pane, paste a screenshot at the cursor to keep the original image. In the local app, click **Read text**, check the transcription and insert it under the image if needed. The offline HTML editor keeps pictures and exports ZIP files without running OCR.
 - Paste a rectangular range from a spreadsheet, select its rows and click **Make table**. The first row becomes the header. Click a checkbox in the preview to update the task in Markdown.
 - **Download MD** saves the text. **MD + images** downloads the current document and its linked local pictures. Open this ZIP directly to keep editing in DocuMind. For other editors, unzip the file and keep the `assets` folder next to the Markdown. Use the full ZIP for reports and other files in the batch.
-- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
+- [Download the offline editor](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html) and open the HTML file in your browser. No installation is required. Download a copy of your note before clearing browser data. To build from source, run `npm run notes`.
 
 ## Your first conversion
 
@@ -80,6 +80,8 @@ Images and structure are included by default. Simple horizontal flows with visib
 
 **OCR review** · If the result flags similar letters or digits, select **Review OCR text** before editing the Markdown. Compare each highlighted occurrence with the original. Keep it, enter your own reading or accept the proposed correction. Select **Save & update ZIP** to include your changes. The original image stays intact. Excel conversions also preserve common zero-padded identifiers, decimal places, percentages and numeric date formats.
 
+**Review a long document** · When multiple items are flagged, open **Review list** to search by text, page or image name. Choose **Pending numbers and IDs** to filter the list. In the review panel, **Numbers and IDs first** changes the order of checks. Confirm each change against the original.
+
 In the [sample workbook preview](assets/screenshots/preview.png), 185 of 215 seedlings survived. With no cached value for `=E2/D2`, DocuMind calculated 86.0% at the sheet’s display precision. The [report](assets/screenshots/report.png) keeps the formula, inputs and result. The source stays unchanged.
 
 **Limits** · 20 files per batch, 30 MB each, 100 MB total, 300 pages per PDF and 100 images per document. Remove encryption first. Each file has a six-minute timeout.
@@ -88,7 +90,7 @@ In the full workspace, enter a PDF range like `2-4, 8` to keep those original pa
 
 Use **Save to local library** to keep a local copy with its linked images. Search by title, text or date. Export Markdown, Word, HTML or plain text. For PDF, choose **Save as PDF** in your print dialog. Help offers an optional daily update check.
 
-**Source preview · v0.6.0-dev.13** · The installers above are v0.5.0. In the [source build](docs/installation.md), use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
+**Compare PDF pages** · Use **Compare original** to jump to a PDF page. Over ten pages, it opens a single page by default. Choose **Show all** to scroll through the document. Select a table in **Quality report**, then **Full page** to see its surroundings. Review column order and table joins against the source.
 
 **Reopen a conversion ZIP** · Drop the entire DocuMind ZIP onto either workspace or open it in the offline editor. Pick a document by its original name and number. This opens a separate note with its linked images. To resume a review with the original PDF and checks, use History while the service is running. Keep the original ZIP for reports.
 
@@ -98,7 +100,7 @@ Use **Save to local library** to keep a local copy with its linked images. Searc
 
 **Move a picture** · In the visual editor, use **Move image up** or **Move image down** on a standalone local image. With either button focused, press Alt + Shift + ↑ or ↓. Inline images and ambiguous block boundaries stay in place. You can undo a move.
 
-**Printing wide tables** · In the source build, choose **Print / Save as PDF** to print wide numeric tables in column groups. Each group repeats the row names and shows the original column numbers. This requires unique row names and compact values. Other tables wider than 12 columns print one record at a time, four fields across. Markdown and HTML keep the original table.
+**Printing wide tables** · Choose **Print / Save as PDF** to print wide numeric tables in column groups. Each group repeats the row names and shows the original column numbers. This requires unique row names and compact values. Other tables wider than 12 columns print one record at a time, four fields across. Markdown and HTML keep the original table.
 
 **Review a flagged line** · Open **Review OCR text** to see an enlarged source line when its location is unique. Choose **Read line again** to compare local readings. The field edits the highlighted token only. Check important amounts and identifiers before saving.
 

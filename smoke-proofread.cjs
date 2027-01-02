@@ -127,7 +127,30 @@ const assert = require("node:assert/strict");
     const area = $(".review textarea"),
       input = $(".proofPanel input");
     assert.equal(await area.inputValue(), body);
+    const labels = require("./languages.json");
+    await p.setViewportSize({ width: 375, height: 800 });
+    for (let i = 6; i >= 0; i--) {
+      await $(".language").selectOption(String(i));
+      await btn(labels.proofIndex[i]).click();
+      const dialog = $(".proofIndex");
+      await dialog.getByText(labels.proofNumbers[i], { exact: true }).click();
+      assert.equal(await dialog.locator("li").count(), 3);
+      await dialog.locator("input").fill("ro0m");
+      assert.equal(await dialog.locator("li").count(), 1);
+      assert(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1));
+      await dialog.locator("li button").click();
+      assert.equal(await input.inputValue(), "Ro0m302");
+    }
+    await btn(labels.proofIndex[0]).click();
+    await $(".proofIndex li button").first().click();
     await input.fill("Custom");
+    await $(".proofPriority").click();
+    assert.equal(await input.inputValue(), "100.5%");
+    await $(".proofPriority").click();
+    await btn("上一处").click();
+    assert.equal(await input.inputValue(), "Custom");
+    assert.equal(await area.inputValue(), body);
+    await p.setViewportSize({ width: 1250, height: 800 });
     await btn("仅修改此处").click();
     assert.equal(
       await area.inputValue(),

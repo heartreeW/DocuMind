@@ -5047,5 +5047,131 @@
     "Massimo 512 MB dopo la decompressione.",
     "Entpackt sind maximal 512 MB zulässig.",
     "工作壓縮檔解壓縮後不可超過 512 MB。"
+  ],
+  "proofIndex": [
+    "疑点清单",
+    "Review list",
+    "確認リスト",
+    "Liste de vérification",
+    "Elenco di verifica",
+    "Prüfliste",
+    "疑點清單"
+  ],
+  "proofSearch": [
+    "搜索文字、页码或图片名",
+    "Search text, page or image name",
+    "文字、ページ、画像名を検索",
+    "Texte, page ou image",
+    "Cerca testo, pagina o immagine",
+    "Text, Seite oder Bild suchen",
+    "搜尋文字、頁碼或圖片名稱"
+  ],
+  "proofNumbers": [
+    "待核对的数字与编号",
+    "Pending numbers and IDs",
+    "未確認の数値と番号",
+    "Nombres et codes à vérifier",
+    "Numeri e codici da verificare",
+    "Offene Zahlen und Codes",
+    "待核對的數字與編號"
+  ],
+  "proofReviewed": [
+    "已核对",
+    "Reviewed",
+    "確認済み",
+    "Vérifiés",
+    "Verificati",
+    "Geprüft",
+    "已核對"
+  ],
+  "proofKept": [
+    "已保留",
+    "Kept",
+    "原文を維持",
+    "Conservé",
+    "Mantenuto",
+    "Beibehalten",
+    "已保留"
+  ],
+  "proofRemoved": [
+    "已删除",
+    "Removed",
+    "削除済み",
+    "Supprimé",
+    "Rimosso",
+    "Entfernt",
+    "已刪除"
+  ],
+  "proofChanged": [
+    "已修改",
+    "Changed",
+    "変更済み",
+    "Modifié",
+    "Modificato",
+    "Geändert",
+    "已修改"
+  ],
+  "proofMatches": [
+    "共 {n} 处",
+    "Matches · {n}",
+    "{n} 件",
+    "Résultats · {n}",
+    "Risultati · {n}",
+    "Treffer · {n}",
+    "共 {n} 處"
+  ],
+  "proofNoMatch": [
+    "没有符合条件的疑点",
+    "No matching items",
+    "該当なし",
+    "Aucun résultat",
+    "Nessun risultato",
+    "Keine Treffer",
+    "沒有符合條件的疑點"
+  ],
+  "proofPriority": [
+    "优先核对数字与编号（{n}）",
+    "Numbers and IDs first ({n})",
+    "数値と番号を優先（{n}）",
+    "Nombres et codes en priorité ({n})",
+    "Prima numeri e codici ({n})",
+    "Zahlen und Codes zuerst ({n})",
+    "優先核對數字與編號（{n}）"
+  ],
+  "backupWithHistory": [
+    "连同历史版本备份",
+    "Back up with history",
+    "履歴もバックアップ",
+    "Sauvegarder avec l’historique",
+    "Backup con cronologia",
+    "Mit Verlauf sichern",
+    "連同歷史版本備份"
+  ],
+  "backupHistoryConfirm": [
+    "将 {n} 篇草稿、{v} 个历史版本和图片下载为未加密的 ZIP？旧版本可能包含已删除的敏感内容。",
+    "Download {n} drafts, {v} saved versions and images as an unencrypted ZIP? Older versions can contain deleted sensitive information.",
+    "下書き {n} 件、保存済みの {v} 版と画像を暗号化されていない ZIP に保存しますか？過去の版に削除済みの機密情報が含まれる場合があります。",
+    "Télécharger {n} brouillons, {v} versions et leurs images dans un ZIP non chiffré ? Les versions peuvent contenir des données sensibles supprimées.",
+    "Scaricare {n} bozze, {v} versioni e immagini in uno ZIP non cifrato? Le versioni precedenti potrebbero contenere dati sensibili eliminati.",
+    "{n} Entwürfe, {v} Versionen und Bilder als unverschlüsselte ZIP speichern? Alte Versionen können gelöschte vertrauliche Daten enthalten.",
+    "將 {n} 篇草稿、{v} 個歷史版本和圖片下載為未加密的 ZIP？舊版本可能包含已刪除的敏感內容。"
+  ],
+  "restoreHistoryConfirm": [
+    "在此浏览器中新增 {n} 篇草稿及 {v} 个历史版本？已有草稿将保留。",
+    "Add {n} new drafts with {v} saved versions to this browser? Existing drafts will be kept.",
+    "下書き {n} 件と履歴 {v} 版をこのブラウザに追加しますか？既存の下書きは保持されます。",
+    "Ajouter {n} brouillons et {v} versions dans ce navigateur ? Les brouillons existants seront conservés.",
+    "Aggiungere {n} nuove bozze con {v} versioni nel browser? Le bozze esistenti verranno conservate.",
+    "{n} neue Entwürfe und {v} Versionen in diesem Browser speichern? Vorhandene Entwürfe bleiben erhalten.",
+    "在此瀏覽器中新增 {n} 篇草稿及 {v} 個歷史版本？已有草稿將保留。"
+  ],
+  "backupHistoryMissing": [
+    "无法读取完整历史，请检查旧版本或仅备份当前内容。",
+    "Could not read the entire history. Check saved versions or back up current drafts only.",
+    "履歴をすべて読み込めません。保存した版を確認するか、現在の下書きのみ保存してください。",
+    "Historique incomplet. Vérifiez les versions ou sauvegardez uniquement les brouillons actuels.",
+    "Cronologia incompleta. Controlla le versioni o salva solo le bozze attuali.",
+    "Verlauf unvollständig. Versionen prüfen oder nur aktuelle Entwürfe sichern.",
+    "無法讀取完整歷史，請檢查舊版本或僅備份目前內容。"
   ]
 }

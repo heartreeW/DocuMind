@@ -1,5 +1,5 @@
 import { openNoteArchive, type NoteArchive } from "./noteArchive";
-import { strToU8, zipSync, unzipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 export type Pictures = Record<string, Blob>;
 export const MiB = 1024 * 1024;
 export const maxText = 10 * MiB;
@@ -45,34 +45,6 @@ export function picture(path: string, bytes: Uint8Array) {
   const ext = path.split(".").pop();
   return new Blob([bytes.slice()], {
     type: "image/" + (ext === "jpg" ? "jpeg" : ext),
-  });
-}
-
-// Draft backups remain restricted to the stored layout written by DocuMind.
-export async function storedFiles(
-  file: File,
-  maxSize: number,
-  count: number,
-  accept: (name: string, size: number) => boolean,
-) {
-  if (file.size > maxSize + 2 * MiB) throw Error("badBundle");
-  const names = new Set<string>();
-  let total = 0;
-  return unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: ({ name, compression, size, originalSize }) => {
-      total += size;
-      if (
-        names.has(name) ||
-        names.size >= count ||
-        compression !== 0 ||
-        size !== originalSize ||
-        total > maxSize ||
-        !accept(name, size)
-      )
-        throw Error("badBundle");
-      names.add(name);
-      return true;
-    },
   });
 }
 

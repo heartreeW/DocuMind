@@ -103,20 +103,34 @@ jobs:
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
           cat > "$RUNNER_TEMP/description.md" <<'NOTES'
-          Open **Models** in the full workspace to browse examples or load your provider’s models. Check image support before converting and see which text source was used in **Quality report**. Loading the list sends no images. Individual image tests may incur charges. [Full changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
+          **DocuMind v0.6.0 · Build 33**
 
-          **Upgrading** · Download your conversion results and back up drafts before quitting. Keep the same browser profile to find local drafts. Save historical versions separately.
+          - Search the OCR review list and prioritize numbers and IDs. Zoom in on the source and confirm each change.
+          - Select PDF pages, opt into local recovery and reopen a conversion ZIP as a note with its pictures.
+          - Choose **Back up with history** to include saved versions and images. Backups are unencrypted. Older versions may contain deleted sensitive material.
 
-          **Windows x64** · Download and run the Setup EXE. The installer is unsigned.
+          **Before upgrading** · Download conversion results and back up drafts. If the old app lacks history backup, download older versions separately. Keep the same browser profile to find your local drafts.
 
-          **macOS Apple Silicon** · Download the DMG and drag DocuMind into Applications. The app is ad hoc signed and has not been notarized.
+          **Windows x64** · Run the Setup EXE. The installer is unsigned.
 
-          **Offline notes** · Save DocuMind-Notes.html and open it in your browser. For document conversion and text recognition use the desktop app. Notes autosave locally by default. Download a copy before clearing browser data.
+          **macOS Apple silicon** · Open the DMG and drag DocuMind into Applications. The app is ad hoc signed and has not been notarized.
 
-          **新版功能** · 在完整工作台的模型中心浏览示例、获取账号模型列表并查看图片输入能力。质量报告可核对每张图片实际采用的文字来源。获取列表不会发送图片，单独测试识别可能计费。
+          **Offline notes** · Download DocuMind-Notes.html and open it in your browser. Document conversion and OCR require the desktop app.
 
-          **升级前** · 请先下载转换结果并备份草稿。继续使用原浏览器配置以找回草稿。需要保留的历史版本请单独下载。
+          [User guide](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/guide.md) · [Changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
 
-          **安装** · Windows x64 请下载 EXE，Apple 芯片 Mac 请下载 DMG。Windows 安装包未签名，Mac 应用未经公证。只写笔记可下载 HTML 离线版。文档转换和图片识别需要桌面版。草稿默认保存在本机浏览器中，清理浏览器数据前请下载备份。
+          ---
+
+          **DocuMind v0.6.0 · 构建 33**
+
+          - 在疑点清单中搜索文字、页码或图片名，优先核对数字与编号。可放大原图、框选复读并逐处确认。
+          - PDF 可指定页码，也可选择在本机保存未完成任务的进度。直接打开完整 ZIP，选择一篇文档继续编辑图文。
+          - 选择「连同历史版本备份」可包含已保存的版本和图片。备份未加密，旧版本可能包含已删除的敏感信息。
+
+          **升级前** · 下载转换结果并备份草稿。如果旧版不支持历史版本备份，请单独下载所需版本。继续使用原浏览器配置以找回草稿。
+
+          **安装** · Windows x64 下载并运行 Setup EXE，安装包未签名。Apple 芯片 Mac 下载 DMG，将应用拖入「应用程序」。Mac 应用仅有本地签名，未经公证。只写笔记可用浏览器打开 DocuMind-Notes.html。文件转换和图片识别需要桌面版。
+
+          [中文图文教程](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/guide.zh-CN.md)
           NOTES
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "DocuMind $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/description.md" "${flags[@]}" *.exe *.dmg DocuMind-Notes.html SHA256SUMS.txt

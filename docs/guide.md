@@ -4,15 +4,15 @@
 
 Start with a one-page PDF that contains a picture and a few numbers. By the end of this exercise, you will have an editable Markdown note that you can reopen with its pictures. You can complete the exercise locally without an account or API key.
 
-The first four sections cover the [v0.5.0 desktop release](https://github.com/heartreeW/DocuMind/releases/tag/v0.5.0). [Build 32 features](#build-32-features) are in the v0.6.0-dev.13 source preview.
+This guide covers [DocuMind v0.6.0](https://github.com/heartreeW/DocuMind/releases/tag/v0.6.0), build 33. For longer files, see [review and recovery](#5-review-and-recovery).
 
 ## 1. Open the app
 
-- On **Windows x64**, run [Setup](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Windows-x64-Setup.exe).
-- On **Apple silicon**, open the [DMG](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-macOS-arm64.dmg), drag DocuMind into Applications and launch it.
-- For writing only, open the [offline HTML editor](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/DocuMind-Notes.html) in your browser. PDF conversion and screenshot OCR require the desktop service.
+- On **Windows x64**, run [Setup](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Windows-x64-Setup.exe).
+- On **Apple silicon**, open the [DMG](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-macOS-arm64.dmg), drag DocuMind into Applications and launch it.
+- For writing only, open the [offline HTML editor](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/DocuMind-Notes.html) in your browser. PDF conversion and screenshot OCR require the desktop service.
 
-The Windows installer is unsigned. The Mac app is locally signed and has not been notarized. Use the project release page and check the [SHA-256 values](https://github.com/heartreeW/DocuMind/releases/download/v0.5.0/SHA256SUMS.txt).
+The Windows installer is unsigned. The Mac app is locally signed and has not been notarized. Use the project release page and check the [SHA-256 values](https://github.com/heartreeW/DocuMind/releases/download/v0.6.0/SHA256SUMS.txt).
 
 The interface starts in English. The top-right menu also offers Simplified and Traditional Chinese, Japanese, French, Italian and German. Switching languages leaves the source text unchanged. If you see a queue and recognition settings, select **Quick mode**.
 
@@ -42,7 +42,9 @@ On the home page, pasting a screenshot starts recognition. In a note, pasting in
 | Text only | Download MD | Open in a text editor. Local images are linked, so keep their files separately. |
 | One note with pictures | MD + images | When pictures are linked, reopen the ZIP directly from the home page. |
 | The entire batch and reports | Download ZIP | Keep the archive. Extract it and open each numbered folder's `document.md` alongside its `assets/` folder. |
-| Multiple browser drafts | Restore draft → Back up listed drafts | Use Import backup to create copies. The ZIP is unencrypted. Download older versions separately. |
+| Multiple browser drafts | Restore draft → Back up listed drafts | Saves current drafts with linked images. Use Import backup to add copies. |
+
+**Moving to another browser?** Clear any filters if you want every draft. When the listed drafts include a manually saved version, **Back up with history** appears. Choose it to include those versions and their images. Check the counts before confirming. Open **Import backup** in the destination browser, then check a restored note’s version history before clearing the old browser. Backups are unencrypted. An earlier version can contain sensitive material you deleted later.
 
 Before closing the job, open DocuMind in another tab and reopen the single-note ZIP. Check that your corrections and pictures are there. In Obsidian, copy the extracted Markdown and its assets folder together into the same directory.
 
@@ -66,9 +68,9 @@ Choose a provider in the model settings. Enter the key and any required endpoint
 
 External services may receive images and charge for requests. Keep sensitive files in local mode. See [provider setup](providers.md).
 
-## Build 32 features
+## 5. Review and recovery
 
-These steps use the [v0.6.0-dev.13 source snapshot](https://github.com/heartreeW/DocuMind/tree/878112c68dae84968b775922f551f0de939261fe). See [Mac source installation](installation.md).
+When several items are flagged, open **Review OCR text → Review list**. Search by text, page or image name and select an item to jump to it. For invoices, try **Pending numbers and IDs**. In the review panel, turn on **Numbers and IDs first** to work through these items before other text. Always check amounts against the original, including unflagged values.
 
 ### Check a single occurrence
 

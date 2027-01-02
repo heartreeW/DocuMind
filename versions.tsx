@@ -30,7 +30,7 @@ export function draftExcerpt(text: string, name: string) {
 export function versionKey(key: string, id: string) {
   return key + "/version/" + id;
 }
-const limit = 10;
+export const versionLimit = 10;
 const Preview = lazy(() => import("./preview"));
 type Snapshot = { id: string; text: string; images: Pictures; large: boolean };
 
@@ -125,7 +125,8 @@ export function Versions({
           return show("backupMissing");
         const reason = noteLimit(d.text, pictures);
         if (reason) return show(reason);
-        if ((d.versions?.length || 0) >= limit) return show("versionLimit");
+        if ((d.versions?.length || 0) >= versionLimit)
+          return show("versionLimit");
         const linked = linkedPictures(pictures, d.text);
         const snapshot: SavedVersion = {
           id: crypto.randomUUID(),
@@ -140,7 +141,7 @@ export function Versions({
           () => {
             const latest = current();
             const versions = latest.versions || [];
-            if (versions.length >= limit) throw Error("versionLimit");
+            if (versions.length >= versionLimit) throw Error("versionLimit");
             return writeHistory(latest, [snapshot, ...versions]);
           },
         );
